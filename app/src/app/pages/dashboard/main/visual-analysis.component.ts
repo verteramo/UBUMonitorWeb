@@ -1,7 +1,8 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { DatasetStore } from '@core/stores/dataset.store';
 import { SelectionStore } from '@core/stores/selection.store';
 import { BarChartComponent, BarChartItem } from '../charts/bar-chart.component';
+import { ChartType } from './chart-toolbar.component';
 
 @Component({
   selector: 'app-visual-analysis',
@@ -18,6 +19,8 @@ import { BarChartComponent, BarChartItem } from '../charts/bar-chart.component';
   `,
 })
 export class VisualAnalysisComponent {
+  readonly type = input<ChartType>('stacked-bar');
+
   private dataset = inject(DatasetStore);
   private selection = inject(SelectionStore);
 

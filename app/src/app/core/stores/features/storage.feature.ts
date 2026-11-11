@@ -38,7 +38,6 @@ export function withSignalStorage<T>(
         }
 
         watchState(store, (state) => {
-          console.log(`State changed: '${JSON.stringify(state)}'`);
           const key = keySignal();
 
           if (key) {

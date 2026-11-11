@@ -9,7 +9,7 @@ import StringItemComponent from '../components/string-item.component';
 const Store = signalStore(
   withCollection({
     selectionKey: 'components',
-    selector: (dataset) => [...new Set(dataset.logs.map((log) => log.component))],
+    selectorFn: (dataset) => [...new Set(dataset.logs.map((log) => log.component))],
   }),
 );
 

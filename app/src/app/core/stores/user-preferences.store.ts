@@ -8,7 +8,6 @@ import { computed, inject } from '@angular/core';
 import { nextTheme } from '@core/models/theme';
 import { UserPreferences } from '@core/models/user-preferences';
 import { SessionService } from '@core/services/session.service';
-import { toPascalCase } from '@core/utils/string.utils';
 import {
   patchState,
   signalStore,
@@ -18,21 +17,23 @@ import {
   withState,
 } from '@ngrx/signals';
 import { withAutoSave } from './features/autosave.feature';
-import { extractLoadingFromState, withLoading } from './features/loading.feature';
+import { extractLoadingFromState, LoadingState, withLoading } from './features/loading.feature';
+import { withSetters } from './features/setters.feature';
 
-type PreferenceSetters = {
-  [K in keyof UserPreferences & string as `set${Capitalize<K>}`]: (
-    value: UserPreferences[K],
-  ) => void;
-};
+// type PreferenceSetters = {
+//   [K in keyof UserPreferences & string as `set${Capitalize<K>}`]: (
+//     value: UserPreferences[K],
+//   ) => void;
+// };
+
+// const keys = Object.keys(initialState);
 
 const initialState: UserPreferences = {
   theme: 'system',
   language: 'en',
   autosaveDelayMs: 5000,
+  toolbarStyle: 'both',
 };
-
-const keys = Object.keys(initialState) as (keyof UserPreferences)[];
 
 export const UserPreferencesStore = signalStore(
   { providedIn: 'root' },
@@ -66,19 +67,26 @@ export const UserPreferencesStore = signalStore(
       });
     },
   })),
-  withMethods(
-    (store) =>
-      Object.fromEntries(
-        keys.map((key) => [
-          `set${toPascalCase(String(key))}`,
-          (value: unknown): void => {
-            patchState(store, (state) => {
-              const updatedState = { ...state, [key]: value };
-              store.save(extractLoadingFromState(updatedState));
-              return updatedState;
-            });
-          },
-        ]),
-      ) as PreferenceSetters,
+
+  // withMethods(
+  //   (store) =>
+  //     Object.fromEntries(
+  //       keys.map((key) => [
+  //         `set${toPascalCase(String(key))}`,
+  //         (value: unknown): void => {
+  //           patchState(store, (state) => {
+  //             const updatedState = { ...state, [key]: value };
+  //             store.save(extractLoadingFromState(updatedState));
+  //             return updatedState;
+  //           });
+  //         },
+  //       ]),
+  //     ) as PreferenceSetters,
+  // ),
+
+  withFeature((store) =>
+    withSetters(initialState, (state: UserPreferences & LoadingState) => {
+      store.save(extractLoadingFromState(state));
+    }),
   ),
 );

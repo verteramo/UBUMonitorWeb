@@ -71,10 +71,10 @@ export function withCollection<
 >(config: {
   selectionKey: SelectionKey;
 
-  selector: (dataset: DatasetState) => Item[];
-  identifier?: (item: Item) => Id;
+  selectorFn: (dataset: DatasetState) => Item[];
+  identifierFn?: (item: Item) => Id;
 
-  searchBy?: (item: Item) => string | null | undefined;
+  searchFn?: (item: Item) => string | null | undefined;
 
   filters?: Filters;
   computationFn?: (filters: Filters) => ComputedFilters;
@@ -98,7 +98,7 @@ export function withCollection<
       const { data } = inject(DatasetStore);
 
       return {
-        items: computed(() => config.selector(data.value())),
+        items: computed(() => config.selectorFn(data.value())),
       };
     }),
 
@@ -116,7 +116,7 @@ export function withCollection<
 
         // Procesamiento del término de búsqueda
         const searchTerm = signals.term().trim().toLowerCase();
-        const searchableElement = (item: Item) => config.searchBy?.(item) ?? (item as string);
+        const searchableElement = (item: Item) => config.searchFn?.(item) ?? (item as string);
 
         // Se filtran los elementos por término de búsqueda
         let items = store.items().filter((item) => {
@@ -165,6 +165,8 @@ export function withCollection<
       }),
     })),
 
+    withComputed(({}) => ({})),
+
     withMethods((store) => ({
       cleanFilters(): void {
         patchState(store, customFilters);
@@ -185,7 +187,7 @@ export function withCollection<
     ),
 
     withFeature(({ filteredItems }) =>
-      withSelection(config.selectionKey, filteredItems, config.identifier),
+      withSelection(config.selectionKey, filteredItems, config.identifierFn),
     ),
   );
 }

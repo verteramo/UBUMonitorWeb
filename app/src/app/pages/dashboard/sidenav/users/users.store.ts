@@ -23,9 +23,9 @@ type Filters = {
 export const UserStore = signalStore(
   withCollection({
     selectionKey: 'participants',
-    selector: (dataset) => dataset.participants,
-    identifier: (participant) => participant.id,
-    searchBy: (participant) => participant.fullName,
+    selectorFn: (dataset) => dataset.participants,
+    identifierFn: (participant) => participant.id,
+    searchFn: (participant) => participant.fullName,
 
     filters: { term: '', roles: [], groups: [] } as Filters,
     computationFn: ({ term, roles, groups }) => ({

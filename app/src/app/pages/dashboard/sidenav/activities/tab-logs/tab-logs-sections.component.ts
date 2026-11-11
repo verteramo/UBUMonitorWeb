@@ -9,9 +9,9 @@ import ItemComponent from '../components/item.component';
 const Store = signalStore(
   withCollection({
     selectionKey: 'sections',
-    selector: (dataset) => dataset.sections,
-    identifier: (section) => section.id,
-    searchBy: (section) => section.name,
+    selectorFn: (dataset) => dataset.sections,
+    identifierFn: (section) => section.id,
+    searchFn: (section) => section.name,
   }),
 );
 

@@ -1,6 +1,6 @@
 import { patchState, signalStoreFeature, withMethods, withState } from '@ngrx/signals';
 
-type LoadingState = {
+export type LoadingState = {
   loading: boolean;
 };
 

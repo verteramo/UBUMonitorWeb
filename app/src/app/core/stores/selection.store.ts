@@ -7,7 +7,7 @@ import {
   withComputed,
   withMethods,
   withProps,
-  withState
+  withState,
 } from '@ngrx/signals';
 import { ContextStore } from './context.store';
 
@@ -60,45 +60,48 @@ export function withSelection<Item, Id = Item>(
   collection: Signal<Item[]>,
   mapFn?: (value: Item) => Id,
 ) {
-  const element = (item: Item): Id => mapFn?.(item) ?? (item as unknown as Id);
+  const getId = (item: Item): Id => mapFn?.(item) ?? (item as unknown as Id);
 
-  const items = computed(() =>
+  const collectionIds = computed(() =>
     mapFn ? collection().map(mapFn) : (collection() as unknown as Id[]),
   );
 
   return signalStoreFeature(
     withProps(() => {
-      const store = inject(SelectionStore);
+      const selectionStore = inject(SelectionStore);
 
       return {
-        selection: store[key] as Signal<Id[]>,
+        selectedIds: selectionStore[key] as Signal<Id[]>,
       };
     }),
-    withComputed(({ selection }) => ({
+    withComputed(({ selectedIds }) => ({
       /**
        * Conjunto optimizado en O(1) para comprobar elementos seleccionados.
        */
-      selectionSet: computed(() => new Set(selection())),
+      selectionIdsSet: computed(() => new Set(selectedIds())),
     })),
-    withComputed(({ selectionSet }) => ({
+    withComputed(({ selectionIdsSet }) => ({
       /**
        * Indica si todos los elementos están seleccionados.
        */
       isCompleteSelection: computed(() => {
-        return items().length > 0 && items().every((e) => selectionSet().has(e));
-      }),
-    })),
-    withComputed(({ selectionSet, isCompleteSelection }) => ({
-      /**
-       * Indica si hay una selección parcial (algunos pero no todos).
-       */
-      isPartialSelection: computed(() => {
         return (
-          !isCompleteSelection() && items().length > 0 && items().some((e) => selectionSet().has(e))
+          collectionIds().length > 0 && collectionIds().every((id) => selectionIdsSet().has(id))
         );
       }),
     })),
-    withMethods(({ selectionSet }) => ({
+    withComputed(({ selectionIdsSet, isCompleteSelection }) => ({
+      /**
+       * Indica si hay una selección parcial (algunos pero no todos).
+       */
+      isPartialSelection: computed(
+        () =>
+          !isCompleteSelection() &&
+          collectionIds().length > 0 &&
+          collectionIds().some((id) => selectionIdsSet().has(id)),
+      ),
+    })),
+    withMethods(({ selectionIdsSet }) => ({
       /**
        * Comprueba si un elemento individual está seleccionado.
        *
@@ -106,11 +109,11 @@ export function withSelection<Item, Id = Item>(
        * @returns `true` si el elemento está seleccionado; de lo contrario, `false`.
        */
       isSelected(item: Item): boolean {
-        return selectionSet().has(element(item));
+        return selectionIdsSet().has(getId(item));
       },
     })),
     withMethods((store) => {
-      const source = inject(SelectionStore);
+      const selectionStore = inject(SelectionStore);
 
       return {
         /**
@@ -119,14 +122,16 @@ export function withSelection<Item, Id = Item>(
          * @param item Elemento cuyo estado de selección se quiere cambiar.
          */
         toggleItem(item: Item): void {
-          const current = source[key]() as Id[];
-          const el = element(item);
+          const currentCollection = selectionStore[key]() as Id[];
+          const id = getId(item);
 
           if (store.isSelected(item)) {
-            patchState(source as any, { [key]: current.filter((e) => e !== el) });
+            patchState(selectionStore as any, {
+              [key]: currentCollection.filter((currentId) => currentId !== id),
+            });
           } else {
-            patchState(source as any, {
-              [key]: [...current, el],
+            patchState(selectionStore as any, {
+              [key]: [...currentCollection, id],
             });
           }
         },
@@ -135,20 +140,20 @@ export function withSelection<Item, Id = Item>(
          * Alterna la selección de todos los elementos disponibles.
          */
         toggleItems(): void {
-          if (items().length > 0) {
-            const current = source[key]() as Id[];
+          if (collectionIds().length > 0) {
+            const currentCollection = selectionStore[key]() as Id[];
 
             if (store.isCompleteSelection()) {
-              const itemsSet = new Set(items());
+              const itemsSet = new Set(collectionIds());
 
-              patchState(source as any, {
-                [key]: current.filter((curr) => !itemsSet.has(curr)),
+              patchState(selectionStore as any, {
+                [key]: currentCollection.filter((curr) => !itemsSet.has(curr)),
               });
             } else {
-              const missing = items().filter((curr) => !store.selectionSet().has(curr));
+              const missing = collectionIds().filter((curr) => !store.selectionIdsSet().has(curr));
 
-              patchState(source as any, {
-                [key]: [...current, ...missing],
+              patchState(selectionStore as any, {
+                [key]: [...currentCollection, ...missing],
               });
             }
           }
@@ -158,7 +163,7 @@ export function withSelection<Item, Id = Item>(
          * Limpia la selección actual.
          */
         clearSelection(): void {
-          patchState(source as any, { [key]: [] });
+          patchState(selectionStore as any, { [key]: [] });
         },
       };
     }),
