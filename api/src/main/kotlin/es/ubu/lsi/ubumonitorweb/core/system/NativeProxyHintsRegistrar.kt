@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -19,24 +19,24 @@ import org.springframework.core.DecoratingProxy
 import org.springframework.security.authentication.AuthenticationManager
 
 /**
- * Implementación del registrador de hints (pistas).
+ * Runtime hints registrar for registering JDK dynamic proxies and reflection metadata required
+ * by GraalVM native image compilation.
  *
- * Indica al compilador nativo GraalVM qué proxies o reflexiones debe
- * construir de antemano para llevarlo al binario final.
+ * @see RuntimeHintsRegistrar
  */
 class NativeProxyHintsRegistrar : RuntimeHintsRegistrar {
   /**
-   * Registra el proxies dinámicos y reglas de reflexión para clases generadas.
+   * Registers dynamic proxy definitions and reflection rules for runtime-generated classes.
    *
-   * @param hints Registro central de hints de ejecución.
-   * @param classLoader Cargador de clases de la aplicación.
+   * @param hints central registry for AOT runtime hints.
+   * @param classLoader application class loader, or `null` if using the default loader.
    */
   override fun registerHints(
     hints: RuntimeHints,
     classLoader: ClassLoader?,
   ) {
     /*
-     * Registra los proxies dinámicos de las interfaces para que GraalVM los incluya en el binario.
+     * Register JDK dynamic proxies for interfaces required in the native binary.
      */
     hints.proxies().registerJdkProxy(HttpServletRequest::class.java)
 
@@ -64,8 +64,7 @@ class NativeProxyHintsRegistrar : RuntimeHintsRegistrar {
     }
 
     /*
-     * Regla para el proxy CGLIB de Springdoc
-     *
+     * Reflection rule for Springdoc's CGLIB proxy:
      * https://github.com/springdoc/springdoc-openapi/issues/3155
      * https://github.com/springdoc/springdoc-openapi/issues/3205
      */

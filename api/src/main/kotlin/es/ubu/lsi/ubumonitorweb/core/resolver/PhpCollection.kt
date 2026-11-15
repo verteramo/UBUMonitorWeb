@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -7,14 +7,14 @@
 package es.ubu.lsi.ubumonitorweb.core.resolver
 
 /**
- * Anotación que indica cómo serializar una colección para servidores PHP.
+ * Annotation for specifying how a collection parameter should be serialized for PHP backends.
  *
  * ```
  * @PhpCollection(name = "status")
- * listOf("activo", "pendiente") --> status[0]=activo&status[1]=pendiente
+ * listOf("active", "pending") --> status[0]=active&status[1]=pending
  * ```
  *
- * @property name Nombre explícito del parámetro en la petición HTTP.
+ * @property name explicit HTTP parameter name (defaults to the annotated parameter's name if empty).
  *
  * @see PhpCollectionArgumentResolver
  */

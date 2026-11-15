@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -14,9 +14,12 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Implementación especializa de [CipherStrategy] utilizando el algoritmo AES en modo GCM.
+ * Strategy for encrypting and decrypting data using the AES algorithm in GCM mode.
  *
- * Se habilita condicionalmente mediante la propiedad `security.cipher-strategy` establecida en `aes-gcm`.
+ * Enabled by default or when the `security.cipher-strategy` property is set to `aes-gcm`.
+ * Prepends a random 12-byte initialization vector to the resulting ciphertext and authentication tag.
+ *
+ * @see CipherStrategy
  */
 @Component
 @ConditionalOnProperty(
@@ -26,31 +29,31 @@ import javax.crypto.spec.SecretKeySpec
 )
 class AesGcmStrategy : CipherStrategy {
   /**
-   * Tamaño del vector de inicialización.
+   * Initialization vector size in bytes.
    */
   private val ivSize = 12
 
   /**
-   * Longitud en bits del tag de autenticación.
+   * Authentication tag length in bits.
    */
   private val tagLength = 128
 
   /**
-   * Algoritmo de cifrado.
+   * Symmetric encryption algorithm name.
    */
   private val algorithm = "AES"
 
   /**
-   * Parámetros de transformación.
+   * Cipher transformation specification.
    */
   private val transformation = "AES/GCM/NoPadding"
 
   /**
-   * Cifra datos utilizando AES-GCM, anteponiendo un vector de inicialización aleatorio.
+   * Encrypts [data] using AES-GCM, prepending a randomly generated initialization vector.
    *
-   * @param data Datos.
-   * @param key Clave simétrica.
-   * @return Datos cifrados.
+   * @param data plaintext bytes to encrypt.
+   * @param key symmetric encryption key bytes.
+   * @return encrypted payload containing the initialization vector followed by the ciphertext and tag.
    */
   override fun encrypt(
     data: ByteArray,
@@ -65,11 +68,11 @@ class AesGcmStrategy : CipherStrategy {
   }
 
   /**
-   * Descifra un paquete de datos binarios estructurado con el IV al inicio.
+   * Decrypts an AES-GCM [encryptedData] payload prefixed with its initialization vector.
    *
-   * @param encryptedData Datos cifrados.
-   * @param key Clave simétrica.
-   * @return Datos descifrados.
+   * @param encryptedData encrypted bytes starting with the initialization vector.
+   * @param key symmetric decryption key bytes.
+   * @return decrypted plaintext bytes.
    */
   override fun decrypt(
     encryptedData: ByteArray,

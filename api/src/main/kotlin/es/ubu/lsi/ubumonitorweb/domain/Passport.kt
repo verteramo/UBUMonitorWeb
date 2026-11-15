@@ -1,38 +1,38 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 package es.ubu.lsi.ubumonitorweb.domain
 
-import java.security.MessageDigest
+import es.ubu.lsi.ubumonitorweb.core.crypto.CryptoExtensions.hexString
+import es.ubu.lsi.ubumonitorweb.core.crypto.CryptoExtensions.md5
 import java.util.UUID
 
 /**
- * Modelo de dominio que crea un passport necesario para identificar solicitudes de login SSO.
+ * Domain model representing an SSO login passport used to verify authentication requests.
+ *
+ * During the mobile SSO launch flow, [Moodle](https://github.com/moodle/moodle/blob/main/public/admin/tool/mobile/launch.php#L102)
+ * constructs the callback payload by computing the MD5 hash of the concatenated site URL and passport:
+ *
+ * ```php
+ * $siteid = md5($CFG->wwwroot.$passport);
+ * ```
+ *
+ * @property url target Moodle site URL associated with the authentication request.
+ * @property uuid unique identifier appended to the URL before computing the signature.
+ *
+ * @see UUID
+ * @see es.ubu.lsi.ubumonitorweb.core.security.SiteService
+ * @see es.ubu.lsi.ubumonitorweb.core.crypto.CryptoExtensions
  */
 data class Passport(
   val url: String,
   val uuid: String = UUID.randomUUID().toString(),
 ) {
   /**
-   * Moodle utiliza el algoritmo MD5 para construir el hash.
+   * Lowercase hexadecimal MD5 digest of the concatenated [url] and [uuid].
    */
-  private val messageDigest: MessageDigest = MessageDigest.getInstance("MD5")
-
-  /**
-   * Transformación intermedia a ByteArray.
-   */
-  private val bytes: ByteArray = (url + uuid).toByteArray(Charsets.UTF_8)
-
-  /**
-   * Hash MD5 en formato ByteArray.
-   */
-  private val digest: ByteArray = messageDigest.digest(bytes)
-
-  /**
-   * Hash MD5 en formato String.
-   */
-  val signature: String get() = digest.joinToString("") { "%02x".format(it) }
+  val signature: String = (url + uuid).md5().hexString
 }

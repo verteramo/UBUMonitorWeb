@@ -71,9 +71,8 @@ export class LoginComponent implements OnInit {
       const link = params['link'];
       const token = getURIParam(link, 'token');
 
-      console.log('Extracted SSO Token:', token);
-
       if (token) {
+        console.log('Extracted SSO Token:', token);
         // Lanzamos el login
         this.store.loginSso(token).subscribe({
           error: (e: AppError) => {

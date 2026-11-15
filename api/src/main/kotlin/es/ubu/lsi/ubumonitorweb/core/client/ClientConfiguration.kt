@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -11,7 +11,6 @@ import org.apache.hc.client5.http.cookie.BasicCookieStore
 import org.apache.hc.client5.http.cookie.CookieStore
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient
 import org.apache.hc.client5.http.impl.classic.HttpClients
-import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
 import org.apache.hc.client5.http.io.HttpClientConnectionManager
 import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder
@@ -37,27 +36,35 @@ import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.SSLContext
 
 /**
- * Configuración global de clientes HTTP.
+ * Global HTTP client configuration.
+ *
+ * Wires HTTP client infrastructure, TLS settings, connection pooling,
+ * and declarative HTTP service groups.
+ *
+ * @param properties HTTP client configuration properties.
+ *
+ * @see ClientProperties
  */
 @Configuration
 @EnableConfigurationProperties(ClientProperties::class)
-class ClientConfiguration {
+class ClientConfiguration(
+  private val properties: ClientProperties,
+) {
   /**
-   * Almacén en memoria que sincroniza automáticamente las cookies entre el motor HTTP y los clientes.
+   * Creates an in-memory [CookieStore] that synchronizes cookies across HTTP clients.
    *
-   * @return Almacén de cookies.
+   * @return in-memory cookie store instance.
    */
   @Bean
   fun cookieStore(): CookieStore = BasicCookieStore()
 
   /**
-   * Construye el contexto SSL basándose en la estrategia de confianza configurada.
+   * Builds the [SSLContext] based on the configured trust strategy.
    *
-   * @param properties Propiedades de configuración.
-   * @return Instancia de [SSLContext].
+   * @return configured SSL context.
    */
   @Bean
-  fun sslContext(properties: ClientProperties): SSLContext =
+  fun sslContext(): SSLContext =
     SSLContexts
       .custom()
       .apply {
@@ -67,24 +74,23 @@ class ClientConfiguration {
       }.build()
 
   /**
-   * Determina el verificador de nombres de host según la estrategia de confianza configurada.
+   * Resolves the [HostnameVerifier] based on the configured SSL trust strategy.
    *
-   * @param properties Propiedades de configuración.
-   * @return Instancia de [HostnameVerifier].
+   * @return configured hostname verifier.
    */
   @Bean
-  fun hostnameVerifier(properties: ClientProperties): HostnameVerifier =
+  fun hostnameVerifier(): HostnameVerifier =
     when (properties.factory.sslTrustStrategy) {
       ClientProperties.FactoryProperties.SslTrustStrategy.STRICT -> DefaultHostnameVerifier()
       ClientProperties.FactoryProperties.SslTrustStrategy.TRUST_ALL -> NoopHostnameVerifier.INSTANCE
     }
 
   /**
-   * Define la estrategia TLS usando el contexto SSL y el verificador de host.
+   * Creates the [TlsSocketStrategy] using the given SSL context and hostname verifier.
    *
-   * @param sslContext Contexto SSL.
-   * @param hostnameVerifier Validador de nombres de host.
-   * @return Estrategia TLS.
+   * @param sslContext SSL context.
+   * @param hostnameVerifier hostname verifier.
+   * @return configured TLS socket strategy.
    */
   @Bean
   fun tlsStrategy(
@@ -98,19 +104,19 @@ class ClientConfiguration {
       .buildClassic()
 
   /**
-   * Configura el gestor de conexiones HTTP aplicando la estrategia TLS y los timeouts.
+   * Configures the [HttpClientConnectionManager] with the TLS strategy and connection timeouts.
    *
-   * @param properties Propiedades de configuración.
-   * @param tlsStrategy Estrategia TLS.
-   * @return Gestor de conexiones HTTP.
+   * @param tlsStrategy TLS socket strategy.
+   * @return configured HTTP connection manager.
    */
   @Bean
-  fun httpClientConnectionManager(
-    properties: ClientProperties,
-    tlsStrategy: TlsSocketStrategy,
-  ): HttpClientConnectionManager {
+  fun httpClientConnectionManager(tlsStrategy: TlsSocketStrategy): HttpClientConnectionManager {
     val connectionConfig =
-      ConnectionConfig.custom().setConnectTimeout(Timeout.of(properties.factory.connectionTimeout)).build()
+      ConnectionConfig
+        .custom()
+        .setConnectTimeout(
+          Timeout.of(properties.factory.connectionTimeout),
+        ).build()
 
     return PoolingHttpClientConnectionManagerBuilder
       .create()
@@ -120,13 +126,13 @@ class ClientConfiguration {
   }
 
   /**
-   * Instancia el cliente HTTP de Apache vinculando el gestor de conexiones, cookies e interceptores.
+   * Builds a [CloseableHttpClient] wired with the connection manager, cookie store, and interceptors.
    *
-   * @param connectionManager Gestor de conexiones HTTP.
-   * @param cookieStore Almacén de cookies.
-   * @param requestInterceptors Interceptores de peticiones de red.
-   * @param responseInterceptors Interceptores de respuestas de red.
-   * @return Cliente HTTP de Apache.
+   * @param connectionManager HTTP connection manager.
+   * @param cookieStore cookie store.
+   * @param requestInterceptors Apache HTTP request interceptors.
+   * @param responseInterceptors Apache HTTP response interceptors.
+   * @return configured Apache HTTP client.
    */
   @Bean
   fun httpClient(
@@ -140,22 +146,18 @@ class ClientConfiguration {
       .setConnectionManager(connectionManager)
       .setDefaultCookieStore(cookieStore)
       .apply {
-        requestInterceptors.forEach { addRequestInterceptorLast(it) }
-        responseInterceptors.forEach { addResponseInterceptorLast(it) }
+        requestInterceptors.forEach(::addRequestInterceptorLast)
+        responseInterceptors.forEach(::addResponseInterceptorLast)
       }.build()
 
   /**
-   * Construye la factoría de solicitudes HTTP para Spring incorporando timeouts de lectura y búfer.
+   * Builds a [BufferingClientHttpRequestFactory] with configured read and connection request timeouts.
    *
-   * @param properties Propiedades de configuración.
-   * @param httpClient Cliente HTTP de Apache.
-   * @return Factoría de peticiones HTTP en búfer.
+   * @param httpClient Apache HTTP client.
+   * @return buffered HTTP request factory.
    */
   @Bean
-  fun clientHttpRequestFactory(
-    properties: ClientProperties,
-    httpClient: CloseableHttpClient,
-  ): ClientHttpRequestFactory {
+  fun clientHttpRequestFactory(httpClient: CloseableHttpClient): ClientHttpRequestFactory {
     val requestFactory =
       HttpComponentsClientHttpRequestFactory(httpClient).apply {
         setReadTimeout(properties.factory.readTimeout)
@@ -165,13 +167,13 @@ class ClientConfiguration {
   }
 
   /**
-   * Incorpora los componentes de apoyo y el grupo de servicios a la cadena de ejecución de Spring.
+   * Configures HTTP service groups with the request factory, custom resolvers, processors, and interceptors.
    *
-   * @param factory Factoría de clientes HTTP.
-   * @param resolvers Resolvers de argumentos personalizados.
-   * @param processors Procesadores de valores de solicitud.
-   * @param interceptors Interceptores de solicitudes del framework.
-   * @return Configurador de grupos de servicios HTTP.
+   * @param factory HTTP request factory.
+   * @param resolvers custom argument resolvers.
+   * @param processors request values processors.
+   * @param interceptors Spring client request interceptors.
+   * @return configured [RestClientHttpServiceGroupConfigurer].
    */
   @Bean
   fun clientGroupConfigurer(

@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -9,33 +9,34 @@ package es.ubu.lsi.ubumonitorweb.core.client
 import org.springframework.web.service.annotation.HttpExchange
 
 /**
- * Vincula una interfaz o método de cliente HTTP declarativo con un perfil de configuración.
+ * Annotation for binding a declarative HTTP client interface or method to a configuration profile.
  *
- * Configuración en YAML:
+ * Meta-annotated with [HttpExchange] so Spring's HTTP service infrastructure can intercept and
+ * process annotated clients.
+ *
+ * YAML configuration:
  * ```yaml
  * clients:
  *   profiles:
  *     my-profile:
- *       site-url: { ... }
+ *       site-url: { ... } # bean
  *       headers:
  *         Accept-Language: en
  *         Content-Type: application/x-www-form-urlencoded
  * ```
  *
- * Uso en clientes:
+ * Usage:
  * ```kotlin
  * @Client("my-profile")
  * interface MyClient
  * ```
  *
- * Anotada con [HttpExchange] para poder ser interceptada por interceptors, resolvers y processors.
+ * @property profileName the name of the configuration profile to bind to.
  *
  * @see ClientProcessor
- *
- * @property profile Nombre del perfil.
  */
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
 @HttpExchange
 annotation class Client(
-  val profile: String = "",
+  val profileName: String = "",
 )

@@ -1,3 +1,9 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
 package es.ubu.lsi.ubumonitorweb.core.security
 
 import es.ubu.lsi.ubumonitorweb.domain.LoginStatus
@@ -8,6 +14,15 @@ import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodlePublicConfig
 import org.springframework.stereotype.Service
 import org.springframework.web.service.registry.ImportHttpServices
 
+/**
+ * Service for discovering public Moodle site configurations and generating SSO launch URLs.
+ *
+ * @param toolMobileClient HTTP client for querying Moodle mobile tool endpoints.
+ *
+ * @see ToolMobileClient
+ * @see SiteConfig
+ * @see Passport
+ */
 @Service
 @ImportHttpServices(
   ToolMobileClient::class,
@@ -20,37 +35,37 @@ class SiteService(
   }
 
   /**
-   * Passport actualmente activo generado por discover.
+   * Active [Passport] generated during the most recent site discovery, or `null` if not yet initialized.
    */
   var passport: Passport? = null
 
   /**
-   * Determina el modo de acceso disponible para el sitio.
+   * Effective authentication mode supported by the Moodle site.
    */
   private val MoodlePublicConfig.loginStatus: LoginStatus
     get() =
-      when { // Comprobación de bloqueos
+      when { // Check site-wide access blocks
         maintenanceenabled == 1 -> LoginStatus.MAINTENANCE
 
         enablemobilewebservice != 1 -> LoginStatus.DISABLED
 
-        // Comprobación de métodos habilitados
+        // Check enabled authentication methods
         typeoflogin > 1 || tool_mfa_enabled == true -> LoginStatus.SSO
 
         typeoflogin == 1 && showloginform == 1 -> LoginStatus.CREDENTIALS
 
-        // Fallback
+        // Fallback when multiple methods are available
         else -> LoginStatus.ALL
       }
 
   /**
-   * URL del sitio.
+   * Preferred site base URL, favoring HTTPS when configured.
    */
   private val MoodlePublicConfig.siteUrl: String
     get() = httpswwwroot.ifBlank { wwwroot }
 
   /**
-   * URL de inicio de sesión generada si el sitio admite SSO.
+   * SSO launch URL populated with a freshly generated [Passport] when SSO login is supported, or `null` otherwise.
    */
   private val MoodlePublicConfig.loginUrl: String?
     get() =
@@ -64,7 +79,7 @@ class SiteService(
       }
 
   /**
-   * Instrucciones de login.
+   * Custom authentication instructions displayed to users when login is enabled, or `null` if absent.
    */
   private val MoodlePublicConfig.loginInstructions: String?
     get() =
@@ -73,7 +88,7 @@ class SiteService(
       }
 
   /**
-   * Mensaje de mantenimiento.
+   * Site maintenance notice displayed when [loginStatus] is [LoginStatus.MAINTENANCE], or `null` otherwise.
    */
   private val MoodlePublicConfig.maintenanceMessage: String?
     get() =
@@ -82,7 +97,9 @@ class SiteService(
       }
 
   /**
-   * Mapping de MoodlePublicConfig a SiteConfig.
+   * Maps this [MoodlePublicConfig] DTO into a domain [SiteConfig].
+   *
+   * @return mapped [SiteConfig] instance.
    */
   private fun MoodlePublicConfig.toSiteConfig(): SiteConfig =
     SiteConfig(
@@ -95,9 +112,9 @@ class SiteService(
     )
 
   /**
-   * Descubre y extrae la configuración pública del sitio Moodle.
+   * Queries and extracts the public configuration of the target Moodle site.
    *
-   * @return Configuración del sitio o null si no está disponible.
+   * @return discovered [SiteConfig], or `null` if unavailable.
    */
   fun discover(): SiteConfig? =
     toolMobileClient

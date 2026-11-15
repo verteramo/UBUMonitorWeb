@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -12,6 +12,7 @@ import org.springframework.aot.hint.annotation.RegisterReflection
 import org.springframework.http.HttpRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.http.client.BufferingClientHttpRequestFactory
 import org.springframework.http.client.ClientHttpRequestExecution
 import org.springframework.http.client.ClientHttpRequestInterceptor
 import org.springframework.http.client.ClientHttpResponse
@@ -21,15 +22,23 @@ import tools.jackson.dataformat.xml.XmlMapper
 import tools.jackson.module.kotlin.treeToValue
 
 /**
- * Interceptor que lee el cuerpo de la respuesta y, si se trata de algún error de Moodle, lanza una excepción.
+ * Interceptor for inspecting HTTP responses and throwing a [ClientException] when a Moodle error is detected.
  *
- * @property properties Propiedades de configuración de la capa de clientes HTTP.
- * @property xmlMapper Mapper XML.
- * @property jsonMapper Mapper JSON.
+ * Handles both HTML scraping error pages (extracting details via CSS selectors) and structured
+ * JSON/XML web service error payloads. Requires a [BufferingClientHttpRequestFactory] to avoid
+ * exhausting the response input stream.
+ *
+ * @param properties configuration properties for HTTP clients.
+ * @param xmlMapper object mapper for XML payloads.
+ * @param jsonMapper object mapper for JSON payloads.
+ *
+ * @see ClientError
+ * @see ClientException
+ * @see ClientConfiguration
  */
 @Component
 @RegisterReflection(
-  classes = [ClientException::class, ClientException.ClientError::class],
+  classes = [ClientError::class],
   memberCategories = [MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS],
 )
 class ClientExceptionInterceptor(
@@ -38,45 +47,46 @@ class ClientExceptionInterceptor(
   private val jsonMapper: ObjectMapper,
 ) : ClientHttpRequestInterceptor {
   /**
-   * Determina si se trata de una respuesta del frontend que puede llegar a tener un error incrustado.
+   * Whether the response is an HTML frontend error page that may contain an embedded error message.
    */
-  private val ClientHttpResponse.isScrapingResponse: Boolean
-    get() = statusCode.is4xxClientError && headers.contentType?.includes(MediaType.TEXT_HTML) == true
+  private val ClientHttpResponse.isScrapingErrorResponse: Boolean
+    get() = statusCode.is4xxClientError && MediaType.TEXT_HTML.includes(headers.contentType)
 
   /**
-   * Obtiene el mapper correspondiente al MediaType.
+   * Object mapper matching the media type, or `null` if unsupported.
    */
   private val MediaType.mapper: ObjectMapper?
     get() =
       when {
-        includes(MediaType.APPLICATION_XML) -> xmlMapper
-        includes(MediaType.APPLICATION_JSON) -> jsonMapper
+        MediaType.APPLICATION_XML.includes(this) -> xmlMapper
+        MediaType.APPLICATION_JSON.includes(this) -> jsonMapper
         else -> null
       }
 
   /**
-   * Intercepta y procesa la solicitud HTTP saliente.
+   * Executes the HTTP request and inspects the response for Moodle errors.
    *
-   * @param request Petición HTTP en curso.
-   * @param requestBody Contenido en bytes del cuerpo enviado.
-   * @param requestExecution Cadena de ejecución para delegar la llamada.
-   * @return Respuesta HTTP devuelta por el servidor.
+   * @param request outgoing HTTP request.
+   * @param requestBody request body bytes.
+   * @param requestExecution execution chain to proceed with the request.
+   * @return HTTP response from the server.
+   * @throws ClientException if the response contains a mapped Moodle error.
    */
   override fun intercept(
     request: HttpRequest,
     requestBody: ByteArray,
     requestExecution: ClientHttpRequestExecution,
   ): ClientHttpResponse =
-    /*
-     * Este interceptor interviene cuando se recibe la respuesta.
-     */
+    // Inspect the response after execution.
     requestExecution.execute(request, requestBody).apply {
-      if (isScrapingResponse) {
+      if (isScrapingErrorResponse) {
         /*
-         * Errores del frontend de Moodle.
-         * Si hay algún mapping definido para el código de estado, se lanza la excepción
+         * Scraping error handling:
+         * 1. Resolve the HTTP status code from the response.
+         * 2. Look up a configured scraping error mapping for that status.
+         * 3. Extract the error detail using the CSS selector and throw a ClientException.
          */
-        val status = HttpStatus.valueOf(statusCode.value())
+        val status = HttpStatus.resolve(statusCode.value())
         properties.scrapingErrorMappings[status]?.let { mapping ->
           val detail = body.select(mapping.detailSelector).text()
 
@@ -86,18 +96,25 @@ class ClientExceptionInterceptor(
 
       headers.contentType?.mapper?.let { mapper ->
         /*
-         * Errores de los webservices de Moodle.
-         * Si el cuerpo del mensaje encaja con el ClientError, se lanza la excepción.
+         * Web service error handling:
+         * 1. Parse the response body into a syntax tree.
+         * 2. Unwrap the first element if the root is an array (e.g., /lib/ajax/service.php).
+         * 3. Ensure the resulting node is an object.
+         * 4. Deserialize the node into a ClientError.
+         * 5. Verify that it represents a valid Moodle error.
+         * 6. Throw a ClientException with the mapped HTTP status code (defaulting to 500).
          */
         mapper
           .readTree(body)
           .let { if (it.isArray) it.firstOrNull() else it }
           ?.takeIf { it.isObject }
-          ?.let { mapper.treeToValue<ClientException.ClientError>(it) }
+          ?.let { mapper.treeToValue<ClientError>(it) }
           ?.takeIf { it.isValid }
           ?.let {
-            val status = properties.serviceErrorMappings.getOrDefault(it.status, HttpStatus.INTERNAL_SERVER_ERROR)
-            throw ClientException(status, it.detail)
+            throw ClientException(
+              properties.serviceErrorMappings[it.status] ?: HttpStatus.INTERNAL_SERVER_ERROR,
+              it.detail,
+            )
           }
       }
     }

@@ -6,7 +6,7 @@
 
 package es.ubu.lsi.ubumonitorweb.moodle.dto
 
-import es.ubu.lsi.ubumonitorweb.core.converter.UrlConverter
+import es.ubu.lsi.ubumonitorweb.core.converter.UserIconUrlConverter
 import es.ubu.lsi.ubumonitorweb.domain.Participant
 import tools.jackson.databind.annotation.JsonDeserialize
 
@@ -33,7 +33,7 @@ data class MoodleUser(
   val city: String?,
   val country: String?,
   val timezone: String?,
-  @JsonDeserialize(converter = UrlConverter::class) val profileimageurl: String?,
+  @JsonDeserialize(converter = UserIconUrlConverter::class) val profileimageurl: String?,
   val customfields: List<MoodleCustomField>?,
   val groups: List<MoodleGroup>?,
   val roles: List<MoodleRole>?,

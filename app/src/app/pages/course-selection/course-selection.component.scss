@@ -1,5 +1,8 @@
-/// Este fichero forma parte de UBUMonitorWeb
-/// @author Marcelo Verteramo Pérsico
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
 
 :host {
   display: flex;
@@ -12,39 +15,40 @@
 .container {
   display: flex;
   flex-direction: column;
-  width: 90%;
-  max-width: 900px;
+  width: 92%;
+  max-width: 1000px;
   height: 90vh;
   background: var(--mat-sys-surface-container);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 12px;
   overflow: hidden;
   box-sizing: border-box;
+  font-size: 13px;
 }
 
 header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px 24px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
   flex-shrink: 0;
 
   .user-info {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
 
     h1 {
       margin: 0;
-      font-size: 24px;
+      font-size: 20px;
       font-weight: 500;
       color: var(--mat-sys-on-surface);
     }
 
     h2 {
       margin: 0;
-      font-size: 18px;
+      font-size: 15px;
       color: var(--mat-sys-on-surface-variant);
     }
 
@@ -54,16 +58,16 @@ header {
       gap: 4px;
       color: var(--mat-sys-primary);
       text-decoration: none;
-      font-size: 14px;
+      font-size: 13px;
 
       &:hover {
         text-decoration: underline;
       }
 
       mat-icon {
-        font-size: 16px;
-        width: 16px;
-        height: 16px;
+        font-size: 14px;
+        width: 14px;
+        height: 14px;
       }
     }
   }
@@ -71,85 +75,7 @@ header {
   nav {
     display: flex;
     align-items: center;
-    gap: 8px;
-  }
-}
-
-main {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 16px 24px;
-  flex: 1;
-  min-height: 0;
-
-  .search-wrapper {
-    width: 100%;
-    border-radius: 4px;
-    background-color: var(--mat-sys-surface);
-
-    mat-form-field {
-      width: 100%;
-      display: block;
-    }
-
-    ::ng-deep .mdc-text-field {
-      height: 44px;
-      align-items: center;
-    }
-  }
-
-  .table-container {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 4px;
-    background: var(--mat-sys-surface); /* Contraste sutil para el fondo de la tabla */
-
-    table {
-      width: 100%;
-      th {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        background: var(--mat-sys-surface-container-high);
-        color: var(--mat-sys-on-surface);
-      }
-    }
-
-    .col-select {
-      width: 50px;
-      padding-right: 0 !important;
-    }
-
-    ::ng-deep .mat-mdc-row,
-    ::ng-deep .mat-mdc-header-row {
-      height: 40px !important;
-      min-height: 40px !important;
-    }
-
-    .clickable-row {
-      cursor: pointer;
-      &:hover {
-        background-color: var(--mat-sys-surface-container-highest);
-      }
-    }
-  }
-
-  .empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    flex: 1;
-    gap: 16px;
-    color: var(--mat-sys-on-surface-variant);
-  }
-
-  .empty-state {
-    padding: 48px 24px;
-    font-size: 14px;
+    gap: 6px;
   }
 }
 
@@ -160,11 +86,140 @@ form {
   min-height: 0;
 }
 
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  flex: 1;
+  min-height: 0;
+
+  .filter-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    background: var(--mat-sys-surface-container-low);
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--mat-sys-outline-variant);
+
+    .search-field {
+      flex-grow: 1;
+    }
+
+    .filter-select {
+      min-width: 160px;
+    }
+
+    .date-field {
+      width: 140px;
+    }
+
+    /* Compact height and unified 15px font size */
+    ::ng-deep {
+      .mat-mdc-form-field {
+        font-size: 15px;
+      }
+
+      .mat-mdc-text-field-wrapper {
+        background-color: var(--mat-sys-surface-container-lowest) !important;
+        height: 38px !important;
+        min-height: 38px !important;
+      }
+
+      .mat-mdc-form-field-flex {
+        height: 38px !important;
+        align-items: center !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+      }
+
+      .mat-mdc-notched-outline {
+        top: 0 !important;
+      }
+
+      .mdc-notched-outline__leading,
+      .mdc-notched-outline__notch,
+      .mdc-notched-outline__trailing {
+        height: 38px !important;
+      }
+
+      .mat-mdc-form-field-infix {
+        min-height: auto !important;
+        padding-top: 6px !important;
+        padding-bottom: 6px !important;
+      }
+    }
+  }
+
+  .table-container {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 4px;
+    background: var(--mat-sys-surface);
+
+    table {
+      width: 100%;
+
+      th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: var(--mat-sys-surface-container-high);
+        color: var(--mat-sys-on-surface);
+        font-size: 12px;
+        font-weight: 500;
+      }
+
+      td {
+        font-size: 13px;
+      }
+    }
+
+    .col-select {
+      width: 40px;
+      padding-right: 0 !important;
+    }
+
+    .col-favorite {
+      width: 36px;
+      text-align: center;
+    }
+
+    ::ng-deep .mat-mdc-row,
+    ::ng-deep .mat-mdc-header-row {
+      height: 36px !important;
+      min-height: 36px !important;
+    }
+
+    .clickable-row {
+      cursor: pointer;
+
+      &:hover {
+        background-color: var(--mat-sys-surface-container-highest);
+      }
+    }
+  }
+
+  .empty-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    color: var(--mat-sys-on-surface-variant);
+    padding: 32px 16px;
+    font-size: 13px;
+  }
+}
+
 footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 24px;
+  padding: 10px 20px;
   border-top: 1px solid var(--mat-sys-outline-variant);
   flex-shrink: 0;
   background-color: var(--mat-sys-surface-container-low);
@@ -172,17 +227,62 @@ footer {
   .sync-options {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
     flex: 1;
 
     .sync-label {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 500;
       color: var(--mat-sys-on-surface-variant);
     }
 
     ::ng-deep .mdc-form-field {
-      font-size: 13px;
+      font-size: 12px;
     }
+  }
+}
+
+.star-favourite {
+  color: #ffb300;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.course-name-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 2px 0;
+
+  .course-title {
+    font-weight: 500;
+  }
+}
+
+/* Status badges with sharper corners, compact padding, solid colors, and white text */
+.status-badge {
+  flex-shrink: 0;
+  font-size: 0.6rem;
+  line-height: 1.2;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-weight: 600;
+  text-transform: lowercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  color: #ffffff;
+
+  &.past {
+    background-color: #d97706;
+  }
+
+  &.current {
+    background-color: #2e7d32;
+  }
+
+  &.future {
+    background-color: #1565c0;
   }
 }

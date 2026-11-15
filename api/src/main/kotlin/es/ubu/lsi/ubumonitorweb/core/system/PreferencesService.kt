@@ -1,3 +1,9 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
 package es.ubu.lsi.ubumonitorweb.core.system
 
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -5,6 +11,17 @@ import org.springframework.stereotype.Service
 import tools.jackson.dataformat.yaml.YAMLMapper
 import tools.jackson.module.kotlin.readValue
 
+/**
+ * Service for reading and writing global system preferences persisted in a YAML file.
+ *
+ * Initializes the parent directory and creates an empty preferences file on startup if absent.
+ *
+ * @param mapper YAML mapper used to serialize and deserialize system preferences.
+ * @param properties system configuration properties specifying the preferences file location.
+ *
+ * @see SystemProperties
+ * @see SystemController
+ */
 @Service
 class PreferencesService(
   private val mapper: YAMLMapper,
@@ -27,6 +44,11 @@ class PreferencesService(
     }
   }
 
+  /**
+   * Reads system preferences from [SystemProperties.preferencesFile], returning an empty map if reading fails.
+   *
+   * @return map of system preferences.
+   */
   fun read(): Map<String, Any> =
     properties.preferencesFile.let { file ->
       runCatching {
@@ -35,9 +57,14 @@ class PreferencesService(
         }
       }.onFailure {
         logger.error(it) { "Error reading system preferences from: '$file'." }
-      }.getOrDefault(emptyMap())
+      }.getOrElse { emptyMap() }
     }
 
+  /**
+   * Serializes and writes [preferences] to [SystemProperties.preferencesFile].
+   *
+   * @param preferences map of system preferences to persist.
+   */
   fun write(preferences: Map<String, Any>) {
     properties.preferencesFile.let { file ->
       logger.debug { "Writing preferences: '$preferences'." }

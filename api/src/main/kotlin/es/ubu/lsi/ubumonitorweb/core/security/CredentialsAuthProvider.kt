@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -18,9 +18,13 @@ import org.springframework.stereotype.Component
 import org.springframework.web.service.registry.ImportHttpServices
 
 /**
- * Proveedor de autenticación mediante credenciales para Moodle.
+ * Authentication provider for validating Moodle username and password credentials.
  *
- * @property loginClient Cliente web de Moodle.
+ * @param loginClient HTTP client for Moodle login endpoints.
+ *
+ * @see AuthenticationProvider
+ * @see AuthService
+ * @see LoginClient
  */
 @Component
 @ImportHttpServices(LoginClient::class, CoreWebserviceClient::class)
@@ -30,22 +34,21 @@ class CredentialsAuthProvider(
   private val logger = KotlinLogging.logger {}
 
   /**
-   * Comprueba si el proveedor soporta el token indicado.
+   * Checks whether this provider supports the given [authentication] token type.
    *
-   * @param authentication Clase del token a evaluar.
-   * @return `true` si es compatible.
+   * @param authentication authentication token class to evaluate.
+   * @return `true` if [authentication] is assignable to [UsernamePasswordAuthenticationToken], `false` otherwise.
    */
   override fun supports(authentication: Class<*>): Boolean =
     UsernamePasswordAuthenticationToken::class.java.isAssignableFrom(authentication)
 
   /**
-   * Autentica al usuario contra Moodle y genera el contexto de sesión.
+   * Authenticates the user's username and password against Moodle and returns a token containing the [MoodleToken].
    *
-   * @param authentication Token con las credenciales.
-   * @return Objeto de autenticación con el contexto de sesión.
-   *
-   * @throws AuthenticationServiceException Si faltan elementos como el `logintoken` o la `sesskey`.
-   * @throws BadCredentialsException Si las credenciales son inválidas.
+   * @param authentication unauthenticated token containing username and password.
+   * @return authenticated token holding the resolved [es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleToken] as credentials.
+   * @throws AuthenticationServiceException if required login elements such as `logintoken` or `sesskey` are missing.
+   * @throws BadCredentialsException if the provided credentials are invalid.
    */
   override fun authenticate(authentication: Authentication): Authentication? {
     logger.info { "Starting credentials authentication" }

@@ -1,63 +1,59 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 package es.ubu.lsi.ubumonitorweb.core.provider
 
+import es.ubu.lsi.ubumonitorweb.core.client.ClientProcessor
 import es.ubu.lsi.ubumonitorweb.core.client.PropertyProvider
+import org.springframework.core.MethodParameter
 import org.springframework.stereotype.Component
 import java.lang.reflect.Method
 
 /**
- * Provider que resuelve el nombre de las funciones del webservice de Moodle de acuerdo con la
- * [convención](https://docs.moodle.org/dev/Web_service_API_functions#Web_service_functions).
+ * Provider for resolving Moodle web service function names according to the
+ * [Moodle naming convention](https://docs.moodle.org/dev/Web_service_API_functions#Web_service_functions).
  *
- * Por ejemplo:
+ * For example:
  * ```kotlin
  * @Client("my-profile")
  * interface CoreUserClient {
  *   @PostExchange
- *   fun getUserPreferences() {...}
+ *   fun getUserPreferences(): Any
  * }
  * ```
  *
- * El ClientProcessor utiliza este provider para transformar `CoreUserClient.getUserPreferences` en
- * `core_user_get_user_preferences` y, posteriormente, inyectar en la solicitud saliente el parámetro
- * `wsfunction` con el valor obtenido.
+ * [ClientProcessor] uses this provider to transform `CoreUserClient.getUserPreferences` into
+ * `core_user_get_user_preferences` and inject the resolved name into the outgoing request
+ * (e.g., as `wsfunction` or `methodname`).
  *
- * @see es.ubu.lsi.ubumonitorweb.core.client.ClientProcessor
+ * @see PropertyProvider
+ * @see ClientProcessor
  */
 @Component
-class FunctionProvider : PropertyProvider.MethodAware<String?>() {
+class FunctionProvider : PropertyProvider<String> {
   /**
-   * Sufijo del nombre de las interfaces HTTP.
-   */
-  private val suffix = "Client"
-
-  /**
-   * Expresión regular para la identificación de cambios de minúscula a mayúscula.
+   * Regular expression matching camelCase boundaries (lowercase-to-uppercase transitions).
    */
   private val regex = Regex("(?<=[a-z])(?=[A-Z])")
 
   /**
-   * Nombre del cliente sin sufijo.
+   * Client interface simple name without the `Client` suffix.
    */
   private val Class<*>.clientName: String
-    get() = simpleName.removeSuffix(suffix)
+    get() = simpleName.removeSuffix("Client")
 
   /**
-   * Nombre cualificado de la función en formato snake_case.
-   */
-  private val Method.functionName: String
-    get() = "${declaringClass.clientName}_$name".replace(regex, "_").lowercase()
-
-  /**
-   * Resuelve el nombre de la función del webservice de Moodle.
+   * Resolves the Moodle web service function name for the given [method].
    *
-   * @param methodContext Contexto del método cliente HTTP ejecutado.
-   * @return Nombre de la función del webservice de Moodle.
+   * @param method reflected target method.
+   * @param params map pairing method parameter descriptors with their runtime arguments.
+   * @return resolved Moodle web service function name in `snake_case`.
    */
-  override fun invoke(methodContext: MethodContext) = methodContext.method.functionName
+  override fun invoke(
+    method: Method,
+    params: Map<MethodParameter, Any?>,
+  ): String = method.run { "${declaringClass.clientName}_$name".replace(regex, "_").lowercase() }
 }

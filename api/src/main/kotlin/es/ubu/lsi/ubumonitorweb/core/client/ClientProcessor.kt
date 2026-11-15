@@ -1,16 +1,13 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 package es.ubu.lsi.ubumonitorweb.core.client
 
-import es.ubu.lsi.ubumonitorweb.core.client.ClientExtensions.httpParamName
-import es.ubu.lsi.ubumonitorweb.core.client.ClientExtensions.isContentType
 import es.ubu.lsi.ubumonitorweb.core.client.ClientProperties.Profile.Provider.Location
 import jakarta.servlet.http.HttpServletRequest
-import org.springframework.beans.factory.getBean
 import org.springframework.context.ApplicationContext
 import org.springframework.core.MethodParameter
 import org.springframework.core.annotation.AnnotatedElementUtils
@@ -18,56 +15,113 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
+import org.springframework.web.bind.annotation.CookieValue
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.service.invoker.HttpRequestValues
 import org.springframework.web.util.DefaultUriBuilderFactory
 import java.lang.reflect.AnnotatedElement
 import java.lang.reflect.Method
 
 /**
- * Procesador de la anotación [Client] que toma los metadatos definidos en el perfil
- * del cliente y los inyecta en la solicitud saliente.
+ * Processor for injecting [Client] profile metadata into outgoing [HttpRequestValues].
  *
- * @property request Solicitud entrante.
- * @property context Contexto de aplicación (resolución de beans).
+ * Resolves static configuration values, dynamic [PropertyProvider] beans, forwarded headers,
+ * and body serialization rules defined in [ClientProperties] for the target profile.
+ *
+ * @param request incoming HTTP servlet request.
+ * @param context Spring application context for resolving property provider beans.
+ * @param properties global HTTP client configuration properties.
+ *
+ * @see Client
+ * @see ClientProperties
+ * @see PropertyProvider
  */
 @Component
 class ClientProcessor(
   private val request: HttpServletRequest,
   private val context: ApplicationContext,
+  private val properties: ClientProperties,
 ) : HttpRequestValues.Processor {
-  /**
-   * Nombre del perfil con el que está anotado el elemento, si lo está.
-   */
-  private val AnnotatedElement.profile: String?
-    get() = AnnotatedElementUtils.getMergedAnnotation(this, Client::class.java)?.profile?.takeIf { it.isNotBlank() }
+  companion object {
+    /**
+     * Resolves the HTTP parameter name for request injection.
+     *
+     * Infers the name from [RequestHeader], [RequestParam], or [CookieValue] annotations,
+     * falling back to [MethodParameter.getParameterName].
+     *
+     * ```kotlin
+     * @RequestParam("httpParamName") paramName: String // -> "httpParamName"
+     * @RequestParam paramName: String                  // -> "paramName"
+     * ```
+     */
+    val MethodParameter.httpParamName: String?
+      get() =
+        (
+          getParameterAnnotation(RequestHeader::class.java)?.run { value.ifBlank { name } }
+            ?: getParameterAnnotation(RequestParam::class.java)?.run { value.ifBlank { name } }
+            ?: getParameterAnnotation(CookieValue::class.java)?.run { value.ifBlank { name } }
+        )?.takeIf { it.isNotBlank() } ?: parameterName
+  }
 
   /**
-   * Resuelve el nombre del perfil del cliente, se utiliza como fallback el de su interfaz, si tiene.
-   *
-   * @return Nombre del perfil.
+   * Profile name declared on the annotated element, or `null` if absent.
    */
-  private fun Method.resolveProfile(): String? = profile ?: declaringClass.profile
+  private val AnnotatedElement.profileName: String?
+    get() = AnnotatedElementUtils.getMergedAnnotation(this, Client::class.java)?.profileName?.takeIf { it.isNotBlank() }
 
   /**
-   * Resuelve el `Content-Type` a partir de los parámetros y argumentos del método.
+   * Whether this string represents the `Content-Type` header (case-insensitive).
    */
-  private val Map<MethodParameter, Any?>.contentType: String?
-    get() = firstNotNullOfOrNull { (param, arg) -> if (param.isContentType) arg?.toString() else null }
+  private val String.isContentTypeHeader: Boolean
+    get() = equals(HttpHeaders.CONTENT_TYPE, ignoreCase = true)
 
   /**
-   * Resuelve el `Content-Type` de la solicitud entrante, si se está reenviando.
+   * Whether this method parameter represents the `Content-Type` header.
+   */
+  private val MethodParameter.isContentTypeHeader: Boolean
+    get() =
+      getParameterAnnotation(RequestHeader::class.java)
+        ?.let {
+          it.value.ifBlank { it.name }
+        }?.ifBlank { parameterName }
+        ?.isContentTypeHeader ?: false
+
+  /**
+   * Resolved `Content-Type` header extracted from static map entries, or `null` if not provided.
+   */
+  private val Map<String, String>.headerContentType: String?
+    get() = entries.firstOrNull { it.key.isContentTypeHeader }?.value
+
+  /**
+   * Resolved `Content-Type` header extracted from method arguments, or `null` if not provided.
+   */
+  private val Map<MethodParameter, Any?>.paramContentType: String?
+    get() = entries.firstOrNull { it.key.isContentTypeHeader }?.value?.toString()
+
+  /**
+   * Forwarded `Content-Type` header from the incoming request, or `null` if not configured for forwarding.
    */
   private val ClientProperties.Profile.forwardedContentType: String?
-    get() = if (forwardHeaders.contains(HttpHeaders.CONTENT_TYPE)) request.getHeader(HttpHeaders.CONTENT_TYPE) else null
+    get() = forwardHeaders.firstOrNull { it.isContentTypeHeader }?.let { request.getHeader(it) }
 
   /**
-   * Determina si una cadena es parseable como `application/json`.
+   * Whether the media type string includes [MediaType.APPLICATION_JSON].
    */
-  private val String.isJsonMetaType: Boolean
+  private val String.isJsonMediaType: Boolean
     get() = MediaType.parseMediaType(this).includes(MediaType.APPLICATION_JSON)
 
   /**
-   * Invocador del procesador.
+   * Populates the outgoing request values using the metadata from the resolved client profile.
+   *
+   * If the profile is not defined in the configuration, the application must fail fast
+   * at startup rather than silently proceeding with an unconfigured client. See the `init`
+   * block in [ClientProperties] for related inheritance validation.
+   *
+   * @param method target client interface method.
+   * @param parameters method parameter descriptors.
+   * @param arguments method invocation arguments.
+   * @param requestValues builder for the outgoing HTTP request values.
    */
   override fun process(
     method: Method,
@@ -75,73 +129,54 @@ class ClientProcessor(
     arguments: Array<out Any?>,
     requestValues: HttpRequestValues.Builder,
   ) {
-    /*
-     * Si el profile no está definido en la configuración, la aplicación no
-     * debe ni siquiera arrancar, se puede entender como un error de compilación.
-     */
     method
-      .resolveProfile()
-      ?.let { context.getBean<ClientProperties>().resolveProfile(it) }
+      .run { profileName ?: declaringClass.profileName }
+      ?.let { properties[it] }
       ?.let { profile ->
-        // Contexto para los providers
-        val methodContext =
-          PropertyProvider.MethodAware.MethodContext(
-            method = method,
-            params = parameters.zip(arguments).toMap(),
-          )
+        // Map method parameters to their runtime arguments.
+        val paramsMap = parameters.zip(arguments).toMap()
 
-        // Establecimiento del método HTTP.
+        // Set the HTTP method (defaulting to GET).
         requestValues.setHttpMethod(profile.method ?: HttpMethod.GET)
 
         /*
-         * Obtención y establecimiento de la URL del sitio:
-         * 1. Se obtiene el bean del provider.
-         * 2. Se ejecuta pasándole el contexto del método.
-         * 3. Se convierte su valor a string.
-         * 4. Se le añade el endpoint.
-         * 5. Se crea el UriBuilderFactory.
-         * 6. Se le pasa a requestValues para que construya las URL con
-         *    este factory, que contiene la URL del sitio y el endpoint inyectados.
+         * Site URL resolution and configuration:
+         * 1. Retrieve the site URL provider bean.
+         * 2. Resolve it using the method and parameter map.
+         * 3. Convert the resolved value to a string and append the profile endpoint.
+         * 4. Build a DefaultUriBuilderFactory and assign it to requestValues.
          */
-        profile.siteUrl
-          ?.let(context::getBean)
-          ?.resolve(methodContext)
+        profile.siteUrlProvider
+          ?.let { context.getBean(it) }
+          ?.invoke(method, paramsMap)
           ?.toString()
           ?.let { it + profile.endpoint }
-          ?.let(::DefaultUriBuilderFactory)
-          ?.let(requestValues::setUriBuilderFactory)
+          ?.let { DefaultUriBuilderFactory(it) }
+          ?.let { requestValues.setUriBuilderFactory(it) }
 
-        /*
-         * Paso de valores estáticos (headers y cookies) a la solicitud saliente,
-         * los valores van tal cual, no requieren ningún procesamiento.
-         */
+        // Inject static headers and cookies directly into the outgoing request.
         profile.headers.forEach(requestValues::addHeader)
         profile.cookies.forEach(requestValues::addCookie)
 
         /*
-         * Los parámetros de momento se acumulan en un mapa mutable,
-         * se le deben añadir los parámetros dinámicos resueltos por
-         * providers y, finalmente, de acuerdo con el Content-Type:
-         * - los parámetros podrían ir en la URL,
-         * - application/x-www-form-urlencoded: en el body,
-         * - application/json: también en el body pero serializados como JSON.
+         * Accumulate static and dynamic parameters in a mutable map before deciding how to
+         * serialize them based on the resolved Content-Type:
+         * - Query/form parameters: added as standard request parameters.
+         * - application/json (on POST): serialized as a JSON object (or singleton list) in the body.
          */
         val params = profile.params.toMutableMap()
         val contentType =
-          methodContext.params.contentType ?: profile.forwardedContentType ?: profile.headers[HttpHeaders.CONTENT_TYPE]
+          paramsMap.paramContentType ?: profile.forwardedContentType ?: profile.headers.headerContentType
 
         /*
-         * Paso de valores dinámicos (resueltos por providers) a la solicitud saliente,
-         * los valores de headers y cookies se van inyectando durante el proceso, pero
-         * los parámetros se siguen acumulando en el mapa mutable.
-         *
-         * Si en la signatura del método existe algún parámetro con el mismo nombre que uno que
-         * esté definido en la configuración, prevalece el del método y nunca se ejecuta
-         * el provider.
+         * Dynamic property injection via providers:
+         * Headers and cookies are added immediately, while parameters are accumulated in the map.
+         * If the method signature defines a parameter with the same HTTP name, the method argument
+         * takes precedence and the provider is skipped.
          */
         profile.providers.forEach { (name, provider) ->
           if (parameters.none { it.httpParamName == name }) {
-            context.getBean(provider.bean).resolve(methodContext).also {
+            context.getBean(provider.bean).invoke(method, paramsMap).also {
               when (provider.location) {
                 Location.HEADER -> requestValues.addHeader(name, it.toString())
                 Location.COOKIE -> requestValues.addCookie(name, it.toString())
@@ -151,29 +186,21 @@ class ClientProcessor(
           }
         }
 
-        /*
-         * Si es una solicitud POST con Content-Type 'application/json',
-         * los parámetros deben ir serializados como JSON en el cuerpo del mensaje.
-         */
-        if (requestValues.httpMethod == HttpMethod.POST && contentType?.isJsonMetaType == true) {
+        // Serialize parameters as a JSON body for JSON POST requests; otherwise add as request parameters.
+        if (requestValues.httpMethod == HttpMethod.POST && contentType?.isJsonMediaType == true) {
           requestValues.setBodyValue(if (profile.multiple == true) listOf(params) else params)
         } else {
           params.forEach { (name, value) -> requestValues.addRequestParameter(name, value.toString()) }
         }
 
-        /*
-         * Finalmente, se inyectan los headers reenviados, si están disponibles
-         */
+        // Forward configured headers from the incoming servlet request when present.
         profile.forwardHeaders.forEach { name ->
           request.getHeader(name)?.takeIf { it.isNotBlank() }?.let { value ->
             requestValues.addHeader(name, value)
           }
         }
 
-        /*
-         * Los atributos no viajan por la red al destino, no son parte de la solicitud HTTP,
-         * pero son útiles para los interceptores.
-         */
+        // Store the target Method as a local request attribute for downstream interceptors.
         requestValues.addAttribute("Method", method)
       }
   }

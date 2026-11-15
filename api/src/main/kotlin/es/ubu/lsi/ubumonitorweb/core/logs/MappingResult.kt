@@ -1,45 +1,46 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 package es.ubu.lsi.ubumonitorweb.core.logs
 
+import java.util.regex.Pattern
+
 /**
- * Permite utilizar el patrón Either para devolver el resultado de intentar mapear un log.
+ * Sealed interface for representing the outcome of attempting to map a log description using an Either-like hierarchy.
  *
- * Cuando se intenta mapear un log pueden ocurrir dos situaciones:
- * 1. Que el mapeo sea exitoso, en cuyo caso se devolverá un mapa de atributos.
- * 2. Que el mapeo falle, en cuyo caso se devolverán todos los templates probados.
+ * Two outcomes are possible when mapping a log entry:
+ * 1. [Mapped]: The description matched a template and structured attributes were extracted.
+ * 2. [Unmapped]: No template matched the description, returning the attempted templates for diagnostics.
  *
- * Este enfoque puede resultar similar al patrón Result, cuya implementación existe en
- * Kotlin de manera nativa, sin embargo, el patrón Result obliga a manejar excepciones,
- * lo que en este caso de uso sería contraproducente porque se intentan mapear muchos
- * logs y resultaría muy pesado construir stacktraces para numerosos errores.
- * En sí, no poder mapear un log es un resultado de negocio válido teniendo en
- * cuenta que los logs son cadenas crudas que pueden cambiar entre plugins o componentes.
+ * Unlike Kotlin's standard [Result], which requires encapsulating failures as exceptions, this sealed
+ * interface treats unmapped logs as an expected domain outcome. Because logs are raw strings that may
+ * vary across Moodle plugins or versions, avoiding exception instantiation and stack trace generation
+ * prevents significant overhead during bulk log processing.
  *
- * https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-result/
+ * @see Result
+ * @see LogMapper
  */
 sealed interface MappingResult {
   /**
-   * DTO en caso de éxito.
+   * Outcome for representing a successful log mapping.
    *
-   * @property attributes Atributos extraídos del log.
+   * @property attributes key-value map of typed attributes extracted from the log description.
    */
   data class Mapped(
     val attributes: Map<String, Any>,
   ) : MappingResult
 
   /**
-   * DTO en caso de fallo.
+   * Outcome for representing an unsuccessful log mapping where no template matched.
    *
-   * @property description Descripción que no se ha podido mapear.
-   * @property templates Lista de templates disponibles.
+   * @property description normalized log description that failed to match.
+   * @property patterns set of compiled [Pattern] templates evaluated for the component and event pair.
    */
   data class Unmapped(
     val description: String,
-    val templates: List<Template>,
+    val patterns: Set<Pattern>,
   ) : MappingResult
 }

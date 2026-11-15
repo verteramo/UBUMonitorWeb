@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -7,9 +7,18 @@
 export type Course = {
   id: number;
   name: string;
-  picture: string;
-  category: string;
-  isStarred: boolean;
-  sinceTs: number | null;
-  untilTs: number | null;
+  lang: string | null;
+  picture: string | null;
+  category: string | null;
+  summary: string | null;
+  summaryFormat: number | null;
+  enrolledUserCount: number | null;
+  progress: number | null;
+  isCompleted: boolean;
+  isVisible: boolean;
+  isHidden: boolean;
+  isFavourite: boolean;
+  startDateTs: number | null;
+  endDateTs: number | null;
+  lastAccessTs: number | null;
 };

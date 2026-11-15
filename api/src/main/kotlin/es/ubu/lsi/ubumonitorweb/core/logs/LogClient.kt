@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -11,17 +11,20 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RequestParam
 
 /**
- * Cliente HTTP que consume en endpoint de los logs.
+ * HTTP client for consuming the Moodle logs endpoint.
+ *
+ * @see Client
  */
 interface LogClient {
   /**
-   * Obtiene la respuesta del endpoint de logs.
+   * Retrieves raw CSV log entries from the Moodle endpoint.
    *
-   * Valores conocidos de [origin]: cli, restore, web, ws.
+   * Known values for [origin]: `cli`, `restore`, `web`, `ws`.
    *
-   * @param id Id del curso.
-   * @param date Fecha (opcional).
-   * @param origin Origen (opcional).
+   * @param id course identifier.
+   * @param date optional Unix timestamp filter.
+   * @param origin optional origin source filter.
+   * @return response entity containing the raw CSV log payload.
    */
   @Client("log-client")
   fun getLogs(

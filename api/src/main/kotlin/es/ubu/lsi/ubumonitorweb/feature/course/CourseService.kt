@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -12,7 +12,6 @@ import es.ubu.lsi.ubumonitorweb.domain.Event
 import es.ubu.lsi.ubumonitorweb.domain.Grade
 import es.ubu.lsi.ubumonitorweb.domain.Participant
 import es.ubu.lsi.ubumonitorweb.domain.Section
-import es.ubu.lsi.ubumonitorweb.moodle.client.BlockStarredcoursesClient
 import es.ubu.lsi.ubumonitorweb.moodle.client.CoreCalendarClient
 import es.ubu.lsi.ubumonitorweb.moodle.client.CoreCompletionClient
 import es.ubu.lsi.ubumonitorweb.moodle.client.CoreCourseClient
@@ -24,141 +23,114 @@ import org.springframework.stereotype.Service
 import org.springframework.web.service.registry.ImportHttpServices
 
 /**
- * Servicio de obtención de cursos. Este servicio es la fuente de verdad o pool de cursos, sus
- * métodos realizan toda la "fontanería" necesaria para unificar cursos con categorías,
- * construyendo los criterios de solicitud y manteniendo un mapa en memoria de las categorías
- * solicitadas al servicio, para evitar la sobrecarga y reducir el tiempo de espera.
+ * Service for fetching and normalizing Moodle course data and related resources.
+ *
+ * Maintains an in-memory cache of resolved Moodle categories indexed by ID and name to enrich course
+ * records without redundant web service requests.
+ *
+ * @param coreEnrolClient HTTP client for enrollment and participant endpoints.
+ * @param coreCourseClient HTTP client for core course and category endpoints.
+ * @param coreCompletionClient HTTP client for activity completion endpoints.
+ * @param coreCalendarClient HTTP client for calendar event endpoints.
+ * @param gradereportUserClient HTTP client for user gradebook report endpoints.
+ *
+ * @see CourseController
  */
 @Service
 @ImportHttpServices(
-  CoreCourseClient::class,
   CoreEnrolClient::class,
+  CoreCourseClient::class,
   CoreCompletionClient::class,
   CoreCalendarClient::class,
-  BlockStarredcoursesClient::class,
   GradereportUserClient::class,
 )
 class CourseService(
-  private val coreCourseClient: CoreCourseClient,
   private val coreEnrolClient: CoreEnrolClient,
+  private val coreCourseClient: CoreCourseClient,
   private val coreCompletionClient: CoreCompletionClient,
   private val coreCalendarClient: CoreCalendarClient,
-  private val blockStarredcoursesClient: BlockStarredcoursesClient,
   private val gradereportUserClient: GradereportUserClient,
 ) {
-  /**
-   * Mapa de categorías solicitadas al webservice de Moodle.
-   */
-  private val categories: MutableMap<Any, MoodleCategory> = mutableMapOf()
+  private fun MoodleCourse.toDomain(categoryName: String?): Course =
+    Course(
+      id = id,
+      name = fullname,
+      lang = lang?.takeIf { it.isNotBlank() },
+      picture = courseimage,
+      category = categoryName,
+      summary = summary,
+      summaryFormat = summaryformat,
+      enrolledUserCount = enrolledusercount,
+      progress = progress,
+      isCompleted = completed ?: false,
+      isVisible = visible ?: true,
+      isHidden = hidden ?: false,
+      isFavourite = isfavourite ?: false,
+      startDateTs = startdate?.takeIf { it > 0 },
+      endDateTs = enddate?.takeIf { it > 0 },
+      lastAccessTs = lastaccess?.takeIf { it > 0 },
+    )
+
+  private fun getCategories(courses: List<MoodleCourse>): Map<Int, MoodleCategory> =
+    courses.mapNotNull { it.category }.distinct().takeIf { it.isNotEmpty() }?.joinToString(",")?.let { ids ->
+      coreCourseClient.getCategories(listOf("ids" to ids)).associateBy { it.id }
+    } ?: emptyMap()
 
   /**
-   * Precarga de categorías.
+   * Retrieves all courses in which the specified user is enrolled, enriched with their category names.
    *
-   * @param field Campo de la solicitud, podría ser "id", "name" o el que fuera.
-   * @param values Lista de valores para la construcción de los criterios.
+   * @param userId user identifier in Moodle
+   * @return list of enrolled courses with resolved category names
    */
-  private fun prefetchCategories(
-    field: String,
-    values: List<Any>,
-  ) {
-    /*
-     * Se seleccionan aquellas categorías que no existen previamente
-     * en el mapa de categorías en memoria.
-     */
-    val missingValues = values.distinct().filter { !categories.containsKey(it) }
-
-    if (missingValues.isNotEmpty()) {
-      /*
-       * Se mapean las categorías como pares de clave-valor para
-       * pasárselos como argumento al cliente HTTP.
-       */
-      val params = missingValues.map { field to it }
-
-      // Realización de la solicitud y almacenamiento en el mapa
-      coreCourseClient.getCategories(params).forEach { category ->
-        categories[category.id] = category
-        categories[category.name] = category
+  fun getUserCourses(userId: Int): List<Course> =
+    coreEnrolClient.getUsersCourses(userId).let { courses ->
+      getCategories(courses).let { categories ->
+        courses.map { course ->
+          course.toDomain(course.category?.let { categories[it] }?.name)
+        }
       }
     }
-  }
 
   /**
-   * Normaliza los cursos asignándoles su categoría correspondiente.
+   * Retrieves the participants enrolled in the specified course.
    *
-   * @param courses Lista de cursos en el formato de devolución de Moodle.
-   * @param field Nombre del campo de solicitud.
-   * @param selector Función lambda que obtiene el valor del campo.
+   * @param id Moodle course identifier.
+   * @return list of normalized [Participant] instances.
    */
-  private inline fun normalize(
-    courses: List<MoodleCourse>,
-    field: String,
-    crossinline selector: (MoodleCourse) -> Any?,
-  ): List<Course> { // Precarga de las categorías en memoria
-    prefetchCategories(field, courses.mapNotNull(selector))
-
-    // Mapeo de cursos en formato Moodle a formato normalizado.
-    return courses.mapNotNull { course ->
-      selector(course)?.let { categories[it] }?.let { course.toCourse(it) }
-    }
-  }
-
-  /**
-   * Obtiene todos los cursos correspondientes al identificador de usuario especificado.
-   *
-   * @param id Identificador de usuario.
-   * @return Lista de cursos normalizados.
-   */
-  fun getAllCourses(id: Int): List<Course> =
-    normalize(coreEnrolClient.getUsersCourses(id), "id") {
-      it.category
-    }
-
-  /**
-   * Obtiene los cursos recientes correspondientes al identificador de usuario especificado.
-   *
-   * @param id Identificador de usuario.
-   * @return Lista de cursos normalizados.
-   */
-  fun getRecentCourses(id: Int): List<Course> =
-    normalize(coreCourseClient.getRecentCourses(id), "name") {
-      it.coursecategory
-    }
-
-  /**
-   * Obtiene los cursos destacados correspondientes al usuario autenticado.
-   *
-   * @return Lista de cursos normalizados.
-   */
-  fun getStarredCourses(): List<Course> =
-    normalize(blockStarredcoursesClient.getStarredCourses(), "name") {
-      it.coursecategory
-    }
-
-  /**
-   * Obtiene los cursos según clasificación:
-   * - `inprogress`
-   * - `past`
-   * - `future`
-   * Correspondientes al usuario autenticado.
-   *
-   * @return Lista de cursos normalizados.
-   */
-  fun getClassifiedCourses(classification: String): List<Course> =
-    normalize(
-      coreCourseClient.getEnrolledCoursesByTimelineClassification(classification).courses,
-      "name",
-    ) {
-      it.coursecategory
-    }
-
   fun getParticipants(id: Int): List<Participant> = coreEnrolClient.getEnrolledUsers(id).map { it.toParticipant() }
 
+  /**
+   * Retrieves the sections and modules of the specified course.
+   *
+   * @param id Moodle course identifier.
+   * @return list of normalized [Section] instances.
+   */
   fun getSections(id: Int): List<Section> = coreCourseClient.getContents(id).map { it.toSection() }
 
+  /**
+   * Retrieves the gradebook reports for all users in the specified course.
+   *
+   * @param id Moodle course identifier.
+   * @return list of normalized [Grade] instances.
+   */
   fun getGrades(id: Int): List<Grade> = gradereportUserClient.getGradeItems(id).usergrades.map { it.toGrade() }
 
-  fun getEvents(id: Int): List<Event> = coreCalendarClient.getCalendarEvents(mapOf("courseids" to listOf(id))).events.map { it.toEvent() }
+  /**
+   * Retrieves the calendar events associated with the specified course.
+   *
+   * @param id Moodle course identifier.
+   * @return list of normalized [Event] instances.
+   */
+  fun getEvents(id: Int): List<Event> =
+    coreCalendarClient.getCalendarEvents(mapOf("courseids" to listOf(id))).events.map { it.toEvent() }
 
+  /**
+   * Retrieves the activity completion statuses for a user within a course.
+   *
+   * @param courseId Moodle course identifier.
+   * @param userId Moodle user identifier.
+   * @return list of normalized [Completion] instances.
+   */
   fun getCompletion(
     courseId: Int,
     userId: Int,

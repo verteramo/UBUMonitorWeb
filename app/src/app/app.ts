@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -10,56 +10,47 @@ import {
   DOCUMENT,
   effect,
   inject,
-  OnInit,
+  Injector,
   Renderer2,
-  Signal
+  Signal,
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { Theme } from '@core/models/theme';
 import { SessionStore } from '@core/stores/session.store';
 import { SystemPreferencesStore } from '@core/stores/system-preferences.store';
 import { UserPreferencesStore } from '@core/stores/user-preferences.store';
-import { SplashLogoComponent } from '@shared/components/splash-logo.component';
 
 interface PreferencesStore {
   theme: Signal<Theme>;
-  loading: Signal<boolean>;
 }
 
 /**
- * Componente principal que inyecta el RouterOutlet.
+ * Root application component managing the router outlet and active theme class.
  *
  * @see https://angular.dev/reference/configs/file-structure
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, SplashLogoComponent],
-  template: `
-    @if (preferencesStore().loading()) {
-      <app-splash-logo [loaded]="!preferencesStore().loading()" />
-    } @else {
-      <router-outlet />
-    }
-  `,
+  imports: [RouterOutlet],
+  template: `<router-outlet />`,
 })
-export class App implements OnInit {
+export class App {
   private readonly document = inject(DOCUMENT);
   private readonly renderer = inject(Renderer2);
+  private readonly injector = inject(Injector);
 
   private readonly sessionStore = inject(SessionStore);
-  private readonly userPreferencesStore = inject(UserPreferencesStore);
   private readonly systemPreferencesStore = inject(SystemPreferencesStore);
 
   protected readonly preferencesStore = computed<PreferencesStore>(() => {
     if (this.sessionStore.user() != null) {
-      return this.userPreferencesStore;
+      return this.injector.get(UserPreferencesStore);
     }
 
     return this.systemPreferencesStore;
   });
 
   constructor() {
-    // Efecto que reacciona a los cambios de Theme.
     effect(() => {
       const element = this.document.documentElement;
       this.renderer.removeClass(element, 'light');
@@ -70,9 +61,5 @@ export class App implements OnInit {
         this.renderer.addClass(element, theme);
       }
     });
-  }
-
-  ngOnInit(): void {
-    this.systemPreferencesStore.loadPreferences();
   }
 }

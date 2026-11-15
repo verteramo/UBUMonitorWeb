@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -21,7 +21,13 @@ import java.net.URLDecoder
 import kotlin.io.encoding.Base64
 
 /**
- * Proveedor de autenticación SSO para validar tokens pre-cargados desde el frontend.
+ * Authentication provider for validating Single Sign-On (SSO) tokens forwarded from the frontend.
+ *
+ * @param i18n internationalization service used to format error messages.
+ *
+ * @see AuthenticationProvider
+ * @see AuthService
+ * @see Passport
  */
 @Component
 class SsoTokenAuthProvider(
@@ -30,36 +36,38 @@ class SsoTokenAuthProvider(
   private val logger = KotlinLogging.logger {}
 
   /**
-   * Comprueba si el proveedor soporta el token indicado.
+   * Checks whether this provider supports the given [authentication] token type.
    *
-   * @param authentication Clase del token a evaluar.
-   * @return `true` si es compatible.
+   * @param authentication authentication token class to evaluate.
+   * @return `true` if [authentication] is assignable to [PreAuthenticatedAuthenticationToken], `false` otherwise.
    */
   override fun supports(authentication: Class<*>): Boolean =
     PreAuthenticatedAuthenticationToken::class.java.isAssignableFrom(authentication)
 
   /**
-   * Autentica al usuario contra Moodle y genera el contexto de sesión.
+   * Decodes the URL-encoded Base64 SSO payload, verifies its signature against the session [Passport],
+   * and returns an authenticated token containing the extracted [MoodleToken].
    *
-   * @param authentication Token con la credencial SSO.
-   * @return Objeto de autenticación con el contexto de sesión.
+   * @param authentication pre-authenticated token holding the encoded SSO payload and [Passport].
+   * @return authenticated token holding the extracted [MoodleToken] as credentials.
+   * @throws PreAuthenticatedCredentialsNotFoundException if no [Passport] is present in [authentication].
+   * @throws BadCredentialsException if the decoded payload signature does not match the [Passport].
    */
   override fun authenticate(authentication: Authentication): Authentication {
     logger.info { "Starting SSO token authentication" }
 
     val passport =
-      authentication.credentials as Passport?
-        ?: throw PreAuthenticatedCredentialsNotFoundException(
-          i18n(Message.ERROR_AUTH_PASSPORT_MISSING),
-        )
+      authentication.credentials as Passport? ?: throw PreAuthenticatedCredentialsNotFoundException(
+        i18n(Message.ERROR_AUTH_PASSPORT_MISSING),
+      )
 
     val token = authentication.principal as String
 
     val (signature, moodleToken) =
       token
         .let { URLDecoder.decode(it, Charsets.UTF_8) }
-        .let { Base64.decode(it).decodeToString() } // <signature>:::<token>[:::<privateToken>]
-        .split(":::")
+        .let { Base64.decode(it).decodeToString() }
+        .split(":::") // <signature>:::<token>[:::<privateToken>]
         .run { Pair(get(0), MoodleToken(get(1), getOrNull(2))) }
 
     if (passport.signature != signature) {

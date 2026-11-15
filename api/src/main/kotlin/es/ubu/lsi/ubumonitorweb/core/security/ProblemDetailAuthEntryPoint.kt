@@ -1,3 +1,9 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
 package es.ubu.lsi.ubumonitorweb.core.security
 
 import jakarta.servlet.http.HttpServletRequest
@@ -12,23 +18,25 @@ import tools.jackson.databind.ObjectMapper
 import java.net.URI
 
 /**
- * Punto de entrada de autenticación que intercepta fallos de seguridad y emite una respuesta
- * estructurada bajo el estándar RFC 7807 (`ProblemDetail`).
+ * Authentication entry point for intercepting security failures and rendering structured
+ * [RFC 9457](https://www.rfc-editor.org/info/rfc9457/) [ProblemDetail] responses.
  *
- * https://www.rfc-editor.org/info/rfc9457/
+ * @param jsonMapper Jackson object mapper used to serialize the [ProblemDetail] response body.
  *
- * @property jsonMapper Mapper JSON.
+ * @see AuthenticationEntryPoint
+ * @see ProblemDetail
+ * @see SecurityConfiguration
  */
 @Component
 class ProblemDetailAuthEntryPoint(
   private val jsonMapper: ObjectMapper,
 ) : AuthenticationEntryPoint {
   /**
-   * Escribe el error de autenticación en la respuesta HTTP.
+   * Writes an HTTP `401 Unauthorized` [ProblemDetail] payload to the [response].
    *
-   * @param request Petición HTTP.
-   * @param response Respuesta HTTP.
-   * @param authException Excepción de autenticación capturada.
+   * @param request incoming HTTP servlet request.
+   * @param response HTTP servlet response.
+   * @param authException authentication exception that triggered the entry point.
    */
   override fun commence(
     request: HttpServletRequest,

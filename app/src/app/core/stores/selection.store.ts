@@ -1,5 +1,4 @@
 import { computed, inject, Signal } from '@angular/core';
-import { withRegistrySlot } from '@core/stores/features/registry.feature';
 import {
   patchState,
   signalStore,
@@ -9,7 +8,6 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import { ContextStore } from './context.store';
 
 /**
  * Estado global de las selecciones de la aplicación.
@@ -40,11 +38,7 @@ const initialState: SelectionState = {
 /**
  * Store global para gestionar y sincronizar las selecciones.
  */
-export const SelectionStore = signalStore(
-  { providedIn: 'root' },
-  withState(initialState),
-  withRegistrySlot(ContextStore, 'selection'),
-);
+export const SelectionStore = signalStore({ providedIn: 'root' }, withState(initialState));
 
 /**
  * Feature para conectar un store local con una clave del `SelectionStore` global.

@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -12,15 +12,23 @@ import org.springframework.http.HttpStatus
 import java.time.Duration
 
 /**
- * Propiedades de configuración de la capa de clientes HTTP.
+ * Configuration properties for HTTP clients.
  *
- * @property factory Propiedades de configuración de la factoría.
- * @property profiles Perfiles de clientes, más detalles en su definición.
- * @property serviceErrorMappings Mapa de códigos de error de moodle a códigos de estado HTTP.
- * @property scrapingErrorMappings Mapa de códigos de estado HTTP del frontend de Moodle a códigos de estado HTTP y
- *                                 selector CSS del elemento HTML que contiene el mensaje de error.
+ * Bound to the `umw.clients` configuration prefix.
+ *
+ * During initialization, this class validates profile inheritance references so missing
+ * parent profiles fail fast rather than silently misconfiguring clients at runtime.
+ * See [ClientProcessor.process] for the runtime profile resolution counterpart.
+ *
+ * @property factory HTTP request factory configuration properties.
+ * @property profiles named client profiles keyed by profile identifier.
+ * @property serviceErrorMappings mapping from Moodle service error codes to HTTP status codes.
+ * @property scrapingErrorMappings mapping from Moodle frontend HTTP error statuses to scraping error definitions.
+ *
+ * @see ClientConfiguration
+ * @see ClientProcessor
  */
-@ConfigurationProperties("clients")
+@ConfigurationProperties("umw.clients")
 data class ClientProperties(
   val factory: FactoryProperties = FactoryProperties(),
   val profiles: Map<String, Profile> = emptyMap(),
@@ -28,23 +36,9 @@ data class ClientProperties(
   val scrapingErrorMappings: Map<HttpStatus, ScrappingError> = emptyMap(),
 ) {
   /**
-   * Propiedades de configuración de los perfiles de clientes HTTP.
+   * Configuration properties for a declarative HTTP client profile.
    *
-   * @property inherit Nombre de otro perfil del cual se heredan sus propiedades.
-   * @property method Método HTTP.
-   * @property endpoint Path del servicio al que se realiza la solicitud.
-   * @property multiple Indica si el body se envía como un array `[{...}, {...}, ...]`.
-   * @property siteUrl Clase del bean que resuelve la URL del sitio.
-   * @property params Parámetros estáticos de la solicitud, no se resuelven dinámicamente, sino que van tal cual se definen.
-   * @property headers Igual que params, pero para adjuntar cabeceras.
-   * @property cookies Igual que params y headers, pero para adjuntar cookies.
-   * @property providers Similar a los anteriores, pero con parámetros que son resueltos por beans, se debe especificar la
-   *                     ubicación donde se inyectará el valor (`param, header, cookie`) y el bean que lo resuelve.
-   * @property forwardHeaders Permite reenviar cabeceras desde la solicitud entrante hacia la solicitud saliente, por ejemplo
-   *                          podría ser útil reenviar la cabecera `Accept-Language`, para que Moodle genere las respuestas
-   *                          en el lenguaje que utiliza el usuario en el cliente.
-   *
-   * Ejemplo:
+   * Example YAML configuration:
    * ```yaml
    * clients:
    *   profiles:
@@ -67,23 +61,36 @@ data class ClientProperties(
    *         - Accept-Language
    * ```
    *
-   * El [ClientProcessor] intercepta la llamada y compone una solicitud saliente como la siguiente:
-   *
+   * [ClientProcessor] intercepts the invocation and composes an outgoing request such as:
    * ```http
-   * GET ${site-url}/login/index.php          // <-- URL del sitio resuelta por el provider
+   * GET ${site-url}/login/index.php          // <-- Site URL resolved by the provider
    * Content-Type: application/x-www-form-urlencoded
-   * Set-Cookie: Cookie1=value1
-   * Accept-Language: {...}               // <-- El valor de la cabecera en la solicitud entrante
+   * Cookie: Cookie1=value1
+   * Accept-Language: {...}                   // <-- Header value forwarded from the incoming request
    *
-   * param1=value1&provided-value1={...}  // <-- Valor resuelto por el provider
+   * param1=value1&provided-value1={...}      // <-- Value resolved by the provider
    * ```
+   *
+   * @property inherit name of another profile from which properties are inherited.
+   * @property method HTTP method for the request.
+   * @property endpoint service path appended to the resolved site URL.
+   * @property multiple whether a JSON request body should be wrapped in a singleton array (`[{...}]`).
+   * @property siteUrlProvider [PropertyProvider] bean class that resolves the base site URL.
+   * @property params static request parameters sent as-is without dynamic resolution.
+   * @property headers static HTTP headers attached to the outgoing request.
+   * @property cookies static cookies attached to the outgoing request.
+   * @property providers dynamic property bindings resolved by [PropertyProvider] beans.
+   * @property forwardHeaders header names forwarded from the incoming servlet request when present.
+   *
+   * @see ClientProcessor
+   * @see PropertyProvider
    */
   data class Profile(
     val inherit: String = "",
     val method: HttpMethod? = null,
     val endpoint: String = "",
     val multiple: Boolean? = null,
-    val siteUrl: Class<out PropertyProvider<*>>? = null,
+    val siteUrlProvider: Class<out PropertyProvider<*>>? = null,
     val params: Map<String, Any?> = emptyMap(),
     val headers: Map<String, String> = emptyMap(),
     val cookies: Map<String, String> = emptyMap(),
@@ -91,31 +98,48 @@ data class ClientProperties(
     val forwardHeaders: Set<String> = emptySet(),
   ) {
     /**
-     * Propiedades de configuración de los providers.
+     * Configuration properties for a dynamic property provider binding.
      *
-     * @property location Ubicación final donde se inyectará el valor resuelto.
-     * @property bean Clase del bean/component que resuelve el valor.
+     * @property location target location in the outgoing request where the resolved value is injected.
+     * @property bean [PropertyProvider] bean class responsible for resolving the value.
      */
     data class Provider(
       val location: Location,
       val bean: Class<out PropertyProvider<*>>,
     ) {
       /**
-       * Ubicaciones posibles de los valores resueltos por los providers.
+       * Target request locations where resolved provider values can be injected.
        */
-      enum class Location { PARAM, HEADER, COOKIE }
+      enum class Location {
+        /**
+         * Inject as a query or form/body parameter.
+         */
+        PARAM,
+
+        /**
+         * Inject as an HTTP header.
+         */
+        HEADER,
+
+        /**
+         * Inject as an HTTP cookie.
+         */
+        COOKIE,
+      }
     }
 
     /**
-     * Fusiona dos perfiles; en el caso de Strings vacíos tomando los valores del perfil de la derecha si,
-     * en el caso de los conjuntos se produce una unión y, en el caso de los mapas, se produce una fusión.
+     * Merges this profile with a [parent] profile.
+     *
+     * Blank strings fall back to parent values, sets are combined via union, and maps
+     * are merged with child entries overriding parent entries.
      *
      * ```kotlin
      * val profile3 = profile1 merge profile2
      * ```
      *
-     * @param parent Perfil de la derecha (o del cual se "hereda").
-     * @return Nuevo perfil resultado de la fusión.
+     * @param parent parent profile to inherit properties from.
+     * @return merged profile instance.
      */
     infix fun merge(parent: Profile) =
       Profile(
@@ -123,7 +147,7 @@ data class ClientProperties(
         method = method ?: parent.method ?: HttpMethod.GET,
         endpoint = endpoint.ifBlank { parent.endpoint },
         multiple = multiple ?: parent.multiple ?: false,
-        siteUrl = siteUrl ?: parent.siteUrl,
+        siteUrlProvider = siteUrlProvider ?: parent.siteUrlProvider,
         params = parent.params + params,
         headers = parent.headers + headers,
         cookies = parent.cookies + cookies,
@@ -133,11 +157,12 @@ data class ClientProperties(
   }
 
   /**
-   * Configuración de la factoría de conexiones HTTP.
+   * Configuration properties for the underlying HTTP request factory.
    *
-   * @property chunkSize Tamaño en bytes por bloque en transferencias fragmentadas.
-   * @property readTimeout Tiempo máximo de espera entre paquetes de datos recibidos.
-   * @property connectionTimeout Tiempo máximo para establecer la conexión TCP con el servidor.
+   * @property chunkSize chunk size in bytes for chunked transfer encoding.
+   * @property readTimeout maximum read timeout between received data packets.
+   * @property connectionTimeout maximum timeout for establishing a TCP connection.
+   * @property sslTrustStrategy SSL/TLS certificate and hostname verification strategy.
    */
   data class FactoryProperties(
     val chunkSize: Int = 4096,
@@ -145,14 +170,27 @@ data class ClientProperties(
     val connectionTimeout: Duration = Duration.ofSeconds(3),
     val sslTrustStrategy: SslTrustStrategy = SslTrustStrategy.STRICT,
   ) {
-    enum class SslTrustStrategy { STRICT, TRUST_ALL }
+    /**
+     * SSL/TLS certificate and hostname verification strategies.
+     */
+    enum class SslTrustStrategy {
+      /**
+       * Enforces standard certificate chain and hostname verification.
+       */
+      STRICT,
+
+      /**
+       * Trusts all certificates and disables hostname verification.
+       */
+      TRUST_ALL,
+    }
   }
 
   /**
-   * Patrón de error semántico detectado mediante análisis de contenido HTML.
+   * Configuration properties for mapping HTML scraping error pages.
    *
-   * @property status Código HTTP asociado al error detectado.
-   * @property detailSelector Selector CSS para extraer la descripción del fallo del DOM.
+   * @property status HTTP status code assigned to the thrown [ClientException].
+   * @property detailSelector CSS selector used to extract the error message from the HTML DOM.
    */
   data class ScrappingError(
     val status: HttpStatus,
@@ -160,32 +198,28 @@ data class ClientProperties(
   )
 
   /**
-   * Resuelve un perfil fusionando recursivamente las propiedades de sus antecesores.
+   * Resolves a profile by name, recursively merging inherited parent profiles.
    *
-   * @param name Identificador del perfil a buscar.
-   * @param visited Nombres procesados en la traza para prevenir ciclos de recursión.
-   * @return Perfil combinado con sus jerarquías, o `null` si no existe o genera una referencia circular.
+   * Allows looking up profiles using bracket notation (e.g., `clientProperties["profileName"]`).
+   *
+   * @param name profile identifier to look up.
+   * @param visited profile names already traversed to prevent circular inheritance loops.
+   * @return merged profile with its full inheritance hierarchy, or `null` if not found or cyclic.
    */
-  fun resolveProfile(
+  operator fun get(
     name: String,
     visited: Set<String> = emptySet(),
   ): Profile? =
     name.takeUnless { it.isBlank() || it in visited }?.let { profiles[it] }?.let {
-      resolveProfile(it.inherit, visited + name)?.let { parent -> it merge parent } ?: it
+      get(it.inherit, visited + name)?.let { parent -> it merge parent } ?: it
     }
 
   init {
     /*
-     * Verifica las herencias entre perfiles durante el arranque de la aplicación,
-     * en caso de no poder resolver una herencia se produce una excepción,
-     * se podría entender como un error de compilación.
+     * Validate profile inheritance references at application startup so missing parent
+     * profiles fail fast rather than silently misconfiguring clients at runtime.
      *
-     * ```yaml
-     * clients:
-     *   profiles:
-     *     profile1:
-     *       inherit: non-existent-profile
-     * ```
+     * See [ClientProcessor.process] for the runtime profile resolution counterpart.
      */
     profiles.forEach { (name, profile) ->
       profile.inherit.takeIf { it.isNotBlank() && it !in profiles }?.let { parent ->

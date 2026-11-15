@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -9,22 +9,23 @@ package es.ubu.lsi.ubumonitorweb.domain
 import java.time.ZoneId
 
 /**
- * Información del usuario autenticado en la aplicación.
+ * Domain model for representing an authenticated user and their target Moodle site context.
  *
- * @property id Identificador único.
- * @property username Nombre de usuario.
- * @property firstName Nombre de pila.
- * @property lastName Apellidos.
- * @property fullName Nombre completo.
- * @property picture URL de la imagen de perfil, si está disponible.
- * @property language Idioma configurado.
- * @property timezone Zona horaria del usuario.
- * @property isAdmin Indicador de privilegios de administración.
- * @property siteUrl URL del sitio Moodle.
- * @property siteName Nombre del sitio Moodle.
- * @property siteVersion Versión del sitio Moodle.
- * @property siteRelease Release del sitio Moodle.
- * @property siteTimezone Zona horaria configurada en el servidor de Moodle.
+ * @property id unique Moodle user identifier.
+ * @property email user email address, or `null` if unavailable.
+ * @property username user login name.
+ * @property firstName user given name.
+ * @property lastName user family name.
+ * @property fullName user full display name.
+ * @property picture URL of the user's profile picture, or `null` if unavailable.
+ * @property language preferred language code configured by the user.
+ * @property timezone resolved [ZoneId] of the user.
+ * @property isAdmin whether the user holds site administrator privileges.
+ * @property siteUrl base URL of the Moodle site.
+ * @property siteName display name of the Moodle site.
+ * @property siteVersion numeric version string of the Moodle instance, or `null` if unavailable.
+ * @property siteRelease human-readable release string of the Moodle instance, or `null` if unavailable.
+ * @property siteTimezone resolved default [ZoneId] configured on the Moodle server.
  */
 data class User(
   val id: Int,

@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -7,14 +7,14 @@
 package es.ubu.lsi.ubumonitorweb.core.resolver
 
 /**
- * Anotación que indica cómo serializar un mapa de colecciones para servidores PHP.
+ * Annotation for specifying how a multi-value map parameter should be serialized for PHP backends.
  *
  * ```
  * @PhpMultiValueMap(name = "filters")
  * mapOf("roles" to listOf(3, 5)) --> filters[roles][0]=3&filters[roles][1]=5
  * ```
  *
- * @property name Nombre explícito del parámetro en la petición HTTP.
+ * @property name explicit HTTP parameter name (defaults to the annotated parameter's name if empty).
  *
  * @see PhpMultiValueMapArgumentResolver
  */

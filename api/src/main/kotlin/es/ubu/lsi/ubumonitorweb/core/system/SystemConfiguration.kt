@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -14,23 +14,25 @@ import tools.jackson.dataformat.yaml.YAMLMapper
 import tools.jackson.module.kotlin.kotlinModule
 
 /**
- * Configuración global de componentes y beans transversales del sistema.
+ * Configuration for registering system-wide infrastructure beans and enabling [SystemProperties].
+ *
+ * @see SystemProperties
  */
 @Configuration
 @EnableConfigurationProperties(SystemProperties::class)
 class SystemConfiguration {
   /**
-   * Proporciona la instancia compartida de [CsvMapper] configurada con soporte para tipos de Kotlin.
+   * Bean for providing a shared [CsvMapper] configured with Kotlin module support.
    *
-   * @return Mapper CSV.
+   * @return configured [CsvMapper] instance.
    */
   @Bean
   fun csvMapper(): CsvMapper = CsvMapper.builder().addModule(kotlinModule()).build()
 
   /**
-   * Proporciona la instancia compartida de [YAMLMapper] con detección automática de módulos en el classpath.
+   * Bean for providing a shared [YAMLMapper] with automatic classpath module registration.
    *
-   * @return Mapper YAML.
+   * @return configured [YAMLMapper] instance.
    */
   @Bean
   fun yamlMapper(): YAMLMapper = YAMLMapper.builder().findAndAddModules().build()

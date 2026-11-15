@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -7,15 +7,27 @@
 package es.ubu.lsi.ubumonitorweb.core.logs
 
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.core.io.Resource
+import java.io.File
+import java.util.regex.Pattern
 
 /**
- * Propiedades de configuración de los logs.
+ * Configuration properties for log parsing and attribute mapping.
  *
- * @property filename Nombre del fichero, tanto interno como externo, que contiene los templates.
- * @property booleanPrefixes Prefijos para identificar atributos booleanos (is, has, etc.).
+ * Bound to the `umw.logs` configuration prefix.
+ *
+ * @property templateFiles list of external YAML files containing additional or override log parsing templates.
+ * @property booleanPrefixes list of attribute name prefixes used to coerce values into booleans (e.g., `is`, `has`).
+ * @property internalTemplateResources list of bundled Spring [Resource] locations providing default log parsing templates.
+ * @property replacements ordered map of compiled [Pattern] rules to replacement strings applied sequentially to normalize log descriptions before matching.
+ *
+ * @see LogTemplateRegistry
+ * @see LogMapper
  */
-@ConfigurationProperties("logs")
+@ConfigurationProperties("umw.logs")
 data class LogsProperties(
-  val filename: String = "logs-templates.yaml",
+  val templateFiles: List<File> = emptyList(),
   val booleanPrefixes: List<String> = emptyList(),
+  val internalTemplateResources: List<Resource> = emptyList(),
+  val replacements: Map<Pattern, String> = emptyMap(),
 )

@@ -1,40 +1,37 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
-import { User } from '@core/models/user';
-import { UserPreferences } from '@core/models/user-preferences';
+import { inject, Service } from '@angular/core';
 import { environment as env } from '@env/environment';
 import { Observable } from 'rxjs';
 
 /**
- * Servicio para la gestión del estado y preferencias del usuario en la sesión activa.
+ * Session management service.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class SessionService {
   private http = inject(HttpClient);
 
   /**
-   * Recupera los datos del usuario autenticado en la sesión actual.
-   * (Útil para rehidratar el store si el usuario recarga la página, F5).
+   * Retrieves the stored preferences for the currently authenticated user.
    *
-   * @returns Observable con la información del usuario activo.
+   * @returns Observable emitting the user's preferences.
    */
-  getUser(): Observable<User> {
-    return this.http.get<User>(env.endpoints.session.user);
+  getPreferences<T>(): Observable<T> {
+    return this.http.get<T>(env.endpoints.session.preferences);
   }
 
   /**
-   * Sincroniza las preferencias del usuario activo con el backend.
+   * Synchronizes the active user's preferences with the backend.
    *
-   * @param preferences Objeto clave-valor con las preferencias actuales.
-   * @returns Observable que se completa al finalizar la persistencia.
+   * @param preferences Key-value object containing the current preferences.
+   * @returns Observable that completes once persistence finishes.
    */
-  putPreferences(preferences: UserPreferences): Observable<void> {
+  setPreferences<T>(preferences: T): Observable<void> {
     return this.http.put<void>(env.endpoints.session.preferences, preferences);
   }
 }

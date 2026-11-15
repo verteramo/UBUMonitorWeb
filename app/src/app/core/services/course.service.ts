@@ -18,11 +18,6 @@ import { environment as env } from '@env/environment';
 import { Observable } from 'rxjs';
 
 /**
- * Clasificaciones de cursos.
- */
-export type CourseClassification = 'all' | 'starred' | 'recent' | 'inprogress' | 'future' | 'past';
-
-/**
  * Servicio de cursos.
  */
 @Service()
@@ -43,13 +38,12 @@ export class CourseService {
   }
 
   /**
-   * Obtiene la lista de cursos de una clasificación determinada.
-   *
-   * @param classification Clasificación solicitada.
+   * Obtiene la lista de cursos en los que el usuario está enrolado.
+   *]
    * @returns Lista de cursos.
    */
-  getCourses(classification: CourseClassification): Observable<Course[]> {
-    return this.getData<Course[]>(classification, []);
+  getCourses(): Observable<Course[]> {
+    return this.http.get<Course[]>(env.endpoints.courses);
   }
 
   /**

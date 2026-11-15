@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -12,19 +12,23 @@ import org.springframework.web.service.invoker.HttpRequestValues
 import org.springframework.web.service.invoker.HttpServiceArgumentResolver
 
 /**
- * Resolver de argumentos HTTP que serializa mapas de colecciones en arrays multidimensionales de PHP.
+ * Argument resolver for serializing [Map] parameters of [Collection] values into PHP-style multidimensional HTTP request parameters.
+ *
+ * Entries with a `null` or blank key, non-[Collection] values, and `null` collection elements are omitted.
  *
  * @see PhpMultiValueMap
+ * @see HttpServiceArgumentResolver
  */
 @Component
 class PhpMultiValueMapArgumentResolver : HttpServiceArgumentResolver {
   /**
-   * Resuelve y añade las colecciones agrupadas por clave a la petición HTTP.
+   * Resolves a [PhpMultiValueMap]-annotated parameter and appends its grouped collection elements to the HTTP request.
    *
-   * @param argument Mapa con colecciones de valores recibido como argumento.
-   * @param parameter Metadatos del parámetro interceptado.
-   * @param requestValues Constructor mutable de la petición HTTP.
-   * @return `true` si el argumento fue procesado, `false` en caso contrario.
+   * @param argument [Map] associating keys with [Collection] values received as the argument value.
+   * @param parameter metadata for the intercepted method parameter.
+   * @param requestValues mutable builder for the outgoing HTTP request.
+   * @return `true` if the parameter was annotated with [PhpMultiValueMap] and processed, `false` otherwise.
+   * @throws IllegalArgumentException if the annotated argument is not a [Map].
    */
   override fun resolve(
     argument: Any?,

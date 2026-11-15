@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -19,13 +19,22 @@ import tools.jackson.dataformat.csv.CsvSchema
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.regex.Pattern
 
 /**
- * Servicio encargado de solicitar y transformar los logs para entregar al cliente.
+ * Service responsible for retrieving, parsing, and transforming Moodle logs into domain entries.
  *
- * @property logClient Cliente HTTP para obtener los logs.
- * @property logMapper Servicio de mapping de logs.
- * @property csvMapper Servicio de mapping de text CSV.
+ * Fetches raw CSV logs via [LogClient], deserializes entries into [MoodleLogEntry] objects,
+ * extracts structured attributes via [LogMapper], and logs a summary warning report for any
+ * unmapped log events encountered during processing.
+ *
+ * @property logClient HTTP client for fetching raw Moodle logs.
+ * @property logMapper mapper for extracting typed attributes from log descriptions.
+ * @property csvMapper CSV mapper for deserializing raw log payloads.
+ *
+ * @see LogClient
+ * @see LogMapper
+ * @see LogEntry
  */
 @Service
 @RegisterReflection(
@@ -39,61 +48,55 @@ class LogService(
   private val csvMapper: CsvMapper,
 ) {
   /**
-   * Registro de ocurrencias de logs no mapeados.
+   * Accumulator record for unmapped log event occurrences.
    *
-   * @property description Descripción de ejemplo.
-   * @property templates Templates disponibles para el par componente/evento.
-   * @property occurrences Recuento de ocurrencias.
+   * @property description sample log description that failed to match any template.
+   * @property patterns available templates registered for the component/event pair.
+   * @property occurrences total number of times this unmapped event was encountered.
    */
   private data class UnmappedEventStat(
     val description: String,
-    val templates: List<Template>,
+    val patterns: Set<Pattern>,
     var occurrences: Int = 0,
   )
 
   /**
-   * Tipo para el mapa de estadísticas de logs no mapeados.
+   * Read-only map of unmapped event statistics keyed by `(component, event)`.
    */
   private typealias StatsMap = Map<Pair<String, String>, UnmappedEventStat>
 
   /**
-   * Tipo para el mapa mutable de estadísticas de logs no mapeados.
+   * Mutable map of unmapped event statistics keyed by `(component, event)`.
    */
   private typealias MutableStatsMap = MutableMap<Pair<String, String>, UnmappedEventStat>
 
   /**
-   * Instancia del logger.
+   * Logger instance.
    */
   private val logger = KotlinLogging.logger {}
 
   /**
-   * Formateador para parsear los timestamps de los logs.
+   * Formatter for parsing Moodle log timestamp strings.
    */
-  private val formatter = DateTimeFormatter.ofPattern("d/MM/yy, HH:mm[:ss]")
+  private val dateTimeFormatter = DateTimeFormatter.ofPattern("d/MM/yy, HH:mm[:ss]")
 
   /**
-   * Resuelve los atributos de la entrada registrando estadísticas de eventos no mapeados.
+   * Resolves structured attributes for this Moodle log entry, recording statistics if unmapped.
    *
-   * @param stats Mapa acumulador de estadísticas de eventos no mapeados.
-   * @return Mapa de atributos extraídos o vacío si no se pudo mapear.
+   * @param stats mutable accumulator map for tracking unmapped events.
+   * @return map of extracted attributes, or an empty map if no template matched.
    */
   private fun MoodleLogEntry.resolveAttributes(stats: MutableStatsMap): Map<String, Any> =
     when (val result = logMapper.map(component, eventname, description)) {
       is MappingResult.Mapped -> {
-        /*
-         * Si se pueden extraer los atributos, se retornan.
-         */
         result.attributes
       }
 
+      // Increment occurrence count for unmapped component/event pairs and return empty attributes.
       is MappingResult.Unmapped -> {
-        /*
-         * Si no se puede mapear el log,
-         * se suma una ocurrencia y se devuelve un mapa vacío.
-         */
         stats
           .getOrPut(Pair(component, eventname)) {
-            UnmappedEventStat(result.description, result.templates)
+            UnmappedEventStat(result.description, result.patterns)
           }.occurrences++
 
         emptyMap()
@@ -101,17 +104,17 @@ class LogService(
     }
 
   /**
-   * Mapea una línea de log de Moodle a línea de log de dominio.
+   * Converts this Moodle log entry into a domain [LogEntry].
    *
-   * @param zone Zona horaria.
-   * @param attributes Mapa de atributos.
-   * @return Entrada de log de dominio.
+   * @param zone target time zone for interpreting the log timestamp.
+   * @param attributes extracted structured attributes.
+   * @return mapped domain log entry.
    */
   private fun MoodleLogEntry.toLogEntry(
     zone: ZoneId,
     attributes: Map<String, Any>,
   ) = LogEntry(
-    datetime = ZonedDateTime.parse(time, formatter.withZone(zone)),
+    datetime = ZonedDateTime.parse(time, dateTimeFormatter.withZone(zone)),
     component = component,
     event = eventname,
     origin = origin,
@@ -120,9 +123,9 @@ class LogService(
   )
 
   /**
-   * Emite en el logger el reporte de eventos no mapeados, si existen registros.
+   * Logs a warning report summarizing all unmapped events sorted by descending occurrence count.
    *
-   * @param stats Mapa con las estadísticas de eventos no mapeados.
+   * @param stats collected unmapped event statistics.
    */
   private fun logReport(stats: StatsMap) {
     if (stats.isNotEmpty()) {
@@ -132,8 +135,8 @@ class LogService(
         |
         | Event: [$key] (${stat.occurrences} occurrences)
         | - Description: ${stat.description}
-        | - Templates (${stat.templates.size}):
-        | ${stat.templates.joinToString("\n")}
+        | - Templates (${stat.patterns.size}):
+        | ${stat.patterns.joinToString("\n") { it.pattern() }}
           """.trimMargin()
         }
       }
@@ -141,9 +144,9 @@ class LogService(
   }
 
   /**
-   * Convierte una respuesta de texto CSV en una secuencia tipada, remueve el carácter BOM si está presente.
+   * Parses the CSV response body into a lazy sequence of [T], stripping any leading UTF-8 BOM character.
    *
-   * @return Secuencia de objetos de tipo [T].
+   * @return sequence of deserialized [T] instances.
    */
   private inline fun <reified T> ResponseEntity<String>.csvToSequence(): Sequence<T> =
     csvMapper
@@ -153,12 +156,11 @@ class LogService(
       .asSequence()
 
   /**
-   * Obtiene y mapea los logs al formato de entrega al cliente.
-   * Recopila ocurrencias de [MappingResult.Unmapped] y loggea un reporte.
+   * Retrieves and transforms course logs into domain [LogEntry] objects.
    *
-   * @param id Id del curso.
-   * @param zone Zona horaria para interpretar los timestamps.
-   * @return Lista de entradas de log mapeadas.
+   * @param id course identifier.
+   * @param zone time zone used to parse log timestamps.
+   * @return list of mapped domain log entries.
    */
   fun getLogs(
     id: Int,

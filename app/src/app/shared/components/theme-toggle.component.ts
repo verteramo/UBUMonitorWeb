@@ -1,10 +1,10 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
-import { Component, computed, inject, Signal } from '@angular/core';
+import { Component, computed, inject, Injector, Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Theme } from '@core/models/theme';
@@ -19,11 +19,10 @@ interface PreferencesStore {
 }
 
 /**
- * Componente de botón para cambiar el tema visual de la aplicación.
+ * Button component to cycle the application visual theme.
  */
 @Component({
   selector: 'app-theme-toggle',
-  standalone: true,
   imports: [MatButtonModule, MatIconModule],
   template: `
     <button
@@ -36,20 +35,20 @@ interface PreferencesStore {
   `,
 })
 export class ThemeToggleComponent {
+  private readonly injector = inject(Injector);
   private readonly sessionStore = inject(SessionStore);
-  private readonly userPrefsStore = inject(UserPreferencesStore);
   private readonly systemPrefsStore = inject(SystemPreferencesStore);
 
   protected readonly prefsStore = computed<PreferencesStore>(() => {
     if (this.sessionStore.user() != null) {
-      return this.userPrefsStore;
+      return this.injector.get(UserPreferencesStore);
     }
 
     return this.systemPrefsStore;
   });
 
   /**
-   * Iconos de Angular Material asociados a cada tema visual.
+   * Material icons associated with each visual theme.
    */
   readonly icons = {
     system: 'brightness_auto',

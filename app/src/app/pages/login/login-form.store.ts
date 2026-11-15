@@ -1,10 +1,10 @@
 import { computed, inject } from '@angular/core';
 import { SiteConfig } from '@core/models/site-config';
-import { AuthService, LoginResponse } from '@core/services/auth.service';
+import { User } from '@core/models/user';
+import { AuthService } from '@core/services/auth.service';
 import { withLoading } from '@core/stores/features/loading.feature';
 import { SessionStore } from '@core/stores/session.store';
 import { SystemPreferencesStore } from '@core/stores/system-preferences.store';
-import { UserPreferencesStore } from '@core/stores/user-preferences.store';
 import { resolveRelativeLinks } from '@core/utils/string.utils';
 import { environment as env } from '@env/environment';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
@@ -12,21 +12,21 @@ import { finalize, Observable, tap } from 'rxjs';
 import { withLoginModel } from './login-model.feature';
 
 /**
- * Estado local del formulario de login.
+ * Local state of the login form.
  */
 type LoginFormState = {
   siteConfig: SiteConfig | null;
 };
 
 /**
- * Estado inicial del formulario de login.
+ * Initial state of the login form.
  */
 const initialState: LoginFormState = {
   siteConfig: null,
 };
 
 /**
- * Store de propiedades de estado del formulario de login.
+ * Login form state store.
  */
 export const LoginFormStore = signalStore(
   withState(initialState),
@@ -46,13 +46,11 @@ export const LoginFormStore = signalStore(
   withMethods((store) => {
     const authService = inject(AuthService);
     const sessionStore = inject(SessionStore);
-    const userPreferencesStore = inject(UserPreferencesStore);
     const systemPreferencesStore = inject(SystemPreferencesStore);
 
     return {
       /**
-       * Vuelve al primer paso,
-       * que corresponde a la entrada de la URL del sitio.
+       * Returns to the first step corresponding to the Moodle site URL input.
        */
       stepBack(): void {
         store.restoreUsername();
@@ -60,8 +58,8 @@ export const LoginFormStore = signalStore(
       },
 
       /**
-       * Obtiene la configuración del sitio y, en caso de éxito, actualiza las
-       * preferencias del sitio y avanza al paso siguiente.
+       * Retrieves the site configuration and, on success, updates site preferences
+       * and advances to the authentication step.
        */
       discover(): Observable<SiteConfig> {
         const { site, rememberSite } = store.model();
@@ -83,18 +81,16 @@ export const LoginFormStore = signalStore(
       },
 
       /**
-       * Realiza el login y, en caso de éxito, establece el usuario autenticado,
-       * computa el hash para el dataset y actualiza las preferencias.
+       * Authenticates the user with credentials and sets the active user in the session store.
        */
-      login(): Observable<LoginResponse> {
+      login(): Observable<User> {
         const { site, username, password, rememberUsername } = store.model();
 
         return authService.login({ site, payload: { username, password } }).pipe(
           tap(() => store.startLoading()),
           tap({
-            next({ user, preferences }): void {
+            next(user): void {
               sessionStore.setUser(user);
-              userPreferencesStore.setPreferences(preferences);
               systemPreferencesStore.updateUsernamePreferences(username, rememberUsername);
             },
 
@@ -106,26 +102,29 @@ export const LoginFormStore = signalStore(
         );
       },
 
+      /**
+       * Redirects the browser to the Moodle SSO login URL with the application return scheme.
+       */
       startSsoLogin(): void {
         const siteConfig = store.siteConfig();
 
         if (siteConfig?.loginUrl) {
-          // Se añade el scheme para que Moodle haga
-          // la redirección a esta misma aplicación
-          const loginUrl = `${siteConfig.loginUrl}&urlscheme=${encodeURIComponent(env.scheme)}`;
-          window.location.href = loginUrl;
+          const urlscheme = encodeURIComponent(env.scheme);
+          window.location.href = `${siteConfig.loginUrl}&urlscheme=${urlscheme}`;
         }
       },
 
-      loginSso(token: string): Observable<LoginResponse> {
+      /**
+       * Authenticates the user with an SSO token and sets the active user in the session store.
+       */
+      loginSso(token: string): Observable<User> {
         const { site } = store.model();
 
         return authService.loginSso({ site, payload: { token } }).pipe(
           tap(() => store.startLoading()),
           tap({
-            next({ user, preferences }): void {
+            next(user): void {
               sessionStore.setUser(user);
-              userPreferencesStore.setPreferences(preferences);
             },
 
             error(e): void {

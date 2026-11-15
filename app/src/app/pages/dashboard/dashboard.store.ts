@@ -4,8 +4,6 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ContextStore } from '@core/stores/context.store';
-import { withRegistrySlot } from '@core/stores/features/registry.feature';
 import { withPanels, withTabs } from '@core/stores/features/tab.feature';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 
@@ -37,5 +35,4 @@ export const DashboardStore = signalStore(
       patchState(store, { sidenavOpened });
     },
   })),
-  withRegistrySlot(ContextStore, 'dashboard'),
 );

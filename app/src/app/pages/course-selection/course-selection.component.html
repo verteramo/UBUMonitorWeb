@@ -1,5 +1,5 @@
 <!--
-Este fichero forma parte de UBUMonitorWeb.
+This file is part of UBUMonitorWeb.
 
 @author Marcelo Verteramo Pérsico.
 -->
@@ -28,8 +28,9 @@ Este fichero forma parte de UBUMonitorWeb.
 
   <form novalidate (submit)="onSubmit($event)">
     <main>
-      <div class="search-wrapper">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <!-- Barra de filtros compacta con el buscador a la izquierda -->
+      <div class="filter-toolbar">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
           <input
             matInput
             i18n-placeholder
@@ -38,16 +39,41 @@ Este fichero forma parte de UBUMonitorWeb.
           />
           <mat-icon matSuffix>search</mat-icon>
         </mat-form-field>
-      </div>
 
-      <mat-tab-group [selectedIndex]="store.tabIndex()" (selectedIndexChange)="store.setTabIndex($event)">
-        <mat-tab i18n-label label="All"></mat-tab>
-        <mat-tab i18n-label label="Starred"></mat-tab>
-        <mat-tab i18n-label label="Recents"></mat-tab>
-        <mat-tab i18n-label label="In progress"></mat-tab>
-        <mat-tab i18n-label label="Futures"></mat-tab>
-        <mat-tab i18n-label label="Past"></mat-tab>
-      </mat-tab-group>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-select">
+          <mat-label i18n>Filter by</mat-label>
+          <mat-select
+            [value]="form.classification().controlValue()"
+            (selectionChange)="store.setClassification($event.value)"
+          >
+            @for (entry of classifications.entries(); track entry[0]) {
+              <mat-option [value]="entry[0]" i18n>{{ entry[1] }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date-field">
+          <mat-label i18n>Start date</mat-label>
+          <input
+            matInput
+            type="date"
+            [disabled]="form.classification().controlValue() !== 'custom'"
+            [value]="form.customStartDate().controlValue() ?? ''"
+            (input)="store.setCustomStartDate($any($event.target).value)"
+          />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date-field">
+          <mat-label i18n>End date</mat-label>
+          <input
+            matInput
+            type="date"
+            [disabled]="form.classification().controlValue() !== 'custom'"
+            [value]="form.customEndDate().controlValue() ?? ''"
+            (input)="store.setCustomEndDate($any($event.target).value)"
+          />
+        </mat-form-field>
+      </div>
 
       @if (store.courses.isLoading()) {
         <app-progress-spinner i18n>Loading courses...</app-progress-spinner>
@@ -57,11 +83,12 @@ Este fichero forma parte de UBUMonitorWeb.
             <table
               mat-table
               matSort
-              [matSortActive]="store.sort().active"
-              [matSortDirection]="store.sort().direction"
+              [matSortActive]="store.model().sort.active"
+              [matSortDirection]="store.model().sort.direction"
               [dataSource]="store.filteredCourses()"
               (matSortChange)="store.setSort($event)"
             >
+              <!-- Columna de selección -->
               <ng-container matColumnDef="select">
                 <th mat-header-cell *matHeaderCellDef class="col-select"></th>
                 <td mat-cell *matCellDef="let course" class="col-select">
@@ -73,14 +100,63 @@ Este fichero forma parte de UBUMonitorWeb.
                 </td>
               </ng-container>
 
-              <ng-container matColumnDef="name">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header i18n>Course</th>
-                <td mat-cell *matCellDef="let course">{{ course.name }}</td>
+              <!-- Columna de favorito (estrella amarilla condicional) -->
+              <ng-container matColumnDef="favorite">
+                <th mat-header-cell *matHeaderCellDef class="col-favorite"></th>
+                <td mat-cell *matCellDef="let course" class="col-favorite">
+                  @if (course.isFavourite) {
+                    <mat-icon class="star-favourite">star</mat-icon>
+                  }
+                </td>
               </ng-container>
 
+              <!-- Columna de nombre del curso + etiqueta de estado -->
+              <ng-container matColumnDef="name">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header i18n>Course</th>
+                <td mat-cell *matCellDef="let course">
+                  <div class="course-name-cell">
+                    <span class="course-title">{{ course.name }}</span>
+                    <span class="status-badge {{ getStatus(course) }}">{{
+                      getStatus(course)
+                    }}</span>
+                  </div>
+                </td>
+              </ng-container>
+
+              <!-- Columna de categoría -->
               <ng-container matColumnDef="category">
                 <th mat-header-cell *matHeaderCellDef mat-sort-header i18n>Category</th>
                 <td mat-cell *matCellDef="let course">{{ course.category }}</td>
+              </ng-container>
+
+              <!-- Columna de último acceso -->
+              <ng-container matColumnDef="lastAccess">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header i18n>Last access</th>
+                <td mat-cell *matCellDef="let course">{{ course.lastAccessTs | timeAgo }}</td>
+              </ng-container>
+
+              <!-- Columna de fecha de inicio -->
+              <ng-container matColumnDef="startDate">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header i18n>Start date</th>
+                <td mat-cell *matCellDef="let course">
+                  @if (course.startDateTs) {
+                    {{ course.startDateTs * 1000 | date: 'mediumDate' }}
+                  } @else {
+                    -
+                  }
+                </td>
+              </ng-container>
+
+              <!-- Columna de fecha de fin -->
+              <ng-container matColumnDef="endDate">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header i18n>End date</th>
+                <td mat-cell *matCellDef="let course">
+                  @if (course.endDateTs) {
+                    {{ course.endDateTs * 1000 | date: 'mediumDate' }}
+                  } @else {
+                    -
+                  }
+                </td>
               </ng-container>
 
               <tr mat-header-row *matHeaderRowDef="columns"></tr>

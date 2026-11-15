@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -12,11 +12,22 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RequestParam
 
 /**
- * Cliente encargado de las llamadas al formulario de login de Moodle `/login/index.php`.
+ * Declarative HTTP client for interacting with Moodle authentication and web session endpoints.
+ *
+ * Provides access to the token acquisition endpoint (`/login/token.php`) for credential-based
+ * authentication and to the user profile edit form (`/user/edit.php`) for verifying active web
+ * sessions and scraping the session `sesskey` and site timezone.
+ *
+ * @see es.ubu.lsi.ubumonitorweb.core.security.AuthService
  */
 interface LoginClient {
   /**
-   * Solicitud de las credenciales.
+   * Requests a Moodle web service token and private token using standard username and password
+   * credentials via `/login/token.php`.
+   *
+   * @param username Moodle account username.
+   * @param password Moodle account password.
+   * @return [MoodleToken] containing the primary `token` and optional `privatetoken`.
    */
   @Client("login-token-client")
   fun getToken(
@@ -25,23 +36,14 @@ interface LoginClient {
   ): MoodleToken
 
   /**
-   * Llamada GET al formulario,
-   * en la respuesta se incluyen la cookie `MoodleSession`, el token CSRF `logintoken` y la `sesskey`.
+   * Retrieves the HTML content of the Moodle user profile edit page (`/user/edit.php`) using the
+   * active `MoodleSession` cookie in the HTTP cookie store.
+   *
+   * Used during authentication to validate whether a cached session cookie is still active and
+   * to extract the session `sesskey` and site timezone from the rendered page.
+   *
+   * @return [ResponseEntity] containing the raw HTML body of the user edit page.
    */
-  @Client("login-index-get-client")
-  fun getIndex(): ResponseEntity<String>
-
-  /**
-   * Llamada POST al formulario incluyendo la cookie, el token CSRF y el usuario/contraseña,
-   * en la respuesta se incluye la cookie `MoodleSession` definitiva.
-   */
-  @Client("login-index-post-client")
-  fun postIndex(
-    @RequestParam username: String,
-    @RequestParam password: String,
-    @RequestParam logintoken: String,
-  ): ResponseEntity<String>
-
   @Client("user-edit-client")
   fun getUserEditForm(): ResponseEntity<String>
 }

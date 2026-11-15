@@ -1,59 +1,79 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 package es.ubu.lsi.ubumonitorweb.core.provider
 
+import es.ubu.lsi.ubumonitorweb.core.client.ClientProcessor
 import es.ubu.lsi.ubumonitorweb.core.client.PropertyProvider
 import es.ubu.lsi.ubumonitorweb.core.locale.I18nService
 import es.ubu.lsi.ubumonitorweb.core.locale.Message
 import es.ubu.lsi.ubumonitorweb.core.system.SystemProperties
 import jakarta.servlet.http.HttpServletRequest
+import org.springframework.core.MethodParameter
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.util.AntPathMatcher
 import org.springframework.web.server.ResponseStatusException
+import java.lang.reflect.Method
 
 /**
- * Proveedor que resuelve la URL del sitio, bien desde el contexto de la sesión o desde el header.
+ * Provider for resolving the target Moodle site URL from either the incoming HTTP request header
+ * (for public routes) or the authenticated user's session context (for protected routes).
+ *
+ * @param i18n internationalization service used to format error messages.
+ * @param request current HTTP servlet request.
+ * @param properties system configuration properties defining public routes.
+ *
+ * @see PropertyProvider
+ * @see ClientProcessor
+ * @see SystemProperties
  */
 @Component
 class SiteUrlProvider(
   private val i18n: I18nService,
   private val request: HttpServletRequest,
   private val properties: SystemProperties,
-) : PropertyProvider.Static<String?>() {
+) : PropertyProvider<String> {
   /**
-   * Matcher de rutas.
+   * Ant-style path matcher used to evaluate public route patterns.
    */
   private val pathMatcher = AntPathMatcher()
 
   /**
-   * Nombre del header que contiene la URL del sitio.
+   * HTTP header name carrying the target Moodle site URL on public requests.
    */
   private val header = "Moodle-Site"
 
   /**
-   * Determina si la ruta actual es pública o privada.
+   * Whether the current request URI matches any configured public route pattern.
    */
   private val isPublicRoute: Boolean
     get() = properties.publicRoutes.any { pathMatcher.match(it, request.requestURI) }
 
   /**
-   * URL del sitio presente en el header, si existe y no es una cadena vacía.
+   * Non-blank Moodle site URL extracted from the [header] request header, or `null` if absent.
    */
   private val siteUrl: String?
     get() = request.getHeader(header)?.takeIf { it.isNotBlank() }
 
   /**
-   * Si se trata de una ruta pública, se intenta obtener el site desde el header,
-   * en caso contrario, desde los detalles del usuario autenticado.
+   * Resolves the Moodle site URL for the current request context.
    *
-   * @return Sitio Moodle.
+   * Reads the URL from the `Moodle-Site` header when accessing a public route, or retrieves it
+   * from the authenticated [user]'s profile otherwise.
+   *
+   * @param method reflected target method.
+   * @param params map pairing method parameter descriptors with their runtime arguments.
+   * @return resolved Moodle site URL.
+   * @throws ResponseStatusException with [HttpStatus.BAD_REQUEST] if the site URL cannot be resolved.
    */
-  override fun invoke(): String? =
+  override fun invoke(
+    method: Method,
+    params: Map<MethodParameter, Any?>,
+  ): String =
     siteUrl.takeIf { isPublicRoute } ?: user?.siteUrl
       ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, i18n(Message.ERROR_HTTP_HEADER_MISSING, header))
 }

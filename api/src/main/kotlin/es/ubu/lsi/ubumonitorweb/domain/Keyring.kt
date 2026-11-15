@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -7,11 +7,10 @@
 package es.ubu.lsi.ubumonitorweb.domain
 
 /**
- * Llavero.
- * Contenedor de dominio que agrupa los elementos de seguridad y sesión del usuario.
+ * Domain model for encapsulating the user's active Moodle session credentials.
  *
- * @property token Token de acceso a los servicios web.
- * @property sesskey Token CSRF para operaciones de escritura (ej. POST( en el frontend de Moodle.
+ * @property token web service access token (`wstoken`) used for API calls.
+ * @property sesskey CSRF session token (`sesskey`) used for authenticated web requests.
  */
 data class Keyring(
   val token: String,

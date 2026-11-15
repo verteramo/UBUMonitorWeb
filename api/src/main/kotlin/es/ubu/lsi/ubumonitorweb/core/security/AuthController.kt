@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -22,9 +22,15 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * Controlador REST que gestiona el ciclo de vida de la autenticación de usuarios y la sesión HTTP.
+ * REST controller for managing user authentication lifecycles and HTTP sessions.
  *
- * @property authService Servicio para la detección y descubrimiento de configuraciones de autenticación externas.
+ * @param authService service for managing user authentication and Moodle session lifecycles.
+ * @param siteService service for discovering Moodle site configurations and SSO passports.
+ * @param securityContextService service for creating and destroying HTTP security contexts.
+ *
+ * @see AuthService
+ * @see SiteService
+ * @see SecurityContextService
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -34,10 +40,10 @@ class AuthController(
   private val securityContextService: SecurityContextService,
 ) {
   /**
-   * Carga útil para la autenticación estándar mediante usuario y contraseña.
+   * Request payload for standard username and password authentication.
    *
-   * @property username Identificador de usuario.
-   * @property password Clave de acceso del usuario.
+   * @property username user identifier.
+   * @property password user password.
    */
   data class CredentialsLoginRequest(
     val username: String,
@@ -45,82 +51,78 @@ class AuthController(
   )
 
   /**
-   * Carga útil para la autenticación mediante token SSO.
+   * Request payload for Single Sign-On (SSO) token authentication.
    *
-   * @property token Token principal codificado recibido desde el deep link.
+   * @property token encoded primary SSO token received from the deep link.
    */
   data class SsoTokenLoginRequest(
     val token: String,
   )
 
-  data class LoginResponse(
-    val user: User,
-    val preferences: Map<String, Any>,
-  )
-
   /**
-   * Expone la configuración y métodos de autenticación soportados por el servidor.
+   * Exposes the authentication configuration and supported methods for the target Moodle site.
    *
-   * @return Parámetros de descubrimiento del servicio.
+   * @return site discovery configuration, or `null` if unavailable.
    */
   @GetMapping("/discover")
   fun discover(): SiteConfig? = siteService.discover()
 
   /**
-   * Inicia sesión validando credenciales de usuario y contraseña.
+   * Authenticates a user with username and password credentials and establishes an HTTP session.
    *
-   * @param request Petición HTTP entrante.
-   * @param response Respuesta HTTP.
-   * @param credentials Credenciales enviadas en el cuerpo JSON de la petición.
-   * @return Usuario autenticado con su contexto asociado.
+   * @param request incoming HTTP servlet request.
+   * @param response HTTP servlet response used to persist the security context.
+   * @param credentials username and password payload from the JSON request body.
+   * @return authenticated user.
    */
   @PostMapping("/login")
   fun login(
     request: HttpServletRequest,
     response: HttpServletResponse,
     @RequestBody credentials: CredentialsLoginRequest,
-  ): LoginResponse =
+  ): User =
     authService
       .authenticate(
         UsernamePasswordAuthenticationToken.unauthenticated(
           credentials.username,
           credentials.password,
         ),
-      ).let { (user, keyring, preferences) ->
+      ).let { (user, keyring) ->
         securityContextService.create(user, keyring, request, response)
-        LoginResponse(user, preferences)
+        user
       }
 
   /**
-   * Inicia sesión validando un token emitido por el servicio de SSO.
+   * Authenticates a user with an SSO token and establishes an HTTP session.
    *
-   * @param request Petición HTTP entrante.
-   * @param response Respuesta HTTP.
-   * @param ssoToken Token de acceso enviado en el cuerpo JSON de la petición.
-   * @return Usuario autenticado con su contexto asociado.
+   * @param request incoming HTTP servlet request.
+   * @param response HTTP servlet response used to persist the security context.
+   * @param ssoToken SSO token payload from the JSON request body.
+   * @return authenticated user.
    */
   @PostMapping("/login-sso")
   fun login(
     request: HttpServletRequest,
     response: HttpServletResponse,
     @RequestBody ssoToken: SsoTokenLoginRequest,
-  ): LoginResponse =
+  ): User =
     authService
       .authenticate(
         PreAuthenticatedAuthenticationToken(
           ssoToken.token,
           siteService.passport,
         ),
-      ).let { (user, keyring, preferences) ->
+      ).let { (user, keyring) ->
         securityContextService.create(user, keyring, request, response)
-        LoginResponse(user, preferences)
+        user
       }
 
   /**
-   * Cierra la sesión activa destruyendo el contexto de seguridad.
+   * Clears the local cookie store and invalidates the current HTTP security context.
    *
-   * @param request Petición HTTP.
-   * @param response Respuesta HTTP para propagar la invalidación de cookies.
+   * @param authentication current authentication token.
+   * @param request incoming HTTP servlet request.
+   * @param response HTTP servlet response used to propagate cookie invalidation.
    */
   @GetMapping("/logout")
   @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -128,5 +130,8 @@ class AuthController(
     authentication: Authentication,
     request: HttpServletRequest,
     response: HttpServletResponse,
-  ) = securityContextService.destroy(authentication, request, response)
+  ) {
+    authService.logout()
+    securityContextService.destroy(authentication, request, response)
+  }
 }

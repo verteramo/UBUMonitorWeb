@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -7,66 +7,85 @@
 package es.ubu.lsi.ubumonitorweb.core.logs
 
 import org.springframework.stereotype.Component
+import java.util.regex.Pattern
 
 /**
- * Mapper que extrae atributos de la descripción de los logs de Moodle.
+ * Mapper for extracting and typing attributes from Moodle log descriptions.
  *
- * @property properties Propiedades de configuración de los logs.
- * @property templateRegistry Registro de templates cargados en memoria y compilados.
+ * Before matching against compiled [Pattern] templates, raw descriptions are normalized sequentially
+ * using the replacement rules configured in [LogsProperties.replacements].
+ *
+ * Extracted attribute values are automatically coerced according to the following rules:
+ * - **Boolean**: If the attribute name starts with any prefix configured in
+ *   [LogsProperties.booleanPrefixes] (e.g., `is`, `has`), `"1"` is mapped to `true` and any other value to `false`.
+ * - **Fallback cascade**: Otherwise, values are parsed sequentially as [Int], [Double], or kept as [String].
+ *
+ * @param properties log configuration properties.
+ * @param registry in-memory registry of compiled log templates.
+ *
+ * @see LogsProperties
+ * @see LogTemplateRegistry
+ * @see MappingResult
  */
 @Component
 class LogMapper(
   private val properties: LogsProperties,
-  private val templateRegistry: TemplateRegistry,
+  private val registry: LogTemplateRegistry,
 ) {
   /**
-   * Expresión regular para identificar caracteres blancos (\s, \t, \n, \r).
+   * Normalizes this raw log description by sequentially applying all configured [LogsProperties.replacements].
+   *
+   * @return normalized log description string ready for template matching.
    */
-  private val whiteChars = Regex("""\s+""")
+  private fun String.normalize(): String =
+    properties.replacements.entries.fold(this) { acc, (pattern, replacement) ->
+      pattern.matcher(acc).replaceAll(replacement)
+    }
 
   /**
-   * Mapea atributos desde la descripción de un log.
+   * Matches this compiled [Pattern] against [description] and extracts all matched named capturing groups.
    *
-   * @param component Nombre del componente.
-   * @param event Nombre del evento.
-   * @param description Descripción de log.
-   * @return Resultado del mapping.
+   * @param description normalized log description string to evaluate.
+   * @return map of group names to their matched substrings, or `null` if the pattern does not match.
+   */
+  private fun Pattern.match(description: String): Map<String, String>? =
+    matcher(description).takeIf { it.find() }?.let { matcher ->
+      matcher
+        .namedGroups()
+        .keys
+        .mapNotNull { name -> matcher.group(name)?.let { name to it } }
+        .toMap()
+    }
+
+  /**
+   * Maps attributes from a log description based on matching compiled templates.
+   *
+   * @param component component name.
+   * @param event event name.
+   * @param description raw log description string.
+   * @return [MappingResult.Mapped] with typed attributes if a pattern matches, or [MappingResult.Unmapped] otherwise.
    */
   fun map(
     component: String,
     event: String,
     description: String,
   ): MappingResult =
-    /*
-     * 1. Normalización de caracteres blancos.
-     * 2. Obtención de la lista de templates correspondiente al par componente/evento.
-     * 3. En caso de match se obtiene un MappingResult de tipo Mapped,
-     *    si se agota la lista de templates, se obtiene un MappingResult de tipo Unmapped,
-     *    que incluye la descripción y los templates disponibles.
-     */
-    description.replace(whiteChars, " ").let { description ->
-      templateRegistry[component, event].let { templates ->
-        templates.firstNotNullOfOrNull { template ->
-          template.match(description)?.let { map ->
+    description.normalize().let {
+      registry.templates[component]?.get(event).orEmpty().let { patterns ->
+        patterns.firstNotNullOfOrNull { pattern ->
+          pattern.match(it)?.let { attributes ->
             MappingResult.Mapped(
-              map.mapValues { (key, value) ->
-                /*
-                 * Se pueden definir prefijos para atributos booleanos en la configuración,
-                 * por ejemplo: is, has, etc.
-                 *
-                 * Si hay algún atributo con algún prefijo compatible, por ejemplo:
-                 * ...'(?<isCompleted>-?\d+)?'..., se interpreta como booleano.
-                 *
-                 * En otro caso, se interpreta en cascada: Int o Double o String.
-                 */
+              attributes.mapValues { (key, value) ->
+                // Coerce boolean-prefixed attributes (e.g., isCompleted) to Boolean;
+                // otherwise cascade Int -> Double -> String.
                 when {
-                  properties.booleanPrefixes.any { key.startsWith(it) } -> value == "1"
+                  properties.booleanPrefixes.any { prefix -> key.startsWith(prefix) } -> value == "1"
                   else -> value.toIntOrNull() ?: value.toDoubleOrNull() ?: value
                 }
               },
             )
           }
-        } ?: MappingResult.Unmapped(description, templates)
+        } ?: MappingResult.Unmapped(it, patterns)
       }
     }
 }

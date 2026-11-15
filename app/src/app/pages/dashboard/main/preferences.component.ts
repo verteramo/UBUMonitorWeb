@@ -122,21 +122,6 @@ import { UserPreferencesStore } from '@core/stores/user-preferences.store';
             </mat-select>
           </mat-form-field>
         </div>
-
-        <!-- SECCIÓN: ADVANCED -->
-        <div class="preferences-section">
-          <h3 class="section-title" i18n>Advanced</h3>
-
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="compact-field">
-            <mat-label i18n>Autosave Delay (ms)</mat-label>
-            <input
-              matInput
-              type="number"
-              [value]="preferencesStore.autosaveDelayMs()"
-              (input)="onAutosaveChange($event)"
-            />
-          </mat-form-field>
-        </div>
       </div>
     </mat-dialog-content>
 
@@ -147,11 +132,4 @@ import { UserPreferencesStore } from '@core/stores/user-preferences.store';
 })
 export class PreferencesComponent {
   readonly preferencesStore = inject(UserPreferencesStore);
-
-  onAutosaveChange(event: Event): void {
-    const value = Number((event.target as HTMLInputElement).value);
-    if (!isNaN(value)) {
-      this.preferencesStore.setAutosaveDelayMs(value);
-    }
-  }
 }

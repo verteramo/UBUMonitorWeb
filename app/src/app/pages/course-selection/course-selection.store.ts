@@ -1,44 +1,72 @@
+/*
+ * Este fichero forma parte de UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
 import { computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Sort } from '@angular/material/sort';
 import { Course } from '@core/models/course';
-import { CourseClassification, CourseService } from '@core/services/course.service';
-import { withTabs } from '@core/stores/features/tab.feature';
+import { CourseService } from '@core/services/course.service';
 import { signalStore, withComputed, withMethods, withProps } from '@ngrx/signals';
-import { of, tap } from 'rxjs';
 
 /**
- * Clasificaciones de las pestañas del componente.
+ * Tipos de clasificación de cursos.
  */
-const classifications: CourseClassification[] = [
-  'all',
-  'starred',
-  'recent',
-  'inprogress',
-  'future',
-  'past',
-];
+export type CourseClassification = 'all' | 'starred' | 'inprogress' | 'future' | 'past' | 'custom';
+
+/**
+ * Mapa de clasificaciones disponibles para la interfaz.
+ */
+export const classifications = new Map<CourseClassification, string>([
+  ['all', 'All'],
+  ['starred', 'Starred'],
+  ['inprogress', 'In progress'],
+  ['future', 'Future'],
+  ['past', 'Past'],
+  ['custom', 'Custom dates'],
+]);
+
+/**
+ * Estados posibles del curso.
+ */
+export type CourseStatus = 'current' | 'future' | 'past';
+
+/**
+ * Determina el estado temporal de un curso.
+ */
+export function getCourseStatus(course: Course, now: number): CourseStatus {
+  if (course.isCompleted || (course.endDateTs != null && course.endDateTs < now)) {
+    return 'past';
+  }
+  if (course.startDateTs != null && course.startDateTs > now) {
+    return 'future';
+  }
+  return 'current';
+}
 
 /**
  * Tipo para el modelo del formulario.
  */
 type CourseSelectionModel = {
   term: string;
-  sorts: Sort[];
+  classification: CourseClassification;
+  customStartDate: string | null;
+  customEndDate: string | null;
+  sort: Sort;
   courseId: number | null;
 };
-
-/**
- * Estado inicial de la ordenación de las columnas.
- */
-const initialSortsState: Sort[] = classifications.map(() => ({ active: '', direction: '' }));
 
 /**
  * Estado inicial del modelo del formulario.
  */
 const initialModelState: CourseSelectionModel = {
   term: '',
-  sorts: initialSortsState,
+  classification: 'all',
+  customStartDate: null,
+  customEndDate: null,
+  sort: { active: '', direction: '' },
   courseId: null,
 };
 
@@ -46,21 +74,13 @@ const initialModelState: CourseSelectionModel = {
  * Store de propiedades de estado del componente de selección de curso.
  */
 export const CourseSelectionStore = signalStore(
-  withTabs(...classifications),
-  withProps(() => ({
-    _cache: new Map<CourseClassification, Course[]>(),
-  })),
-  withProps(({ _cache, tab }, service = inject(CourseService)) => ({
+  withProps((_, service = inject(CourseService)) => ({
     /**
-     * Recurso con los cursos.
+     * Recurso con los cursos en su orden original de Moodle.
      */
     courses: rxResource({
       defaultValue: [],
-      params: tab,
-      stream: ({ params: tab }) =>
-        _cache.has(tab)
-          ? of(_cache.get(tab))
-          : service.getCourses(tab).pipe(tap((courses) => _cache.set(tab, courses))),
+      stream: () => service.getCourses(),
     }),
 
     /**
@@ -68,13 +88,7 @@ export const CourseSelectionStore = signalStore(
      */
     model: signal(initialModelState),
   })),
-  withComputed(({ model, tabIndex }) => ({
-    /**
-     * Estado de la ordenación de las columnas.
-     */
-    sort: computed(() => model().sorts[tabIndex()]),
-  })),
-  withComputed(({ courses, model, sort }) => ({
+  withComputed(({ courses, model }) => ({
     /**
      * Curso seleccionado.
      */
@@ -88,49 +102,123 @@ export const CourseSelectionStore = signalStore(
      */
     filteredCourses: computed(() => {
       const currentCourses = courses.value() ?? [];
-      const term = model().term.trim().toLowerCase();
+      const { term, classification, customStartDate, customEndDate, sort } = model();
+      const search = term.trim().toLowerCase();
+      const now = Math.floor(Date.now() / 1000);
 
-      const filtered = term
-        ? currentCourses.filter(({ name }) => name.toLowerCase().includes(term))
-        : [...currentCourses];
+      // 1. Filtrado por clasificación
+      let filtered = currentCourses.filter((course) => {
+        const status = getCourseStatus(course, now);
+        switch (classification) {
+          case 'starred':
+            return course.isFavourite;
+          case 'inprogress':
+            return status === 'current';
+          case 'future':
+            return status === 'future';
+          case 'past':
+            return status === 'past';
+          case 'custom': {
+            const startLimit = customStartDate
+              ? Math.floor(new Date(customStartDate).getTime() / 1000)
+              : 0;
+            const endLimit = customEndDate
+              ? Math.floor(new Date(customEndDate).getTime() / 1000)
+              : Number.MAX_SAFE_INTEGER;
+            const courseStart = course.startDateTs ?? 0;
+            return courseStart >= startLimit && courseStart <= endLimit;
+          }
+          case 'all':
+          default:
+            return true;
+        }
+      });
 
-      const { active, direction } = sort();
+      // 2. Filtrado por término de búsqueda
+      if (search) {
+        filtered = filtered.filter((course) => {
+          const courseName = course.name.toLowerCase();
+          const categoryName = (course.category ?? '').toLowerCase();
+          return courseName.includes(search) || categoryName.includes(search);
+        });
+      }
 
+      // 3. Ordenación por columnas
+      const { active, direction } = sort;
       if (active && direction) {
-        filtered.sort((a, b) => {
-          const course_a = active === 'name' ? a.name : a.category;
-          const course_b = active === 'name' ? b.name : b.category;
-          return course_a.localeCompare(course_b) * (direction === 'asc' ? 1 : -1);
+        filtered = [...filtered].sort((a, b) => {
+          let valA: any = '';
+          let valB: any = '';
+
+          if (active === 'name') {
+            valA = a.name;
+            valB = b.name;
+            return valA.localeCompare(valB) * (direction === 'asc' ? 1 : -1);
+          } else if (active === 'category') {
+            valA = a.category ?? '';
+            valB = b.category ?? '';
+            return valA.localeCompare(valB) * (direction === 'asc' ? 1 : -1);
+          } else if (active === 'lastAccess') {
+            valA = a.lastAccessTs ?? 0;
+            valB = b.lastAccessTs ?? 0;
+            return (valA - valB) * (direction === 'asc' ? 1 : -1);
+          } else if (active === 'startDate') {
+            valA = a.startDateTs ?? 0;
+            valB = b.startDateTs ?? 0;
+            return (valA - valB) * (direction === 'asc' ? 1 : -1);
+          } else if (active === 'endDate') {
+            valA = a.endDateTs ?? 0;
+            valB = b.endDateTs ?? 0;
+            return (valA - valB) * (direction === 'asc' ? 1 : -1);
+          }
+
+          return 0;
         });
       }
 
       return filtered;
     }),
   })),
-  withMethods(({ _cache, tabIndex, tab, courses, model }) => ({
+  withMethods(({ courses, model }) => ({
     /**
-     * Establece el estado de ordenación de una columna determinada.
-     *
-     * @param newSort Nueva ordenación.
+     * Establece la clasificación seleccionada.
+     */
+    setClassification(classification: CourseClassification) {
+      model.update((state) => ({ ...state, classification }));
+    },
+
+    /**
+     * Establece la fecha de inicio personalizada.
+     */
+    setCustomStartDate(startDate: string | null) {
+      model.update((state) => ({ ...state, customStartDate: startDate }));
+    },
+
+    /**
+     * Establece la fecha de fin personalizada.
+     */
+    setCustomEndDate(endDate: string | null) {
+      model.update((state) => ({ ...state, customEndDate: endDate }));
+    },
+
+    /**
+     * Establece el estado de ordenación.
      */
     setSort(newSort: Sort) {
-      model.update((state) => ({
-        ...state,
-        sorts: state.sorts.map((sort, i) => (i === tabIndex() ? newSort : sort)),
-      }));
+      model.update((state) => ({ ...state, sort: newSort }));
     },
 
     /**
      * Establece el ID del curso seleccionado.
-     *
-     * @param id ID del curso.
      */
     setCourseId(id: number) {
       model.update((state) => ({ ...state, courseId: id }));
     },
 
+    /**
+     * Refresca la lista de cursos manteniendo el origen.
+     */
     refresh(): void {
-      _cache.delete(tab());
       courses.reload();
     },
   })),

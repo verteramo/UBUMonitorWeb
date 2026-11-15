@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -8,15 +8,16 @@ import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http'
 import { inject, Service } from '@angular/core';
 import { SiteConfig } from '@core/models/site-config';
 import { User } from '@core/models/user';
-import { UserPreferences } from '@core/models/user-preferences';
 import { environment as env } from '@env/environment';
 import { Observable } from 'rxjs';
 
 /**
- * Parámetros de inicio de sesión mediante credenciales.
+ * Request parameters for standard username and password authentication.
  */
 export type CredentialsLoginRequest = {
+  /** Target Moodle site URL. */
   site: string;
+  /** User credentials payload. */
   payload: {
     username: string;
     password: string;
@@ -24,40 +25,34 @@ export type CredentialsLoginRequest = {
 };
 
 /**
- * Parámetros de inicio de sesión mediante token SSO.
+ * Request parameters for Single Sign-On (SSO) token authentication.
  */
 export type SsoTokenLoginRequest = {
+  /** Target Moodle site URL. */
   site: string;
+  /** Encoded SSO token payload. */
   payload: {
     token: string;
   };
 };
 
 /**
- * Respuesta unificada del backend al iniciar sesión.
- */
-export type LoginResponse = {
-  user: User;
-  preferences: UserPreferences;
-};
-
-/**
- * Token para etiquetar solicitudes de este servicio.
+ * HTTP context token used to attach the target Moodle site URL to outgoing authentication requests.
  */
 export const AuthToken = new HttpContextToken<string | null>(() => null);
 
 /**
- * Servicio de autenticación.
+ * Authentication service.
  */
 @Service()
 export class AuthService {
   private http = inject(HttpClient);
 
   /**
-   * Toque al endpoint de descubrimiento para obtener la configuración del sitio.
+   * Queries the site discovery endpoint to retrieve the site configuration.
    *
-   * @param site URL del sitio Moodle.
-   * @returns Observable con las opciones de inicio de sesión disponibles.
+   * @param site Base URL of the target Moodle site.
+   * @returns Observable emitting the available login options.
    */
   discover(site: string): Observable<SiteConfig> {
     return this.http.get<SiteConfig>(env.endpoints.auth.discover, {
@@ -66,33 +61,33 @@ export class AuthService {
   }
 
   /**
-   * Inicio de sesión nediante credenciales.
+   * Authenticates a user using credentials.
    *
-   * @param request Objeto que contiene el sitio y las credenciales.
-   * @returns Observable con la información y preferencias del usuario autenticado.
+   * @param request Object containing the target Moodle site URL and credentials.
+   * @returns Observable emitting the authenticated user profile.
    */
-  login({ site, payload }: CredentialsLoginRequest): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>(env.endpoints.auth.login, payload, {
+  login({ site, payload }: CredentialsLoginRequest): Observable<User> {
+    return this.http.post<User>(env.endpoints.auth.login, payload, {
       context: new HttpContext().set(AuthToken, site),
     });
   }
 
   /**
-   * Inicio de sesión mediante token SSO.
+   * Authenticates a user using an SSO token.
    *
-   * @param request Objeto que contiene el sitio y los tokens del webservice.
-   * @returns Observable con la información y preferencias del usuario autenticado.
+   * @param request Object containing the target Moodle site URL and SSO token payload.
+   * @returns Observable emitting the authenticated user profile.
    */
-  loginSso({ site, payload }: SsoTokenLoginRequest): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>(env.endpoints.auth.loginSso, payload, {
+  loginSso({ site, payload }: SsoTokenLoginRequest): Observable<User> {
+    return this.http.post<User>(env.endpoints.auth.loginSso, payload, {
       context: new HttpContext().set(AuthToken, site),
     });
   }
 
   /**
-   * Cierre de sesión en el backend.
+   * Terminates the active session in the backend.
    *
-   * @returns Observable que se completa al finalizar el cierre de sesión.
+   * @returns Observable that completes once the session has been terminated.
    */
   logout(): Observable<void> {
     return this.http.get<void>(env.endpoints.auth.logout);

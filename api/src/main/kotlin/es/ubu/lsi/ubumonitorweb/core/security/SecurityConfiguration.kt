@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -19,9 +19,12 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository
 
 /**
- * Configuración central de seguridad web, gestión de autenticación y autorización de peticiones HTTP.
+ * Configuration for defining web security filter chains, authentication managers, and HTTP access rules.
  *
- * @property properties Propiedades de configuración de seguridad y rutas del sistema.
+ * @param properties system configuration properties defining public routes.
+ *
+ * @see SystemProperties
+ * @see ProblemDetailAuthEntryPoint
  */
 @Configuration
 @EnableWebSecurity
@@ -29,28 +32,29 @@ class SecurityConfiguration(
   private val properties: SystemProperties,
 ) {
   /**
-   * Repositorio de contexto de seguridad que utiliza el contenedor.
+   * Bean for persisting security contexts across HTTP sessions.
    *
-   * @return Repositorio estándar basado en la sesión HTTP de Tomcat.
+   * @return HTTP session-backed [SecurityContextRepository].
    */
   @Bean
   fun securityContextRepository(): SecurityContextRepository = HttpSessionSecurityContextRepository()
 
   /**
-   * Gestor de autenticación configurado con los proveedores disponibles en el contexto.
+   * Bean for orchestrating registered [AuthenticationProvider] instances while preserving credentials.
    *
-   * @param providers Lista de proveedores de autenticación registrados.
-   * @return Gestor [ProviderManager] inicializado con la cadena de proveedores.
+   * @param providers list of authentication providers registered in the application context.
+   * @return configured [ProviderManager].
    */
   @Bean
   fun providerManager(providers: List<AuthenticationProvider>) =
     ProviderManager(providers).apply { isEraseCredentialsAfterAuthentication = false }
 
   /**
-   * Cadena de filtros de seguridad HTTP, reglas de acceso a rutas y control de excepciones.
+   * Bean for configuring the HTTP [SecurityFilterChain], route authorization rules, and exception handling.
    *
-   * @param security Constructor de configuración de seguridad web.
-   * @return Cadena de filtros [SecurityFilterChain] ensamblada.
+   * @param security HTTP security builder.
+   * @param problemDetailAuthEntryPoint entry point rendering `401 Unauthorized` responses as [ProblemDetail].
+   * @return assembled [SecurityFilterChain].
    */
   @Bean
   fun securityFilterChain(
@@ -61,18 +65,17 @@ class SecurityConfiguration(
       .csrf {
         it.disable()
       }.authorizeHttpRequests {
-      /*
-       * Se permite la ruta estándar de manejo de errores '/error',
-       * y todas aquellas rutas incluidas en la propiedad de configuración 'public-routes'.
-       */
+        /*
+         * Permit the standard '/error' dispatcher route and all routes configured under 'public-routes'.
+         */
         it.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
         it.requestMatchers(*properties.publicRoutes.toTypedArray()).permitAll()
         it.anyRequest().authenticated()
       }.exceptionHandling {
-      /*
-       * Por defecto, Spring Boot incluye el Http403ForbiddenEntryPoint, que devuelve errores 403 en solicitudes
-       * anónimas, sin embargo, esta API requiere emitir un '401 Unauthorized' estructurado en formato 'ProblemDetail'.
-       */
+        /*
+         * Override Spring Boot's default Http403ForbiddenEntryPoint so unauthenticated requests
+         * receive a structured '401 Unauthorized' ProblemDetail response instead of 403.
+         */
         it.authenticationEntryPoint(problemDetailAuthEntryPoint)
       }.build()
 }

@@ -1,0 +1,43 @@
+LoginComponent: Manejar el conflict de forma general, no solo para login SSO.
+Adelgazar AuthService
+Ventana Settings
+Intercambiar capítulos 3 y 4
+
+################################################################################
+
+scheme://token=xpcG5hdHVyZWVxdWFsbHlmaW5lc3R3aWxsd2hpdGVwb3NpdGlvbmNsYXNzc2xpZ2h0bHlvZmNsZWFubG9jYWxtb3ZpbmdtYXJrbWljZWVmZmVjdGd1aWRldGhvdWdodGVsZQ==
+
+<hash>:::<token>[:::<privatetoken>]
+
+################################################################################
+
+scheme://token=YmV5b25kcGlsb3RmYXRoZXJvZmZvd25lcnRydXRob3BlbmFydHdoaWxlc3VwcGVyZnI=
+
+<hash>:::<token>
+
+################################################################################
+
+
+Memoria
+
+Links mejor con href.
+Propuesta redactada sin cita literal.
+En las listas, detrás de los : puntos va en minúsculas.
+Glosario de términos en LaTeX.
+ClientProcessor -> Aspectos relevantes
+
+Anexo A
+Simulación viabilidad económica (costes)
+Viabiliddad legal, análisis licencias, compatibilidad con mi licencia
+Actores
+
+
+Weight tareas
+
+Plugin eclipse jautodoc
+
+Objetivos técnicos
+Rematar gráficos
+
+###########################################
+Reunión jueves 26 13:00

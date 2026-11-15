@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -12,19 +12,23 @@ import org.springframework.web.service.invoker.HttpRequestValues
 import org.springframework.web.service.invoker.HttpServiceArgumentResolver
 
 /**
- * Resolver de argumentos HTTP que serializa colecciones en parámetros indexados de PHP.
+ * Argument resolver for serializing [Collection] parameters into PHP-style indexed HTTP request parameters.
+ *
+ * Elements whose string representation is `null` or blank are omitted.
  *
  * @see PhpCollection
+ * @see HttpServiceArgumentResolver
  */
 @Component
 class PhpCollectionArgumentResolver : HttpServiceArgumentResolver {
   /**
-   * Resuelve y añade los elementos de la colección a la petición HTTP.
+   * Resolves a [PhpCollection]-annotated parameter and appends its non-blank elements to the HTTP request.
    *
-   * @param argument Valor de la colección recibido como argumento.
-   * @param parameter Metadatos del parámetro interceptado.
-   * @param requestValues Constructor mutable de la petición HTTP.
-   * @return `true` si el argumento fue procesado, `false` en caso contrario.
+   * @param argument [Collection] received as the argument value.
+   * @param parameter metadata for the intercepted method parameter.
+   * @param requestValues mutable builder for the outgoing HTTP request.
+   * @return `true` if the parameter was annotated with [PhpCollection] and processed, `false` otherwise.
+   * @throws IllegalArgumentException if the annotated argument is not a [Collection].
    */
   override fun resolve(
     argument: Any?,

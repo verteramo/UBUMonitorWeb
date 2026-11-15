@@ -1,27 +1,28 @@
-system:
-  public-routes:
-    - /
-    - /api/system/preferences
-    - /api/auth/discover
-    - /api/auth/login-sso
-    - /api/auth/login
-    - /index.html
-    - /*.js
-    - /*.css
-    - /*.ico
-    - /*.svg
-    - /*.gif
-    - /*.png
-    - /*.jpg
-    - /*.jpeg
-    - /*.webmanifest
+umw:
+  system:
+    public-routes:
+      - /
+      - /api/system/preferences
+      - /api/auth/discover
+      - /api/auth/login-sso
+      - /api/auth/login
+      - /index.html
+      - /*.js
+      - /*.css
+      - /*.ico
+      - /*.svg
+      - /*.gif
+      - /*.png
+      - /*.jpg
+      - /*.jpeg
+      - /*.webmanifest
 
-    # Actuator
-    - /actuator**
+      # Actuator
+      - /actuator**
 
-    # Springdoc
-    - /v3/api-docs
-    - /swagger-ui/**
+      # Springdoc
+      - /v3/api-docs
+      - /swagger-ui/**
 
 logging:
   level:

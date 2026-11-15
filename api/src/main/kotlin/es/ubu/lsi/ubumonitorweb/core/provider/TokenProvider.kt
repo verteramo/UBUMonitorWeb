@@ -1,23 +1,34 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 package es.ubu.lsi.ubumonitorweb.core.provider
 
+import es.ubu.lsi.ubumonitorweb.core.client.ClientProcessor
 import es.ubu.lsi.ubumonitorweb.core.client.PropertyProvider
+import org.springframework.core.MethodParameter
 import org.springframework.stereotype.Component
+import java.lang.reflect.Method
 
 /**
- * Proveedor que extrae y entrega el token necesario para el parámetro `wstoken` desde el contexto de la sesión.
+ * Provider for resolving the Moodle web service token (`wstoken`) from the authenticated session context.
+ *
+ * @see PropertyProvider
+ * @see ClientProcessor
  */
 @Component
-class TokenProvider : PropertyProvider.Static<String?>() {
+class TokenProvider : PropertyProvider<String?> {
   /**
-   * Obtiene el token de los webservices de Moodle desde el keyring del contexto de la sesión.
+   * Resolves the Moodle web service token from the current session's [keyring].
    *
-   * @return Token de los webservices de Moodle.
+   * @param method reflected target method.
+   * @param params map pairing method parameter descriptors with their runtime arguments.
+   * @return Moodle web service token, or `null` if unavailable.
    */
-  override fun invoke(): String? = keyring?.token
+  override fun invoke(
+    method: Method,
+    params: Map<MethodParameter, Any?>,
+  ): String? = keyring?.token
 }
