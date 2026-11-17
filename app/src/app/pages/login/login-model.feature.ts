@@ -10,7 +10,7 @@ import { cleanUrl } from '@core/utils/string.utils';
 import { signalStoreFeature, withComputed, withMethods, withProps } from '@ngrx/signals';
 
 /**
- * Propiedades de estado del modelo del formulario de login.
+ * Login model state properties.
  */
 export type LoginModelState = {
   site: string;
@@ -21,7 +21,7 @@ export type LoginModelState = {
 };
 
 /**
- * Estado inicial del modelo del formulario de login.
+ * Login model initial state.
  */
 const initialState: LoginModelState = {
   site: '',
@@ -31,11 +31,13 @@ const initialState: LoginModelState = {
   rememberUsername: false,
 };
 
-// Feature o Store solo para el model:
+/**
+ * Login model feature.
+ */
 export function withLoginModel() {
   return signalStoreFeature(
     withComputed(() => {
-      const prefs = inject(SystemPreferencesStore);
+      const systemPreferencesStore = inject(SystemPreferencesStore);
 
       return {
         /**
@@ -43,10 +45,10 @@ export function withLoginModel() {
          */
         loadedState: computed(() => ({
           ...initialState,
-          site: prefs.site(),
-          rememberSite: prefs.rememberSite(),
-          username: prefs.username(),
-          rememberUsername: prefs.rememberUsername(),
+          site: systemPreferencesStore.site(),
+          rememberSite: systemPreferencesStore.rememberSite(),
+          username: systemPreferencesStore.username(),
+          rememberUsername: systemPreferencesStore.rememberUsername(),
         })),
       };
     }),

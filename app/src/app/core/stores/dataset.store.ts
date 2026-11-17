@@ -72,8 +72,8 @@ export const DatasetStore = signalStore(
   { providedIn: 'root' },
   withState(initialState),
   withProps(() => {
-    const session = inject(SessionStore);
-    const service = inject(CourseService);
+    const sessionStore = inject(SessionStore);
+    const courseService = inject(CourseService);
 
     return {
       /**
@@ -81,15 +81,15 @@ export const DatasetStore = signalStore(
        */
       data: rxResource({
         defaultValue: initialState,
-        params: session.currentCourse,
+        params: sessionStore.currentCourse,
         stream: ({ params: course }) => {
           return (
             course &&
             forkJoin({
-              participants: service.getParticipants(course.id),
-              logs: service.getLogs(course.id),
-              sections: service.getSections(course.id),
-              grades: service.getGrades(course.id),
+              participants: courseService.getParticipants(course.id),
+              logs: courseService.getLogs(course.id),
+              sections: courseService.getSections(course.id),
+              grades: courseService.getGrades(course.id),
             }).pipe(
               map(({ participants, logs, sections, grades }) => {
                 const { components, events } = flatLogsMetadata(logs);

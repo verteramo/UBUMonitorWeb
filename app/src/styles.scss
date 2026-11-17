@@ -1,14 +1,199 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+@use 'sass:map';
 @use '@angular/material' as mat;
 
+/*******************************************************************************
+ * Custom palettes
+ ******************************************************************************/
+
+/* "dark" accent palette (One Dark / titlebar dark tones) */
+$dark-accent-palette: map.merge(
+  mat.$azure-palette,
+  (
+    0: #000000,
+    10: #14161a,
+    20: #1c1f24,
+    25: #21252b,
+    30: #282c34,
+    35: #2c313a,
+    40: #282c34,
+    50: #3e4451,
+    60: #5c6370,
+    70: #828997,
+    80: #abb2bf,
+    90: #d7dae0,
+    95: #ebedf0,
+    98: #f6f7f9,
+    99: #fbfbfc,
+    100: #ffffff,
+  )
+);
+
+/*******************************************************************************
+ * Surface, token, and theme mixins
+ ******************************************************************************/
+
+/* Dark base surfaces inspired by One Dark */
+@mixin one-dark-surfaces {
+  --mat-sys-background: #282c34;
+  --mat-sys-surface: #282c34;
+  --mat-sys-surface-dim: #21252b;
+  --mat-sys-surface-bright: #3a3f4b;
+  --mat-sys-on-surface: #dcdfe4;
+  --mat-sys-on-surface-variant: #9da5b4;
+  --mat-sys-outline: #5c6370;
+  --mat-sys-outline-variant: #3e4451;
+}
+
+/* Applies a subtle palette tint across all surface container levels and dividers */
+@mixin palette-tinted-containers {
+  --mat-sys-surface-container-lowest: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 3%,
+    var(--mat-sys-surface)
+  );
+  --mat-sys-surface-container-low: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 5%,
+    var(--mat-sys-surface)
+  );
+  --mat-sys-surface-container: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 8%,
+    var(--mat-sys-surface)
+  );
+  --mat-sys-surface-container-high: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 11%,
+    var(--mat-sys-surface)
+  );
+  --mat-sys-surface-container-highest: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 14%,
+    var(--mat-sys-surface)
+  );
+  --mat-sys-outline-variant: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 14%,
+    color-mix(in srgb, var(--mat-sys-on-surface) 16%, var(--mat-sys-surface))
+  );
+
+  /* Intermediate surface tone strictly between primary-container and surface */
+  --app-subbar-surface: color-mix(
+    in srgb,
+    var(--mat-sys-primary-container) 20%,
+    var(--mat-sys-surface)
+  );
+}
+
+/* Binds all Angular Material / MDC shape tokens to --app-radius */
+@mixin app-corner-tokens {
+  --mat-sys-corner-extra-small: var(--app-radius-sm);
+  --mat-sys-corner-small: var(--app-radius-sm);
+  --mat-sys-corner-medium: var(--app-radius);
+  --mat-sys-corner-large: var(--app-radius);
+  --mat-sys-corner-extra-large: var(--app-radius);
+
+  --mdc-dialog-container-shape: var(--app-radius);
+  --mat-dialog-container-shape: var(--app-radius);
+  --mat-expansion-container-shape: var(--app-radius);
+  --mat-card-elevated-container-shape: var(--app-radius);
+  --mat-card-outlined-container-shape: var(--app-radius);
+  --mat-card-filled-container-shape: var(--app-radius);
+  --mat-menu-container-shape: var(--app-radius);
+  --mdc-outlined-text-field-container-shape: var(--app-radius-sm);
+  --mdc-filled-text-field-container-shape: var(--app-radius-sm);
+  --mat-select-container-shape: var(--app-radius-sm);
+  --mdc-snackbar-container-shape: var(--app-radius-sm);
+  --mdc-plain-tooltip-container-shape: var(--app-radius-sm);
+}
+
+/* Applies a primary/tertiary color combination and light/dark scheme */
+@mixin apply-app-theme($primary, $tertiary, $type) {
+  @include mat.theme(
+    (
+      color: (
+        primary: $primary,
+        tertiary: $tertiary,
+        theme-type: $type,
+      ),
+    )
+  );
+
+  @if $type == dark {
+    @include one-dark-surfaces;
+  }
+
+  @include palette-tinted-containers;
+  @include app-corner-tokens;
+}
+
+/* Applies the dark palette with distinct titlebar / container tones in both schemes */
+@mixin apply-dark-palette($type) {
+  @include apply-app-theme($dark-accent-palette, mat.$azure-palette, $type);
+
+  @if $type == light {
+    --mat-sys-primary: #282c34;
+    --mat-sys-on-primary: #ffffff;
+    --mat-sys-primary-container: #21252b;
+    --mat-sys-on-primary-container: #dcdfe4;
+  } @else {
+    --mat-sys-primary-container: #1c1f24;
+    --mat-sys-on-primary-container: #dcdfe4;
+  }
+}
+
+/* Generates [data-palette] selectors for a given luminance scheme */
+@mixin apply-palette-variants($type) {
+  /* Default palette: dark */
+  @include apply-dark-palette($type);
+
+  &[data-palette='dark'] {
+    @include apply-dark-palette($type);
+  }
+  &[data-palette='azure'] {
+    @include apply-app-theme(mat.$azure-palette, mat.$blue-palette, $type);
+  }
+  &[data-palette='cyan'] {
+    @include apply-app-theme(mat.$cyan-palette, mat.$azure-palette, $type);
+  }
+  &[data-palette='violet'] {
+    @include apply-app-theme(mat.$violet-palette, mat.$azure-palette, $type);
+  }
+  &[data-palette='orange'] {
+    @include apply-app-theme(mat.$orange-palette, mat.$azure-palette, $type);
+  }
+  &[data-palette='rose'] {
+    @include apply-app-theme(mat.$rose-palette, mat.$violet-palette, $type);
+  }
+}
+
+/*******************************************************************************
+ * Root configuration, global tokens, and color schemes
+ ******************************************************************************/
+
+:root,
 html {
+  /* Single points of global control for radius, spacing, and inner island padding */
+  --app-radius: 6px;
+  --app-radius-sm: max(2px, calc(var(--app-radius) - 2px));
+  --app-panel-gap: 6px;
+  --app-island-padding: 10px;
+  --app-header-height: 42px;
+
   height: 100%;
   color-scheme: light dark;
 
   @include mat.theme(
     (
       color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
+        primary: $dark-accent-palette,
+        tertiary: mat.$azure-palette,
         theme-type: light,
       ),
       typography: Roboto,
@@ -16,35 +201,27 @@ html {
     )
   );
 
+  @include apply-palette-variants(light);
+
   scrollbar-width: thin;
   scrollbar-color: var(--mat-sys-outline-variant) transparent;
 }
 
+/* Automatic dark theme based on operating system preference */
 @media (prefers-color-scheme: dark) {
   html:not(.light) {
-    @include mat.theme(
-      (
-        color: (
-          primary: mat.$azure-palette,
-          tertiary: mat.$blue-palette,
-          theme-type: dark,
-        ),
-      )
-    );
+    @include apply-palette-variants(dark);
   }
 }
 
+/* Manually forced dark theme */
 html.dark {
-  @include mat.theme(
-    (
-      color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
-        theme-type: dark,
-      ),
-    )
-  );
+  @include apply-palette-variants(dark);
 }
+
+/*******************************************************************************
+ * Base document styles
+ ******************************************************************************/
 
 body {
   background-color: var(--mat-sys-surface);
@@ -54,7 +231,67 @@ body {
   height: 100%;
 }
 
-// Estilos para las scrollbars
+/*******************************************************************************
+ * Primary-container surface & contrast (bars, panel headers, modal headers)
+ ******************************************************************************/
+
+.primary-container-surface {
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+
+  --mdc-text-button-label-text-color: var(--mat-sys-on-primary-container);
+  --mdc-icon-button-icon-color: var(--mat-sys-on-primary-container);
+  --mat-text-button-label-text-color: var(--mat-sys-on-primary-container);
+  --mat-icon-button-icon-color: var(--mat-sys-on-primary-container);
+  --mat-text-button-state-layer-color: var(--mat-sys-on-primary-container);
+  --mat-icon-button-state-layer-color: var(--mat-sys-on-primary-container);
+
+  --mat-expansion-header-text-color: var(--mat-sys-on-primary-container);
+  --mat-expansion-header-description-color: color-mix(
+    in srgb,
+    var(--mat-sys-on-primary-container) 82%,
+    transparent
+  );
+  --mat-expansion-header-indicator-color: var(--mat-sys-on-primary-container);
+  --mat-expansion-header-hover-state-layer-color: color-mix(
+    in srgb,
+    var(--mat-sys-on-primary-container) 8%,
+    transparent
+  );
+
+  &.mat-expansion-panel-header {
+    background-color: var(--mat-sys-primary-container) !important;
+
+    &:not([aria-disabled='true']):hover {
+      background-color: color-mix(
+        in srgb,
+        var(--mat-sys-on-primary-container) 8%,
+        var(--mat-sys-primary-container)
+      ) !important;
+    }
+
+    .mat-expansion-panel-header-title,
+    .mat-expansion-panel-header-description,
+    .mat-expansion-indicator::after {
+      color: var(--mat-sys-on-primary-container) !important;
+    }
+  }
+
+  .mat-mdc-button,
+  .mat-mdc-icon-button {
+    color: var(--mat-sys-on-primary-container) !important;
+
+    .mdc-button__label,
+    mat-icon {
+      color: inherit !important;
+    }
+  }
+}
+
+/*******************************************************************************
+ * Scrollbars
+ ******************************************************************************/
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -66,20 +303,22 @@ body {
 
 ::-webkit-scrollbar-thumb {
   background-color: var(--mat-sys-outline-variant);
-  border-radius: 4px;
+  border-radius: var(--app-radius-sm);
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background-color: var(--mat-sys-outline);
 }
 
-// Estilos para los menús (mat-menu)
-// Normalización global para todos los menús desplegables
+/*******************************************************************************
+ * Dropdown menus and select panels (mat-menu & mat-select)
+ ******************************************************************************/
+
 .mat-mdc-menu-panel {
+  border-radius: var(--app-radius) !important;
   border: 1px solid var(--mat-sys-outline-variant) !important;
   min-width: 220px !important;
 
-  // Títulos
   h3 {
     margin: -8px 0 0 0 !important;
     padding: 16px;
@@ -131,4 +370,77 @@ body {
       transform: translateY(-2px);
     }
   }
+}
+
+/* High-contrast styling for selected / active items in menus and select dropdowns */
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item[aria-checked='true'],
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item[aria-selected='true'],
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item[aria-current='true'],
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item.active,
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item.active-menu-item,
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item.selected,
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item.selected-item,
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item.is-selected,
+.cdk-overlay-pane
+  .mat-mdc-menu-panel
+  .mat-mdc-menu-item:has(mat-icon ~ mat-icon):not(.mat-mdc-menu-item-submenu-trigger),
+.cdk-overlay-pane
+  .mat-mdc-menu-panel
+  .mat-mdc-menu-item:has(.mat-icon ~ .mat-icon):not(.mat-mdc-menu-item-submenu-trigger),
+.cdk-overlay-pane [role='option'][aria-selected='true'],
+.cdk-overlay-pane [role='menuitemradio'][aria-checked='true'],
+.cdk-overlay-pane .mat-mdc-select-panel .mat-mdc-option.mdc-list-item--selected {
+  --mat-menu-item-label-text-color: var(--mat-sys-on-primary-container);
+  --mat-menu-item-icon-color: var(--mat-sys-on-primary-container);
+  --mat-menu-item-hover-state-layer-color: transparent;
+  --mat-menu-item-focus-state-layer-color: transparent;
+  --mat-option-selected-state-label-text-color: var(--mat-sys-on-primary-container);
+  --mat-option-label-text-color: var(--mat-sys-on-primary-container);
+  --mat-option-selected-state-layer-color: transparent;
+  --mat-option-hover-state-layer-color: transparent;
+  --mat-option-focus-state-layer-color: transparent;
+  --mat-minimal-pseudo-checkbox-selected-checkmark-color: var(--mat-sys-on-primary-container);
+
+  background-color: var(--mat-sys-primary-container) !important;
+  color: var(--mat-sys-on-primary-container) !important;
+
+  &:hover,
+  &.cdk-program-focused,
+  &.cdk-keyboard-focused {
+    background-color: color-mix(
+      in srgb,
+      var(--mat-sys-on-primary-container) 10%,
+      var(--mat-sys-primary-container)
+    ) !important;
+  }
+
+  &::before,
+  &::after,
+  .mat-mdc-menu-ripple,
+  .mat-ripple,
+  .mat-mdc-focus-indicator {
+    opacity: 0 !important;
+  }
+
+  .mdc-list-item__primary-text,
+  .mat-mdc-menu-item-text,
+  .mat-icon,
+  mat-icon,
+  span,
+  .mat-pseudo-checkbox {
+    color: var(--mat-sys-on-primary-container) !important;
+  }
+
+  .mat-pseudo-checkbox-minimal.mat-pseudo-checkbox-checked::after {
+    color: var(--mat-sys-on-primary-container) !important;
+  }
+}
+
+/*******************************************************************************
+ * Dialog surfaces (mat-dialog)
+ ******************************************************************************/
+
+.mat-mdc-dialog-surface,
+.mdc-dialog__surface {
+  border-radius: var(--app-radius) !important;
 }

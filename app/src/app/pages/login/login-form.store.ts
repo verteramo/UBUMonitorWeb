@@ -68,7 +68,7 @@ export const LoginFormStore = signalStore(
           tap(() => store.startLoading()),
           tap({
             next(siteConfig): void {
-              systemPreferencesStore.updateSitePreferences(site, rememberSite);
+              systemPreferencesStore.setSitePreferences(site, rememberSite);
               patchState(store, { siteConfig });
             },
 
@@ -91,7 +91,7 @@ export const LoginFormStore = signalStore(
           tap({
             next(user): void {
               sessionStore.setUser(user);
-              systemPreferencesStore.updateUsernamePreferences(username, rememberUsername);
+              systemPreferencesStore.setUsernamePreferences(username, rememberUsername);
             },
 
             error(e): void {

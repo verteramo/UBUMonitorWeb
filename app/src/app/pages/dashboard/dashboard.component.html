@@ -17,25 +17,42 @@
       [opened]="store.sidenavOpened()"
       (openedChange)="store.setSidenavOpened($event)"
     >
-      <mat-accordion multi="true">
-        @if (store.isPanelVisible('users')) {
-          <app-users-panel
-            [expanded]="store.isPanelExpanded('users')"
-            (expandedChange)="store.setPanelExpanded('users', $event)"
+      <mat-accordion [multi]="true">
+        @if (store.isPanelVisible('participants')) {
+          <app-participant-panel
+            [expanded]="store.isPanelExpanded('participants')"
+            (expandedChange)="store.setPanelExpanded('participants', $event)"
           />
         }
 
-        @if (store.isPanelVisible('activities')) {
-          <app-activity-panel
-            [expanded]="store.isPanelExpanded('activities')"
-            (expandedChange)="store.setPanelExpanded('activities', $event)"
-          />
+        @if (store.isPanelVisible('metrics')) {
+          <!-- <app-metrics-panel
+            [expanded]="store.isPanelExpanded('metrics')"
+            (expandedChange)="store.setPanelExpanded('metrics', $event)"
+          /> -->
         }
       </mat-accordion>
     </mat-sidenav>
 
     <mat-sidenav-content>
-      <app-workspace [tabIndex]="store.tabIndex()" (tabIndexChange)="store.setTabIndex($event)" />
+      <mat-tab-group
+        [selectedIndex]="store.tabIndex()"
+        (selectedIndexChange)="store.setTabIndex($event)"
+        animationDuration="0ms"
+      >
+        <mat-tab i18n-label label="Visual Analysis">
+          <div class="tab-content-wrapper">
+            <app-chart-toolbar [(selectedChart)]="chartType" />
+            <app-visual-analysis [type]="chartType()" />
+          </div>
+        </mat-tab>
+        <mat-tab disabled i18n-label label="Compare" />
+        <mat-tab disabled i18n-label label="Forums" />
+        <mat-tab disabled i18n-label label="Dropout Risk" />
+        <mat-tab disabled i18n-label label="Enrollment" />
+        <mat-tab disabled i18n-label label="Events" />
+        <mat-tab disabled i18n-label label="Clustering" />
+      </mat-tab-group>
     </mat-sidenav-content>
   </mat-sidenav-container>
 </main>

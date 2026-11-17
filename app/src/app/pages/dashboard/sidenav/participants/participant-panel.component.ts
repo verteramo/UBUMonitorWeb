@@ -1,4 +1,15 @@
-import { Component, inject, model } from '@angular/core';
+/*
+ * Este fichero forma parte de UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+import {
+  CdkFixedSizeVirtualScroll,
+  CdkVirtualForOf,
+  CdkVirtualScrollViewport,
+} from '@angular/cdk/scrolling';
+import { ChangeDetectionStrategy, Component, inject, model } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,18 +18,22 @@ import { Participant } from '@core/models/participant';
 import { DatasetStore } from '@core/stores/dataset.store';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel.component';
 import { FilterControlComponent } from '@shared/components/filter-control.component';
-import { ProfileComponent } from './profile.component';
-import { UserComponent } from './user.component';
-import { UserStore } from './users.store';
+import { ParticipantItemComponent } from './participant-item.component';
+import { ParticipantProfileComponent } from './participant-profile.component';
+import { ParticipantStore } from './participant.store';
 
 @Component({
-  selector: 'app-users-panel',
+  selector: 'app-participant-panel',
+  standalone: true,
   imports: [
     FormsModule,
     MatFormFieldModule,
     MatSelectModule,
+    CdkVirtualScrollViewport,
+    CdkFixedSizeVirtualScroll,
+    CdkVirtualForOf,
     ExpansionPanelComponent,
-    UserComponent,
+    ParticipantItemComponent,
     FilterControlComponent,
   ],
   styles: `
@@ -26,14 +41,37 @@ import { UserStore } from './users.store';
       display: flex;
       flex-direction: column;
       flex: 1;
+      min-width: 0;
       min-height: 0;
       overflow: hidden;
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .virtual-viewport {
+      flex: 1;
+      width: 100%;
+      min-width: 0;
+      min-height: 0;
+      overflow-x: hidden;
+
+      ::ng-deep .cdk-virtual-scroll-content-wrapper {
+        width: 100%;
+        max-width: 100%;
+      }
     }
   `,
   template: `
     <app-expansion-panel
       i18n-title
-      title="Users"
+      title="Participants"
       [(expanded)]="expanded"
       [loading]="dataset.data.isLoading()"
     >
@@ -83,27 +121,41 @@ import { UserStore } from './users.store';
       </header>
 
       <main>
-        @for (user of store.filteredItems(); track user.id) {
-          <app-user
-            [user]="user"
-            [selected]="store.isSelected(user)"
-            (toggle)="store.toggleItem(user)"
+        <cdk-virtual-scroll-viewport
+          itemSize="64"
+          minBufferPx="256"
+          maxBufferPx="512"
+          class="virtual-viewport"
+        >
+          <app-participant-item
+            *cdkVirtualFor="let participant of store.filteredItems(); trackBy: trackByParticipantId"
+            [participant]="participant"
+            [selected]="store.isSelected(participant)"
+            (toggle)="store.toggleItem(participant)"
             (openProfile)="openProfile($event)"
           />
-        }
+        </cdk-virtual-scroll-viewport>
       </main>
     </app-expansion-panel>
   `,
-  providers: [UserStore],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class UserPanelComponent {
-  protected readonly store = inject(UserStore);
+export class ParticipantPanelComponent {
+  protected readonly store = inject(ParticipantStore);
   protected readonly dataset = inject(DatasetStore);
 
   readonly expanded = model.required<boolean>();
-  readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(MatDialog);
 
-  openProfile(user: Participant) {
-    this.dialog.open(ProfileComponent, { data: user });
+  protected readonly trackByParticipantId = (_index: number, participant: Participant): number =>
+    participant.id;
+
+  openProfile(participant: Participant): void {
+    this.dialog.open(ParticipantProfileComponent, {
+      data: participant,
+      width: '800px',
+      maxWidth: '90vw',
+      panelClass: 'window-dialog',
+    });
   }
 }

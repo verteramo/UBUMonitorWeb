@@ -9,7 +9,7 @@ import { withCollection } from '@core/stores/features/collection.feature';
 import { signalStore, withComputed } from '@ngrx/signals';
 
 /**
- * Filtros del panel de usuarios.
+ * Filtros del panel de participantes.
  */
 type Filters = {
   term: string;
@@ -18,9 +18,10 @@ type Filters = {
 };
 
 /**
- * Store del panel de usuarios.
+ * Store del panel de participantes.
  */
-export const UserStore = signalStore(
+export const ParticipantStore = signalStore(
+  { providedIn: 'root' },
   withCollection({
     selectionKey: 'participants',
     selectorFn: (dataset) => dataset.participants,
@@ -33,11 +34,11 @@ export const UserStore = signalStore(
       roles: new Set(roles),
       groups: new Set(groups),
     }),
-    filterFn: ({ term, roles, groups }, user) => {
+    filterFn: ({ term, roles, groups }, participant) => {
       return (
-        (!term || user.fullName.toLowerCase().includes(term)) &&
-        (!roles.size || user.roles.some((role) => roles.has(role))) &&
-        (!groups.size || user.groups.some((group) => groups.has(group)))
+        (!term || participant.fullName.toLowerCase().includes(term)) &&
+        (!roles.size || participant.roles.some((role) => roles.has(role))) &&
+        (!groups.size || participant.groups.some((group) => groups.has(group)))
       );
     },
     sortFn: (a, b) => {

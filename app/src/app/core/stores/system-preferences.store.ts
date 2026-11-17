@@ -5,27 +5,35 @@
  */
 
 import { computed, inject } from '@angular/core';
-import { nextTheme, Theme } from '@core/models/theme';
 import { SystemService } from '@core/services/system.service';
 import { cleanUrl } from '@core/utils/string.utils';
+import { Palette, Theme, ThemeCycle } from '@core/utils/style.utils';
 import { patchState, signalStore, withComputed, withFeature, withMethods } from '@ngrx/signals';
 import { withRemoteStorage } from './features/remote-storage.feature';
 
+/**
+ * System preferences key.
+ */
 const KEY = 'system-preferences';
 
 /**
- * System preferences type.
+ * System preferences state properties.
  */
-export type SystemPreferences = {
+export type SystemPreferencesState = {
   theme: Theme;
+  palette: Palette;
   sites: string[];
   usernames: string[];
   rememberSite: boolean;
   rememberUsername: boolean;
 };
 
-const initialState: SystemPreferences = {
+/**
+ * System preferences initial state.
+ */
+const initialState: SystemPreferencesState = {
   theme: 'system',
+  palette: 'dark',
   sites: [],
   usernames: [],
   rememberSite: false,
@@ -41,15 +49,15 @@ export const SystemPreferencesStore = signalStore(
     const systemService = inject(SystemService);
 
     return withRemoteStorage({
+      initialState,
       storage: sessionStorage,
       key: KEY,
-      initialState,
-      load: () => systemService.getPreferences<SystemPreferences>(),
+      load: () => systemService.getPreferences<SystemPreferencesState>(),
       save: (state) => systemService.setPreferences(state).subscribe(),
     });
   }),
   withComputed(({ theme, sites, usernames }) => ({
-    nextTheme: computed(() => nextTheme[theme()]),
+    nextTheme: computed(() => ThemeCycle[theme()]),
     site: computed(() => sites()[0] ?? ''),
     username: computed(() => usernames()[0] ?? ''),
   })),
@@ -62,9 +70,16 @@ export const SystemPreferencesStore = signalStore(
     },
 
     /**
+     * Updates the active color palette.
+     */
+    setPalette(palette: Palette): void {
+      patchState(store, { palette });
+    },
+
+    /**
      * Updates site preferences.
      */
-    updateSitePreferences(site: string, rememberSite: boolean): void {
+    setSitePreferences(site: string, rememberSite: boolean): void {
       const sites = rememberSite ? [...new Set([cleanUrl(site), ...store.sites()])] : store.sites();
 
       patchState(store, { rememberSite, sites });
@@ -73,7 +88,7 @@ export const SystemPreferencesStore = signalStore(
     /**
      * Updates username preferences.
      */
-    updateUsernamePreferences(username: string, rememberUsername: boolean): void {
+    setUsernamePreferences(username: string, rememberUsername: boolean): void {
       const usernames = rememberUsername
         ? [...new Set([username, ...store.usernames()])]
         : store.usernames();

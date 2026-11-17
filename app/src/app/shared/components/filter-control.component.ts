@@ -1,10 +1,19 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
-import { Component, computed, ElementRef, input, model, output, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  model,
+  output,
+  viewChild,
+} from '@angular/core';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -15,7 +24,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 
 /**
- * Componente de control de filtros con barra de búsqueda, selección global y menú desplegable de filtros avanzados.
+ * Filter control component with search input, global selection checkbox, and advanced filter menu.
  */
 @Component({
   selector: 'app-filter-control',
@@ -37,7 +46,8 @@ import { MatMenuModule } from '@angular/material/menu';
       align-items: center;
       gap: 12px;
       padding: 8px 12px;
-      background-color: var(--mat-sys-surface-container);
+      background-color: var(--app-subbar-surface);
+      color: var(--mat-sys-on-surface);
       border-bottom: 1px solid var(--mat-sys-outline-variant);
 
       mat-checkbox {
@@ -53,7 +63,7 @@ import { MatMenuModule } from '@angular/material/menu';
         flex: 1;
         min-width: 0;
         background-color: var(--mat-sys-surface);
-        border-radius: 4px;
+        border-radius: var(--app-radius-sm, 4px);
 
         ::ng-deep {
           .mat-mdc-text-field-wrapper {
@@ -99,8 +109,7 @@ import { MatMenuModule } from '@angular/material/menu';
         [checked]="checked()"
         [indeterminate]="indeterminate()"
         (change)="toggleAll.emit()"
-      >
-      </mat-checkbox>
+      />
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <input
@@ -138,13 +147,13 @@ import { MatMenuModule } from '@angular/material/menu';
       <div class="filters-menu" (click)="$event.stopPropagation()">
         <h3 i18n>Filters</h3>
         <mat-divider />
-        <!-- Filtros específicos -->
         <div #content>
           <ng-content />
         </div>
       </div>
     </mat-menu>
   `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FilterControlComponent {
   readonly placeholder = input('');

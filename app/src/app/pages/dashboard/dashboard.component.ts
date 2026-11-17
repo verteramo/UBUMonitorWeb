@@ -4,19 +4,20 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatExpansionModule } from '@angular/material/expansion';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatTabsModule } from '@angular/material/tabs';
 import { DatasetStore } from '@core/stores/dataset.store';
 import { SessionStore } from '@core/stores/session.store';
 import { DashboardStore } from './dashboard.store';
-import { PreferencesComponent } from './main/preferences.component';
-import { WorkspaceComponent } from './main/workspace.component';
+import { ChartToolbarComponent, ChartType } from './main/visual-analysis/chart-toolbar.component';
+import { VisualAnalysisComponent } from './main/visual-analysis/visual-analysis.component';
 import { NavbarComponent } from './navbar.component';
-import { ActivityPanelComponent } from './sidenav/activities/panel.component';
-import { UserPanelComponent } from './sidenav/users/panel.component';
+import { PreferencesComponent } from './preferences.component';
+// import { MetricsPanelComponent } from './sidenav/metrics/metrics-panel.component';
+import { ParticipantPanelComponent } from './sidenav/participants/participant-panel.component';
 import { StatusbarComponent } from './statusbar.component';
 
 /**
@@ -30,27 +31,31 @@ import { StatusbarComponent } from './statusbar.component';
     StatusbarComponent,
     MatSidenavModule,
     MatExpansionModule,
-    MatProgressSpinnerModule,
-    UserPanelComponent,
-    ActivityPanelComponent,
-    WorkspaceComponent,
+    MatTabsModule,
+    ParticipantPanelComponent,
+    // MetricsPanelComponent,
+    ChartToolbarComponent,
+    VisualAnalysisComponent,
   ],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss'],
   providers: [DashboardStore],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardComponent {
   readonly store = inject(DashboardStore);
   readonly session = inject(SessionStore);
   readonly dataset = inject(DatasetStore);
 
+  readonly chartType = signal<ChartType>('stacked-bar');
+
   private readonly dialog = inject(MatDialog);
 
   onOpenPreferences(): void {
     this.dialog.open(PreferencesComponent, {
-      width: '80vw',
-      height: '80vh',
-      maxWidth: '1000px',
+      width: '460px',
+      maxWidth: '95vw',
+      panelClass: 'window-dialog',
     });
   }
 

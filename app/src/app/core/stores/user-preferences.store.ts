@@ -5,27 +5,33 @@
  */
 
 import { computed, inject } from '@angular/core';
-import { nextTheme, Theme } from '@core/models/theme';
 import { SessionService } from '@core/services/session.service';
+import { Palette, Theme, ThemeCycle } from '@core/utils/style.utils';
 import { patchState, signalStore, withComputed, withFeature, withMethods } from '@ngrx/signals';
 import { withRemoteStorage } from './features/remote-storage.feature';
 import { withSetters } from './features/setters.feature';
 
+/**
+ * User preferences key.
+ */
 const KEY = 'user-preferences';
 
 /**
- * User preferences type.
+ * User preferences state properties.
  */
-export type UserPreferences = {
+export type UserPreferencesState = {
   theme: Theme;
+  palette: Palette;
   language: string;
-  toolbarStyle: 'icon' | 'text' | 'both';
 };
 
-const initialState: UserPreferences = {
+/**
+ * User preferences initial state.
+ */
+const initialState: UserPreferencesState = {
   theme: 'system',
+  palette: 'dark',
   language: 'en',
-  toolbarStyle: 'both',
 };
 
 /**
@@ -37,15 +43,15 @@ export const UserPreferencesStore = signalStore(
     const sessionService = inject(SessionService);
 
     return withRemoteStorage({
+      initialState,
       storage: sessionStorage,
       key: KEY,
-      initialState,
-      load: () => sessionService.getPreferences<UserPreferences>(),
+      load: () => sessionService.getPreferences<UserPreferencesState>(),
       save: (state) => sessionService.setPreferences(state).subscribe(),
     });
   }),
   withComputed(({ theme }) => ({
-    nextTheme: computed(() => nextTheme[theme()]),
+    nextTheme: computed(() => ThemeCycle[theme()]),
   })),
   withMethods((store) => ({
     /**

@@ -8,6 +8,9 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
+import { withStorage } from './features/storage.feature';
+
+export type LogsTabKey = 'components' | 'events' | 'sections' | 'modules';
 
 /**
  * Estado global de las selecciones de la aplicación.
@@ -20,6 +23,7 @@ export type SelectionState = {
   modules: number[];
   grades: number[];
   completions: number[];
+  activeLogsTab: LogsTabKey;
 };
 
 /**
@@ -33,12 +37,22 @@ const initialState: SelectionState = {
   modules: [],
   grades: [],
   completions: [],
+  activeLogsTab: 'components',
 };
 
 /**
  * Store global para gestionar y sincronizar las selecciones.
  */
-export const SelectionStore = signalStore({ providedIn: 'root' }, withState(initialState));
+export const SelectionStore = signalStore(
+  { providedIn: 'root' },
+  withState(initialState),
+  withStorage(sessionStorage, 'selection'),
+  withMethods((store) => ({
+    setActiveLogsTab(activeLogsTab: LogsTabKey): void {
+      patchState(store, { activeLogsTab });
+    },
+  })),
+);
 
 /**
  * Feature para conectar un store local con una clave del `SelectionStore` global.

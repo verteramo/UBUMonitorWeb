@@ -4,19 +4,21 @@ import { MatTreeModule } from '@angular/material/tree';
 import { withCollection } from '@core/stores/features/collection.feature';
 import { signalStore } from '@ngrx/signals';
 import { FilterControlComponent } from '@shared/components/filter-control.component';
-import StringItemComponent from '../components/string-item.component';
+import ItemComponent from '../records/components/item.component';
 
 const Store = signalStore(
   withCollection({
-    selectionKey: 'events',
-    selectorFn: (dataset) => dataset.events,
+    selectionKey: 'sections',
+    selectorFn: (dataset) => dataset.sections,
+    identifierFn: (section) => section.id,
+    searchFn: (section) => section.name,
   }),
 );
 
 @Component({
-  selector: 'app-tab-logs-events',
+  selector: 'app-tab-logs-sections',
   providers: [Store],
-  imports: [FilterControlComponent, MatTreeModule, MatIconModule, StringItemComponent],
+  imports: [FilterControlComponent, MatTreeModule, MatIconModule, ItemComponent],
   styles: ``,
   template: `
     <header>
@@ -33,17 +35,17 @@ const Store = signalStore(
     </header>
 
     <main>
-      @for (event of store.filteredItems(); track $index) {
-        <app-string-item
+      @for (section of store.filteredItems(); track $index) {
+        <app-item
           class="tree-item-content"
-          [item]="event"
-          [selected]="store.isSelected(event)"
-          (toggle)="store.toggleItem($event)"
+          [item]="section"
+          [selected]="store.isSelected(section)"
+          (toggle)="store.toggleItem(section)"
         />
       }
     </main>
   `,
 })
-export class TabLogsEventsComponent {
+export class TabLogsSectionsComponent {
   protected readonly store = inject(Store);
 }

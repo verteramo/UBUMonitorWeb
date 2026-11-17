@@ -1,9 +1,24 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+/*******************************************************************************
+ * Host and structural layout
+ ******************************************************************************/
+
 :host {
   display: flex;
   flex-direction: column;
   height: 100vh;
   width: 100vw;
   overflow: hidden;
+  background-color: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 4%,
+    var(--mat-sys-surface-container-lowest)
+  );
 }
 
 header,
@@ -18,17 +33,42 @@ main {
 
   mat-sidenav-container {
     flex: 1;
+    min-height: 0;
+    background-color: transparent;
+    --mat-sidenav-container-divider-color: transparent;
+
+    /* Prevents duplicating the gap when a docked side panel is open */
+    &:has(> mat-sidenav.mat-drawer-side.mat-drawer-opened:not(.mat-drawer-end))
+      > mat-sidenav-content {
+      padding-left: 0;
+    }
+
+    &:has(> mat-sidenav.mat-drawer-side.mat-drawer-opened.mat-drawer-end) > mat-sidenav-content {
+      padding-right: 0;
+    }
+
+    /***************************************************************************
+     * Side panels (mat-sidenav & accordion)
+     **************************************************************************/
 
     mat-sidenav {
+      box-sizing: border-box;
       width: 300px;
-      padding: 5px;
-      border-right: 1px solid var(--mat-sys-outline-variant);
-      background-color: var(--mat-sys-surface-container-low);
+      padding: var(--app-panel-gap);
+      border: none;
       border-radius: 0;
+      background-color: transparent;
+
+      --mat-expansion-container-background-color: var(--mat-sys-surface);
+      --mat-expansion-header-collapsed-state-height: var(--app-header-height);
+      --mat-expansion-header-expanded-state-height: var(--app-header-height);
+      --mat-expansion-container-shape: var(--app-radius);
+      --mat-expansion-container-elevation-shadow: none;
 
       ::ng-deep .mat-drawer-inner-container {
         display: flex;
         flex-direction: column;
+        gap: var(--app-panel-gap);
         height: 100%;
       }
 
@@ -36,20 +76,257 @@ main {
         display: flex;
         flex-direction: column;
         flex: 1;
-        gap: 5px;
+        gap: var(--app-panel-gap);
         min-height: 0;
       }
 
       mat-accordion > * {
         display: contents;
       }
+
+      ::ng-deep .mat-expansion-panel {
+        margin: 0 !important;
+        border-radius: var(--app-radius) !important;
+        border: 1px solid
+          color-mix(in srgb, var(--mat-sys-primary) 24%, var(--mat-sys-outline-variant)) !important;
+        background-color: var(--mat-sys-surface) !important;
+        box-shadow: none !important;
+        overflow: hidden !important;
+
+        > .mat-expansion-panel-header {
+          height: var(--app-header-height) !important;
+          min-height: var(--app-header-height) !important;
+          padding: 0 var(--app-island-padding) !important;
+          border-radius: 0 !important;
+          border-bottom: none !important;
+
+          .mat-expansion-panel-header-title {
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            line-height: 1.4 !important;
+            letter-spacing: 0.01em !important;
+            color: var(--mat-sys-on-primary-container) !important;
+          }
+        }
+
+        .mat-expansion-panel-body {
+          padding: 0;
+        }
+
+        &.mat-expanded {
+          display: grid !important;
+          grid-template-rows: max-content minmax(0, 1fr) !important;
+          flex: 1 !important;
+
+          > .mat-expansion-panel-header {
+            border-bottom: 1px solid
+              color-mix(in srgb, var(--mat-sys-primary) 28%, var(--mat-sys-outline-variant)) !important;
+          }
+
+          .mat-expansion-panel-content,
+          .mat-expansion-panel-content > div,
+          .mat-expansion-panel-body {
+            display: flex !important;
+            flex-direction: column !important;
+            flex: 1 !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            overflow: hidden !important;
+          }
+        }
+      }
+
+      /* Intermediate filter / toolbar region inside side panels */
+      ::ng-deep .mat-expansion-panel-body {
+        padding: 0 !important;
+
+        > :first-child {
+          background-color: var(--app-subbar-surface);
+          border-bottom: 1px solid var(--mat-sys-outline-variant);
+        }
+      }
     }
 
+    /***************************************************************************
+     * Main workspace and tab navigation (mat-tab-group)
+     **************************************************************************/
+
     mat-sidenav-content {
+      box-sizing: border-box;
       display: flex;
       flex-direction: column;
-      padding: 5px;
-      background-color: var(--mat-sys-surface);
+      padding: var(--app-panel-gap);
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background-color: transparent;
+
+      mat-tab-group {
+        flex: 1;
+        height: 100%;
+        min-height: 0;
+        background-color: var(--mat-sys-surface);
+        border: 1px solid
+          color-mix(in srgb, var(--mat-sys-primary) 24%, var(--mat-sys-outline-variant));
+        border-radius: var(--app-radius);
+        overflow: hidden;
+      }
+
+      ::ng-deep .mat-mdc-tab-body-wrapper {
+        flex: 1;
+        min-height: 0;
+      }
+
+      ::ng-deep .mat-mdc-tab-body-content {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        padding: 0;
+        overflow: hidden !important;
+      }
+
+      ::ng-deep .mat-mdc-tab-header {
+        background-color: var(--mat-sys-primary-container);
+        color: var(--mat-sys-on-primary-container);
+        border-bottom: 1px solid
+          color-mix(in srgb, var(--mat-sys-on-primary-container) 24%, var(--mat-sys-outline) 50%);
+        padding: 6px var(--app-island-padding) 0;
+        --mat-tab-header-pagination-icon-color: var(--mat-sys-on-primary-container);
+      }
+
+      ::ng-deep .mat-mdc-tab-header-pagination-chevron {
+        border-color: var(--mat-sys-on-primary-container);
+      }
+
+      ::ng-deep .mat-mdc-tab-labels {
+        gap: 4px;
+      }
+
+      ::ng-deep .mat-mdc-tab {
+        --mat-tab-header-hover-state-layer-opacity: 0;
+        --mat-tab-header-focus-state-layer-opacity: 0;
+        min-width: 0 !important;
+        height: 35px !important;
+        padding: 0 14px !important;
+        border-radius: var(--app-radius) var(--app-radius) 0 0;
+        border: 1px solid color-mix(in srgb, var(--mat-sys-on-primary-container) 26%, transparent);
+        border-bottom: none;
+        background-color: color-mix(in srgb, var(--mat-sys-on-primary-container) 8%, transparent);
+        overflow: hidden;
+        transition:
+          background-color 150ms ease,
+          border-color 150ms ease,
+          color 150ms ease;
+
+        &:hover .mdc-tab__ripple::before {
+          opacity: 0 !important;
+        }
+
+        &:not(.mdc-tab--disabled):not(.mdc-tab--active):hover {
+          background-color: color-mix(
+            in srgb,
+            var(--mat-sys-on-primary-container) 14%,
+            var(--mat-sys-primary-container)
+          );
+          border-color: color-mix(in srgb, var(--mat-sys-on-primary-container) 36%, transparent);
+
+          .mdc-tab__text-label {
+            color: var(--mat-sys-on-primary-container);
+          }
+        }
+
+        &.mdc-tab--active {
+          background-color: var(--mat-sys-surface);
+          border-color: color-mix(
+            in srgb,
+            var(--mat-sys-on-primary-container) 24%,
+            var(--mat-sys-outline) 50%
+          );
+
+          &:hover {
+            background-color: color-mix(in srgb, var(--mat-sys-primary) 4%, var(--mat-sys-surface));
+          }
+        }
+
+        &.mdc-tab--disabled {
+          opacity: 1;
+          background-color: color-mix(
+            in srgb,
+            var(--mat-sys-on-primary-container) 15%,
+            transparent
+          );
+          border-color: color-mix(in srgb, var(--mat-sys-on-primary-container) 46%, transparent);
+          box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 35%, transparent);
+
+          .mdc-tab__text-label {
+            color: color-mix(in srgb, var(--mat-sys-on-primary-container) 70%, transparent);
+          }
+        }
+      }
+
+      ::ng-deep .mat-mdc-tab-ripple,
+      ::ng-deep .mdc-tab__ripple {
+        border-radius: var(--app-radius) var(--app-radius) 0 0;
+        overflow: hidden;
+      }
+
+      ::ng-deep .mdc-tab__text-label {
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.4;
+        letter-spacing: 0.01em;
+        padding: 2px 0;
+        color: color-mix(in srgb, var(--mat-sys-on-primary-container) 82%, transparent);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transition: color 150ms ease;
+      }
+
+      ::ng-deep .mdc-tab--active .mdc-tab__text-label {
+        color: var(--mat-sys-primary);
+        font-weight: 600;
+      }
+
+      ::ng-deep .mat-mdc-tab-indicator__content--underline {
+        border-color: var(--mat-sys-primary) !important;
+        border-top-width: 3px !important;
+        border-radius: var(--app-radius-sm) var(--app-radius-sm) 0 0;
+      }
+
+      /*************************************************************************
+       * Tab content containers
+       ************************************************************************/
+
+      .tab-content-wrapper {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        padding: var(--app-island-padding);
+        gap: var(--app-island-padding);
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+
+        &:has(> app-chart-toolbar) {
+          padding: 0;
+          gap: 0;
+
+          > :not(app-chart-toolbar) {
+            box-sizing: border-box;
+            padding: var(--app-island-padding);
+          }
+        }
+      }
+
+      app-visual-analysis {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+      }
     }
   }
 }

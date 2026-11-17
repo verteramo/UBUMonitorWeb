@@ -5,7 +5,7 @@
  */
 
 import { withPanels, withTabs } from '@core/stores/features/tab.feature';
-import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
+import { patchState, signalStore, withHooks, withMethods, withState } from '@ngrx/signals';
 
 type DashboardState = {
   sidenavOpened: boolean;
@@ -22,8 +22,8 @@ export const DashboardStore = signalStore(
   withState(initialState),
   withTabs('visual', 'compare', 'forums', 'risk', 'enrolment', 'events', 'clustering'),
   withPanels({
-    users: ['visual', 'compare', 'forums', 'risk', 'enrolment', 'clustering'],
-    activities: ['visual', 'compare', 'forums', 'events', 'clustering'],
+    participants: ['visual', 'compare', 'forums', 'risk', 'enrolment', 'clustering'],
+    metrics: ['visual', 'compare', 'forums', 'events', 'clustering'],
   }),
   withMethods((store) => ({
     /**
@@ -35,4 +35,9 @@ export const DashboardStore = signalStore(
       patchState(store, { sidenavOpened });
     },
   })),
+  withHooks({
+    onInit(store) {
+      store.setPanelExpanded('metrics', true);
+    },
+  }),
 );

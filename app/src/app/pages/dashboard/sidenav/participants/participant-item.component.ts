@@ -1,10 +1,10 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
-import { Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,24 +13,39 @@ import { TimeAgoPipe } from '@core/pipes/time-ago.pipe';
 import { AvatarComponent } from '@shared/components/avatar.component';
 
 @Component({
-  selector: 'app-user',
+  selector: 'app-participant-item',
+  standalone: true,
   imports: [MatIconModule, MatCheckboxModule, TimeAgoPipe, MatButtonModule, AvatarComponent],
   styles: `
+    :host {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
     article {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 6px 12px;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 8px 6px 12px;
+      overflow: hidden;
       cursor: pointer;
       transition: background-color 0.2s ease;
       border-bottom: 1px solid var(--mat-sys-outline-variant);
 
-      &.selected {
-        background-color: var(--mat-sys-primary-container, rgba(0, 0, 0, 0.08));
+      &:hover {
+        background-color: color-mix(in srgb, var(--mat-sys-primary) 7%, var(--mat-sys-surface));
       }
 
-      &:hover {
-        background-color: var(--mat-sys-surface-container-highest, rgba(0, 0, 0, 0.04));
+      &.selected {
+        background-color: color-mix(in srgb, var(--mat-sys-primary) 14%, var(--mat-sys-surface));
+
+        &:hover {
+          background-color: color-mix(in srgb, var(--mat-sys-primary) 19%, var(--mat-sys-surface));
+        }
       }
 
       &.selected,
@@ -59,13 +74,14 @@ import { AvatarComponent } from '@shared/components/avatar.component';
       }
     }
 
-    .user-details {
+    .participant-details {
       display: flex;
       flex-direction: column;
       justify-content: center;
       gap: 1px;
       flex: 1;
       min-width: 0;
+      overflow: hidden;
 
       strong,
       small {
@@ -82,28 +98,35 @@ import { AvatarComponent } from '@shared/components/avatar.component';
       }
 
       small {
-        color: var(--mat-sys-on-surface-variant, #49454f);
+        color: var(--mat-sys-on-surface-variant);
         font-size: 11px;
         line-height: 1.1;
       }
     }
 
     .profile-btn {
-      color: var(--mat-sys-outline, #757575);
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      color: var(--mat-sys-on-surface-variant);
       transform: scale(0.9);
     }
   `,
   template: `
-    <article [class.selected]="selected()" (click)="toggle.emit(user().id)">
+    <article [class.selected]="selected()" (click)="toggle.emit(participant().id)">
       <div class="avatar-action-container">
-        <app-avatar [data]="user()" />
-        <mat-checkbox [checked]="selected()" style="pointer-events: none"></mat-checkbox>
+        <app-avatar [data]="participant()" />
+        <mat-checkbox [checked]="selected()" style="pointer-events: none" />
       </div>
 
-      <div class="user-details">
-        <strong>{{ user().fullName }}</strong>
-        <small i18n>Course: {{ user().lastCourseAccessTs | timeAgo }}</small>
-        <small i18n>Platform: {{ user().lastAccessTs | timeAgo }}</small>
+      <div class="participant-details">
+        <strong [title]="participant().fullName">{{ participant().fullName }}</strong>
+        <small i18n>Course: {{ participant().lastCourseAccessTs | timeAgo }}</small>
+        <small i18n>Platform: {{ participant().lastAccessTs | timeAgo }}</small>
       </div>
 
       <button
@@ -118,16 +141,17 @@ import { AvatarComponent } from '@shared/components/avatar.component';
       </button>
     </article>
   `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class UserComponent {
-  user = input.required<Participant>();
-  selected = input<boolean>();
+export class ParticipantItemComponent {
+  readonly participant = input.required<Participant>();
+  readonly selected = input<boolean>(false);
 
-  toggle = output<number>();
-  openProfile = output<Participant>();
+  readonly toggle = output<number>();
+  readonly openProfile = output<Participant>();
 
   onProfileClick(event: MouseEvent): void {
     event.stopPropagation();
-    this.openProfile.emit(this.user());
+    this.openProfile.emit(this.participant());
   }
 }

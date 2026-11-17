@@ -15,10 +15,10 @@ import { useSnack } from '@core/composables/snack';
 import { AppError } from '@core/interceptors/app-error';
 import { getURIParam } from '@core/utils/string.utils';
 import { url } from '@core/validators/url-validator';
+import { AppearanceToggleComponent } from '@shared/components/appearance-toggle.component';
 import { PasswordFieldComponent } from '@shared/components/password-field.component';
 import { ProgressSpinnerComponent } from '@shared/components/progress-spinner.component';
 import { InputFieldComponent } from '@shared/components/text-field.component';
-import { ThemeToggleComponent } from '@shared/components/theme-toggle.component';
 import { LoginFormStore } from './login-form.store';
 
 /**
@@ -34,10 +34,10 @@ import { LoginFormStore } from './login-form.store';
     MatButtonModule,
     MatCheckboxModule,
     MatIconModule,
-    ThemeToggleComponent,
     InputFieldComponent,
     PasswordFieldComponent,
     ProgressSpinnerComponent,
+    AppearanceToggleComponent,
   ],
   providers: [LoginFormStore],
   templateUrl: './login.component.html',

@@ -1,20 +1,20 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
-import { Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { User } from '@core/models/user';
+import { AppearanceToggleComponent } from '@shared/components/appearance-toggle.component';
 import { AvatarComponent } from '@shared/components/avatar.component';
-import { ThemeToggleComponent } from '@shared/components/theme-toggle.component';
+import { MenuComponent } from '@shared/components/menu.component';
 
-/** Componente de la barra de navegación del dashboard. */
+/** Dashboard navigation bar component. */
 @Component({
   selector: 'app-navbar',
   standalone: true,
@@ -23,23 +23,40 @@ import { ThemeToggleComponent } from '@shared/components/theme-toggle.component'
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
-    MatDividerModule,
-    ThemeToggleComponent,
+    MenuComponent,
+    AppearanceToggleComponent,
     AvatarComponent,
   ],
+  host: {
+    class: 'primary-container-surface',
+  },
   styles: `
     :host {
       display: block;
       width: 100%;
+      position: relative;
+      z-index: 20;
     }
 
     mat-toolbar {
-      height: 64px;
-      padding: 0 16px;
-      gap: 16px;
+      height: 46px;
+      min-height: 46px;
+      padding: 0 12px;
+      gap: 8px;
       background-color: var(--mat-sys-primary-container);
       color: var(--mat-sys-on-primary-container);
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
+      border-bottom: 1px solid
+        color-mix(in srgb, var(--mat-sys-on-primary-container) 24%, var(--mat-sys-outline) 50%);
+      box-shadow:
+        inset 0 1px 0 color-mix(in srgb, #ffffff 16%, transparent),
+        0 1px 3px rgba(0, 0, 0, 0.14);
+
+      --mat-icon-button-state-layer-size: 34px;
+      --mat-icon-button-icon-size: 20px;
+      --mdc-icon-button-state-layer-size: 34px;
+      --mdc-icon-button-icon-size: 20px;
+      --mat-text-button-container-height: 32px;
+      --mdc-text-button-container-height: 32px;
     }
 
     .spacer {
@@ -47,52 +64,133 @@ import { ThemeToggleComponent } from '@shared/components/theme-toggle.component'
     }
 
     .logo {
-      height: 36px;
+      height: 28px;
       object-fit: contain;
     }
 
     .title {
-      font-weight: 500;
+      font-family:
+        'Bahnschrift', 'DIN Alternate', 'Outfit', 'Plus Jakarta Sans', 'Segoe UI', system-ui,
+        sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      line-height: 1;
+      user-select: none;
+
+      .title-suffix {
+        font-weight: 400;
+        opacity: 0.82;
+        margin-left: 1px;
+      }
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+
+      app-appearance-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+    }
+
+    .nav-divider {
+      width: 1px;
+      height: 20px;
+      margin: 0 4px;
+      background-color: color-mix(in srgb, var(--mat-sys-on-primary-container) 24%, transparent);
+    }
+
+    ::ng-deep mat-toolbar {
+      .mat-mdc-icon-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+
+        .mat-icon {
+          font-size: 20px;
+          width: 20px;
+          height: 20px;
+          line-height: 20px;
+        }
+
+        .mat-mdc-button-touch-target {
+          width: 34px;
+          height: 34px;
+        }
+      }
+
+      .mat-mdc-button {
+        height: 32px;
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: 13px;
+
+        .mat-icon {
+          font-size: 18px;
+          width: 18px;
+          height: 18px;
+          margin-right: 6px;
+        }
+
+        .mat-mdc-button-touch-target {
+          height: 32px;
+        }
+      }
     }
 
     .picture-button {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 48px;
-      height: 48px;
-      padding: 0;
+      width: 34px !important;
+      height: 34px !important;
+      padding: 0 !important;
+      margin-left: 2px;
+
+      app-avatar {
+        width: 28px;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
     }
   `,
   template: `
-    <mat-toolbar color="primary">
+    <mat-toolbar>
       <button matIconButton (click)="toggleSidebar.emit()" i18n-title title="Open sidebar">
         <mat-icon>menu</mat-icon>
       </button>
 
       <img src="logo-alt.png" alt="UBUMonitorWeb" class="logo" />
-      <span class="title">UBUMonitorWeb</span>
+      <span class="title">UBUMonitor<span class="title-suffix">Web</span></span>
 
       <span class="spacer"></span>
 
-      <!-- Botón Save -->
-      <button matButton (click)="save.emit()" i18n><mat-icon>save</mat-icon> Save</button>
+      <div class="nav-actions">
+        <button matButton (click)="save.emit()" i18n><mat-icon>save</mat-icon> Save</button>
 
-      <!-- Botón Settings -->
-      <button matButton (click)="openPreferences.emit()" i18n>
-        <mat-icon>tune</mat-icon> Preferences
-      </button>
+        <button matButton (click)="openPreferences.emit()" i18n>
+          <mat-icon>tune</mat-icon> Preferences
+        </button>
 
-      <!-- Botón Modo Claro / Oscuro -->
-      <app-theme-toggle />
+        <span class="nav-divider" aria-hidden="true"></span>
 
-      <button mat-icon-button [matMenuTriggerFor]="userMenu" class="picture-button">
-        <app-avatar [data]="user()" />
-      </button>
+        <app-appearance-toggle />
 
-      <mat-menu #userMenu>
-        <h3>{{ user().fullName }}</h3>
-        <mat-divider></mat-divider>
+        <button mat-icon-button [matMenuTriggerFor]="userMenu.menu()" class="picture-button">
+          <app-avatar [data]="user()" />
+        </button>
+      </div>
+
+      <app-menu #userMenu [title]="user().fullName">
         <button mat-menu-item (click)="changeCourse.emit()">
           <mat-icon>swap_horiz</mat-icon>
           <span i18n>Change course</span>
@@ -101,26 +199,27 @@ import { ThemeToggleComponent } from '@shared/components/theme-toggle.component'
           <mat-icon>logout</mat-icon>
           <span i18n>Logout</span>
         </button>
-      </mat-menu>
+      </app-menu>
     </mat-toolbar>
   `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NavbarComponent {
-  /** Usuario autenticado. */
+  /** Authenticated user. */
   user = input.required<User>();
 
-  /** Evento de cambio de curso. */
+  /** Course change event. */
   changeCourse = output<void>();
 
-  /** Evento de cierre de sesión. */
+  /** Logout event. */
   logout = output<void>();
 
-  /** Evento de cambio de estado de la barra lateral. */
+  /** Sidebar toggle event. */
   toggleSidebar = output<void>();
 
-  /** Evento para abrir la configuración de las preferencias del usuario. */
+  /** Open user preferences event. */
   openPreferences = output<void>();
 
-  /** Evento para guardar el estado actual. */
+  /** Save current state event. */
   save = output<void>();
 }

@@ -4,7 +4,7 @@ import { MatTreeModule } from '@angular/material/tree';
 import { withCollection } from '@core/stores/features/collection.feature';
 import { signalStore } from '@ngrx/signals';
 import { FilterControlComponent } from '@shared/components/filter-control.component';
-import ItemComponent from '../components/item.component';
+import ItemComponent from '../records/components/item.component';
 
 const Store = signalStore(
   withCollection({

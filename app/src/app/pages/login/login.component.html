@@ -1,13 +1,15 @@
-<app-theme-toggle />
+<app-appearance-toggle />
 
 @if (store.loading()) {
   <app-progress-spinner i18n>Loading...</app-progress-spinner>
 } @else {
   @if (!store.siteConfig()) {
-    <!-- ================= 1. DESCUBRIMIENTO ================= -->
+    <!-- ================= 1. DISCOVERY ================= -->
     <form novalidate (submit)="onDiscover($event)">
       <header>
-        <img src="logo.png" alt="UBUMonitorWeb" />
+        <div class="logo-box">
+          <img class="site-logo loaded" src="logo.png" alt="UBUMonitorWeb" />
+        </div>
         <h2 i18n>Login</h2>
       </header>
 
@@ -64,10 +66,19 @@
     @let siteConfig = store.siteConfig()!;
 
     @if (siteConfig.loginStatus === 'MAINTENANCE') {
-      <!-- ================= 2A. MANTENIMIENTO ================= -->
+      <!-- ================= 2A. MAINTENANCE ================= -->
       <div class="form-container">
         <header>
-          <img [src]="siteConfig.siteLogo || 'logo.png'" [alt]="siteConfig.siteName" />
+          <div class="logo-box">
+            <img
+              #maintenanceLogo
+              class="site-logo"
+              [src]="siteConfig.siteLogo || 'logo.png'"
+              [alt]="siteConfig.siteName"
+              (load)="maintenanceLogo.classList.add('loaded')"
+              (error)="maintenanceLogo.classList.add('loaded')"
+            />
+          </div>
           <h2>{{ siteConfig.siteName }}</h2>
         </header>
         <h3 i18n>Site is in maintenance mode</h3>
@@ -79,10 +90,19 @@
         </nav>
       </div>
     } @else if (siteConfig.loginStatus === 'CREDENTIALS') {
-      <!-- ================= 2B. LOGIN CLÁSICO (CREDENTIALS) ================= -->
+      <!-- ================= 2B. CREDENTIALS LOGIN ================= -->
       <form novalidate (submit)="onLogin($event)">
         <header>
-          <img [src]="siteConfig.siteLogo || 'logo.png'" [alt]="siteConfig.siteName" />
+          <div class="logo-box">
+            <img
+              #credentialsLogo
+              class="site-logo"
+              [src]="siteConfig.siteLogo || 'logo.png'"
+              [alt]="siteConfig.siteName"
+              (load)="credentialsLogo.classList.add('loaded')"
+              (error)="credentialsLogo.classList.add('loaded')"
+            />
+          </div>
           <h2>{{ siteConfig.siteName }}</h2>
         </header>
 
@@ -134,10 +154,19 @@
         </nav>
       </form>
     } @else {
-      <!-- ================= 2C. LOGIN SSO, ALL o CONFLICTO 409 ================= -->
+      <!-- ================= 2C. SSO, ALL, OR 409 CONFLICT ================= -->
       <form novalidate (submit)="onSsoLogin($event)">
         <header>
-          <img [src]="siteConfig.siteLogo || 'logo.png'" [alt]="siteConfig.siteName" />
+          <div class="logo-box">
+            <img
+              #ssoLogo
+              class="site-logo"
+              [src]="siteConfig.siteLogo || 'logo.png'"
+              [alt]="siteConfig.siteName"
+              (load)="ssoLogo.classList.add('loaded')"
+              (error)="ssoLogo.classList.add('loaded')"
+            />
+          </div>
           <h2>{{ siteConfig.siteName }}</h2>
         </header>
 

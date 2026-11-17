@@ -4,7 +4,7 @@ import { DatasetStore } from '@core/stores/dataset.store';
 import { withTabs } from '@core/stores/features/tab.feature';
 import { signalStore } from '@ngrx/signals';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel.component';
-import { TabLogsComponent } from './tab-logs/tab-logs.component';
+import { TabLogsComponent } from './records/tab-logs.component';
 
 const Store = signalStore(withTabs('logs', 'grades', 'activity-completion'));
 

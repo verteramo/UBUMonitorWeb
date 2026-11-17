@@ -39,7 +39,7 @@ export class CourseService {
 
   /**
    * Obtiene la lista de cursos en los que el usuario está enrolado.
-   *]
+   *
    * @returns Lista de cursos.
    */
   getCourses(): Observable<Course[]> {

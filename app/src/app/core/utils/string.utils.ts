@@ -25,6 +25,10 @@ export function toPascalCase(value: string): string {
   });
 }
 
+export function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
 /**
  * Elimina la barra final de una URL, si existe.
  *

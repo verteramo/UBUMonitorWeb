@@ -17,30 +17,23 @@ import {
 import { Observable, take } from 'rxjs';
 
 /**
- * Configuration options for synchronizing a SignalStore with Web Storage and a remote source.
- *
- * @template T Type of the store state.
- */
-export type RemoteStorageConfig<T extends object> = {
-  /** Target Web Storage instance (`sessionStorage`, `localStorage`, etc.). */
-  storage: Storage;
-  /** Storage key identifier. */
-  key: string;
-  /** Default state used before remote or cached data is resolved. */
-  initialState: T;
-  /** Closure that fetches the initial state when absent from storage. */
-  load: () => Observable<T>;
-  /** Closure that persists state mutations to the remote backend. */
-  save: (state: T) => void;
-};
-
-/**
  * SignalStore feature that caches remote state in Web Storage and syncs subsequent mutations back.
  *
  * @template T Type of the store state.
  * @param config Remote storage synchronization configuration.
  */
-export function withRemoteStorage<T extends object>(config: RemoteStorageConfig<T>) {
+export function withRemoteStorage<T extends object>(config: {
+  /** Default state used before remote or cached data is resolved. */
+  initialState: T;
+  /** Target Web Storage instance (`sessionStorage`, `localStorage`, etc.). */
+  storage: Storage;
+  /** Storage key identifier. */
+  key: string;
+  /** Closure that fetches the initial state when absent from storage. */
+  load: () => Observable<T>;
+  /** Closure that persists state mutations to the remote backend. */
+  save: (state: T) => void;
+}) {
   return signalStoreFeature(
     withState(config.initialState),
     withHooks((store) => {
