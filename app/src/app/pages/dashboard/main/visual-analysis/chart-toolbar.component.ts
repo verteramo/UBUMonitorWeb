@@ -1,5 +1,5 @@
 /*
- * This file is part of UBUMonitorWeb.
+ * Este fichero forma parte de UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -10,6 +10,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MenuComponent } from '@shared/components/menu.component';
 
 export const CHART_OPTIONS = [
+  { id: 'table', group: 'data', icon: 'table_chart', label: $localize`Table` },
   { id: 'total', group: 'summary', icon: 'bar_chart', label: $localize`Total` },
   { id: 'stacked-bar', group: 'summary', icon: 'stacked_bar_chart', label: $localize`Stacked Bar` },
   { id: 'heatmap', group: 'summary', icon: 'grid_on', label: $localize`Heatmap` },
@@ -37,7 +38,6 @@ export const CHART_OPTIONS = [
   { id: 'session', group: 'trend', icon: 'schedule', label: $localize`Session` },
   { id: 'scatter', group: 'scatter', icon: 'scatter_plot', label: $localize`Scatter` },
   { id: 'user-scatter', group: 'scatter', icon: 'bubble_chart', label: $localize`User Scatter` },
-  { id: 'table', group: 'data', icon: 'table_chart', label: $localize`Table` },
 ] as const;
 
 export type ChartType = (typeof CHART_OPTIONS)[number]['id'];
@@ -50,11 +50,11 @@ interface ChartGroupDef {
 }
 
 const CHART_GROUPS: ChartGroupDef[] = [
+  { id: 'data', label: $localize`Data` },
   { id: 'summary', label: $localize`Comparison` },
   { id: 'distribution', label: $localize`Distribution` },
   { id: 'trend', label: $localize`Trend` },
   { id: 'scatter', label: $localize`Scatter` },
-  { id: 'data', label: $localize`Data` },
 ];
 
 @Component({
@@ -119,7 +119,7 @@ const CHART_GROUPS: ChartGroupDef[] = [
       border-radius: var(--app-radius, 6px);
       border: 1px solid var(--mat-sys-outline-variant);
       background-color: var(--mat-sys-surface);
-      color: var(--mat-sys-on-surface);
+      color: var(--mat-sys-on-surface-variant);
       font-family: inherit;
       font-size: 12px;
       font-weight: 500;
@@ -174,6 +174,7 @@ const CHART_GROUPS: ChartGroupDef[] = [
       &:hover:not(.active) {
         background-color: var(--mat-sys-surface-container-low);
         border-color: var(--mat-sys-outline);
+        color: var(--mat-sys-on-surface);
       }
 
       &.active {
@@ -206,7 +207,12 @@ const CHART_GROUPS: ChartGroupDef[] = [
     }
 
     .active-menu-item {
+      color: var(--mat-sys-primary);
       font-weight: 600;
+
+      mat-icon {
+        color: var(--mat-sys-primary);
+      }
     }
   `,
   template: `
@@ -272,14 +278,14 @@ const CHART_GROUPS: ChartGroupDef[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChartToolbarComponent {
-  readonly selectedChart = model<ChartType>('total');
+  readonly selectedChart = model<ChartType>('table');
 
   private readonly lastChartByGroup = signal<Record<ChartGroupId, ChartType>>({
+    data: 'table',
     summary: 'total',
     distribution: 'boxplot-elem',
     trend: 'cumulative',
     scatter: 'scatter',
-    data: 'table',
   });
 
   readonly groupedOptions = computed(() => {

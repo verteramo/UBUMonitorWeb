@@ -1,3 +1,9 @@
+<!--
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ -->
+
 <header>
   <app-navbar
     [user]="session.currentUser()"
@@ -26,10 +32,10 @@
         }
 
         @if (store.isPanelVisible('metrics')) {
-          <!-- <app-metrics-panel
+          <app-metrics-panel
             [expanded]="store.isPanelExpanded('metrics')"
             (expandedChange)="store.setPanelExpanded('metrics', $event)"
-          /> -->
+          />
         }
       </mat-accordion>
     </mat-sidenav>
@@ -42,8 +48,7 @@
       >
         <mat-tab i18n-label label="Visual Analysis">
           <div class="tab-content-wrapper">
-            <app-chart-toolbar [(selectedChart)]="chartType" />
-            <app-visual-analysis [type]="chartType()" />
+            <app-visual-analysis />
           </div>
         </mat-tab>
         <mat-tab disabled i18n-label label="Compare" />

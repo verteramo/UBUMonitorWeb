@@ -4,8 +4,16 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import type { EChartsOption, LegendComponentOption } from 'echarts';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+} from '@angular/core';
+import type { ECharts, EChartsOption, LegendComponentOption } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { CHART_COLOR_PALETTES, LegendPosition } from './chart-display.types';
 
@@ -26,7 +34,12 @@ export interface BarChartData {
   imports: [NgxEchartsDirective],
   template: `
     @if (hasData()) {
-      <div echarts [options]="chartOptions()" class="chart-container"></div>
+      <div
+        echarts
+        [options]="chartOptions()"
+        (chartInit)="onChartInit($event)"
+        class="chart-container"
+      ></div>
     } @else {
       <div class="empty-state">{{ emptyMessage() }}</div>
     }
@@ -36,6 +49,8 @@ export interface BarChartData {
       display: flex;
       flex-direction: column;
       flex: 1;
+      width: 100%;
+      height: 100%;
       min-width: 0;
       min-height: 0;
       overflow: hidden;
@@ -62,6 +77,10 @@ export interface BarChartData {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BarChartComponent {
+  private readonly hostRef = inject(ElementRef<HTMLElement>);
+  private readonly destroyRef = inject(DestroyRef);
+  private chartInstance: ECharts | null = null;
+
   readonly data = input.required<BarChartData>();
 
   readonly title = input<string>('');
@@ -74,7 +93,24 @@ export class BarChartComponent {
   readonly showAxisTitles = input<boolean>(true);
   readonly showDataLabels = input<boolean>(false);
   readonly showGridLines = input<boolean>(true);
-  readonly emptyMessage = input<string>('No hay datos para mostrar');
+  readonly emptyMessage = input<string>($localize`No data to display`);
+
+  constructor() {
+    const observer = new ResizeObserver(() => {
+      this.chartInstance?.resize();
+    });
+    observer.observe(this.hostRef.nativeElement);
+
+    this.destroyRef.onDestroy(() => {
+      observer.disconnect();
+      this.chartInstance = null;
+    });
+  }
+
+  protected onChartInit(instance: ECharts): void {
+    this.chartInstance = instance;
+    requestAnimationFrame(() => this.chartInstance?.resize());
+  }
 
   readonly hasData = computed(() => {
     const { categories, series } = this.data();
@@ -93,6 +129,12 @@ export class BarChartComponent {
     const displayGrid = this.showGridLines();
     const hasTitle = Boolean(this.title());
 
+    const computedStyle = getComputedStyle(this.hostRef.nativeElement);
+    const textColor =
+      computedStyle.getPropertyValue('--mat-sys-on-surface-variant').trim() || '#666';
+    const gridColor =
+      computedStyle.getPropertyValue('--mat-sys-outline-variant').trim() || '#e0e0e0';
+
     const maxCategoryLen = categories.reduce((max, c) => Math.max(max, c.length), 0);
     const rotate = maxCategoryLen > 14 || categories.length > 8 ? 35 : 0;
     const estimatedLabelHeight = rotate > 0 ? Math.min(95, Math.ceil(maxCategoryLen * 4.5)) : 20;
@@ -108,6 +150,9 @@ export class BarChartComponent {
       ? {
           type: 'scroll',
           data: series.map((s) => s.name),
+          textStyle: {
+            color: textColor,
+          },
           ...(legendPos === 'bottom'
             ? { orient: 'horizontal', left: 'center', bottom: 4 }
             : legendPos === 'left'
@@ -125,6 +170,9 @@ export class BarChartComponent {
             text: this.title(),
             left: 'center',
             top: 0,
+            textStyle: {
+              color: textColor,
+            },
           }
         : undefined,
       tooltip: {
@@ -149,11 +197,16 @@ export class BarChartComponent {
         nameGap: xNameGap,
         nameTextStyle: {
           fontWeight: 'bold',
+          color: textColor,
         },
         data: categories,
+        axisLine: {
+          lineStyle: { color: gridColor },
+        },
         axisLabel: {
           rotate,
           interval: 0,
+          color: textColor,
         },
       },
       yAxis: {
@@ -163,10 +216,21 @@ export class BarChartComponent {
         nameGap: yNameGap,
         nameTextStyle: {
           fontWeight: 'bold',
+          color: textColor,
         },
         minInterval: 1,
+        axisLine: {
+          lineStyle: { color: gridColor },
+        },
+        axisLabel: {
+          color: textColor,
+        },
         splitLine: {
           show: displayGrid,
+          lineStyle: {
+            color: gridColor,
+            opacity: 0.4,
+          },
         },
       },
       series: series.map((s) => ({
@@ -179,6 +243,7 @@ export class BarChartComponent {
         label: {
           show: displayLabels,
           position: isStacked ? 'inside' : 'top',
+          color: textColor,
           formatter: (params: unknown) => {
             const val = (params as { value: number }).value;
             return val > 0 ? String(val) : '';

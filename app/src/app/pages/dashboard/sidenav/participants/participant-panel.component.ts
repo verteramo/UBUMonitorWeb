@@ -13,6 +13,7 @@ import { ChangeDetectionStrategy, Component, inject, model } from '@angular/core
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { Participant } from '@core/models/participant';
 import { DatasetStore } from '@core/stores/dataset.store';
@@ -22,11 +23,15 @@ import { ParticipantItemComponent } from './participant-item.component';
 import { ParticipantProfileComponent } from './participant-profile.component';
 import { ParticipantStore } from './participant.store';
 
+/**
+ * Participant panel component with virtual scrolling and advanced filtering capabilities.
+ */
 @Component({
   selector: 'app-participant-panel',
   standalone: true,
   imports: [
     FormsModule,
+    MatIconModule,
     MatFormFieldModule,
     MatSelectModule,
     CdkVirtualScrollViewport,
@@ -46,6 +51,49 @@ import { ParticipantStore } from './participant.store';
       overflow: hidden;
     }
 
+    .header-counter {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3px;
+      flex-shrink: 0;
+      width: 42px;
+      height: 22px;
+      padding: 0 5px;
+      border-radius: var(--app-radius-sm, 5px);
+      border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+      background-color: color-mix(in srgb, currentColor 10%, transparent);
+      color: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      user-select: none;
+
+      mat-icon {
+        flex-shrink: 0;
+        width: 13px;
+        height: 13px;
+        font-size: 13px;
+        line-height: 13px;
+        opacity: 0.9;
+      }
+
+      .counter-value {
+        flex: 1;
+        min-width: 0;
+        text-align: center;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    header {
+      background-color: var(--app-subbar-surface);
+    }
+
     main {
       display: flex;
       flex-direction: column;
@@ -53,6 +101,7 @@ import { ParticipantStore } from './participant.store';
       min-width: 0;
       min-height: 0;
       overflow: hidden;
+      background-color: var(--mat-sys-surface);
     }
 
     .virtual-viewport {
@@ -75,6 +124,16 @@ import { ParticipantStore } from './participant.store';
       [(expanded)]="expanded"
       [loading]="dataset.data.isLoading()"
     >
+      <span headerExtra class="header-counter" i18n-title title="Filtered">
+        <mat-icon aria-hidden="true">filter_alt</mat-icon>
+        <span class="counter-value">{{ store.filteredItems().length }}</span>
+      </span>
+
+      <span headerExtra class="header-counter" i18n-title title="Selected">
+        <mat-icon aria-hidden="true">check_circle</mat-icon>
+        <span class="counter-value">{{ store.selectionIdsSet().size }}</span>
+      </span>
+
       <header>
         <app-filter-control
           i18n-placeholder

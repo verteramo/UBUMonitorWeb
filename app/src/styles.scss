@@ -99,6 +99,12 @@ $dark-accent-palette: map.merge(
   --mat-sys-corner-large: var(--app-radius);
   --mat-sys-corner-extra-large: var(--app-radius);
 
+  --mat-button-filled-container-shape: var(--app-radius);
+  --mat-button-outlined-container-shape: var(--app-radius);
+  --mat-button-protected-container-shape: var(--app-radius);
+  --mat-button-text-container-shape: var(--app-radius);
+  --mat-button-tonal-container-shape: var(--app-radius);
+
   --mdc-dialog-container-shape: var(--app-radius);
   --mat-dialog-container-shape: var(--app-radius);
   --mat-expansion-container-shape: var(--app-radius);

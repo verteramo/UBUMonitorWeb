@@ -145,7 +145,6 @@ export class MenuComponent {
     const backdrop = this.activeBackdrop;
     if (!backdrop) return;
 
-    // Detectar qué elemento hay debajo del backdrop en el punto del clic
     backdrop.style.pointerEvents = 'none';
     const elementBelow = document.elementFromPoint(event.clientX, event.clientY);
     backdrop.style.pointerEvents = '';
@@ -153,7 +152,6 @@ export class MenuComponent {
     const otherTrigger = elementBelow?.closest<HTMLElement>('[aria-haspopup="menu"]');
     if (!otherTrigger) return;
 
-    // Si es el mismo disparador que abrió este menú, dejar que el backdrop lo cierre sin reabrir
     if (otherTrigger.getAttribute('aria-controls') === this.menu().panelId) return;
 
     if (
@@ -163,7 +161,6 @@ export class MenuComponent {
       return;
     }
 
-    // Tras cerrarse el menú actual por el clic en el backdrop, abrir el nuevo en el mismo ciclo
     setTimeout(() => otherTrigger.click(), 0);
   };
 

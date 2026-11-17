@@ -9,7 +9,7 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { ProgressSpinnerComponent } from '@shared/components/progress-spinner.component';
 
 /**
- * Custom expansion panel component with loading state support and adaptive layout.
+ * Custom expansion panel component with loading state support and adaptive content slots.
  */
 @Component({
   selector: 'app-expansion-panel',
@@ -22,11 +22,71 @@ import { ProgressSpinnerComponent } from '@shared/components/progress-spinner.co
     :host {
       display: flex;
       flex-direction: column;
+      background-color: transparent;
     }
 
     :host(.is-expanded) {
       flex: 1;
       min-height: 0;
+    }
+
+    mat-expansion-panel {
+      background-color: var(--mat-sys-surface);
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      border-radius: var(--app-radius);
+      overflow: hidden;
+    }
+
+    mat-panel-title {
+      flex: 1;
+      min-width: 0;
+      margin-right: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    mat-panel-description {
+      flex: 0 0 auto;
+      margin-right: 8px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    mat-panel-description:empty {
+      display: none;
+    }
+
+    ::ng-deep .mat-expansion-panel-content,
+    ::ng-deep .mat-expansion-panel-body {
+      padding: 0 !important;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      background-color: var(--mat-sys-surface);
+    }
+
+    ::ng-deep .mat-expansion-panel-body > * + * {
+      border-top: 1px solid var(--mat-sys-outline-variant);
+    }
+
+    ::ng-deep .mat-expansion-panel-body > footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px var(--app-island-padding);
+      background-color: var(--app-subbar-surface);
+      color: var(--mat-sys-on-surface-variant);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.3;
+      flex-shrink: 0;
     }
 
     .scroll-area {
@@ -35,6 +95,7 @@ import { ProgressSpinnerComponent } from '@shared/components/progress-spinner.co
       flex: 1;
       min-height: 0;
       overflow-y: auto;
+      background-color: var(--mat-sys-surface);
     }
   `,
   template: `
@@ -45,6 +106,7 @@ import { ProgressSpinnerComponent } from '@shared/components/progress-spinner.co
     >
       <mat-expansion-panel-header class="primary-container-surface">
         <mat-panel-title i18n>{{ title() }}</mat-panel-title>
+        <mat-panel-description><ng-content select="[headerExtra]" /></mat-panel-description>
       </mat-expansion-panel-header>
 
       <ng-content select="header" />
@@ -56,6 +118,8 @@ import { ProgressSpinnerComponent } from '@shared/components/progress-spinner.co
           <ng-content select="main" />
         }
       </div>
+
+      <ng-content select="footer" />
     </mat-expansion-panel>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

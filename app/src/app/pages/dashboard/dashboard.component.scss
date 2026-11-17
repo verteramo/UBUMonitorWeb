@@ -136,16 +136,6 @@ main {
           }
         }
       }
-
-      /* Intermediate filter / toolbar region inside side panels */
-      ::ng-deep .mat-expansion-panel-body {
-        padding: 0 !important;
-
-        > :first-child {
-          background-color: var(--app-subbar-surface);
-          border-bottom: 1px solid var(--mat-sys-outline-variant);
-        }
-      }
     }
 
     /***************************************************************************
@@ -304,28 +294,15 @@ main {
         display: flex;
         flex-direction: column;
         flex: 1;
-        padding: var(--app-island-padding);
-        gap: var(--app-island-padding);
         min-width: 0;
         min-height: 0;
         overflow: hidden;
 
-        &:has(> app-chart-toolbar) {
-          padding: 0;
-          gap: 0;
-
-          > :not(app-chart-toolbar) {
-            box-sizing: border-box;
-            padding: var(--app-island-padding);
-          }
+        > * {
+          flex: 1;
+          min-width: 0;
+          min-height: 0;
         }
-      }
-
-      app-visual-analysis {
-        flex: 1;
-        min-width: 0;
-        min-height: 0;
-        overflow: hidden;
       }
     }
   }

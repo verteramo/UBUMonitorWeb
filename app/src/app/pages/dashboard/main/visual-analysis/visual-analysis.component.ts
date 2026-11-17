@@ -10,25 +10,21 @@ import {
   computed,
   effect,
   inject,
-  input,
   signal,
   viewChild,
 } from '@angular/core';
-import { MatDividerModule } from '@angular/material/divider';
-import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { DatasetStore } from '@core/stores/dataset.store';
 import { SelectionStore } from '@core/stores/selection.store';
+import { SectionLayoutComponent } from '@shared/components/section-layout.component';
 import { ParticipantStore } from '../../sidenav/participants/participant.store';
-import { ChartType } from './chart-toolbar.component';
+import { ChartContextMenuComponent } from './chart-context-menu.component';
+import { ChartToolbarComponent, ChartType } from './chart-toolbar.component';
 import { BarChartComponent, BarChartData } from './charts/bar-chart.component';
 import { BoxplotChartComponent, BoxplotChartData } from './charts/boxplot-chart.component';
 import {
-  CHART_COLOR_PALETTES,
   ChartDisplayOptions,
   DEFAULT_CHART_DISPLAY_OPTIONS,
   expandColors,
-  LegendPosition,
   resolveColorScheme,
 } from './charts/chart-display.types';
 import { DataTableChartComponent, LogTableRow } from './charts/data-table-chart.component';
@@ -115,9 +111,9 @@ interface ActiveDimension {
   selector: 'app-visual-analysis',
   standalone: true,
   imports: [
-    MatMenuModule,
-    MatIconModule,
-    MatDividerModule,
+    SectionLayoutComponent,
+    ChartToolbarComponent,
+    ChartContextMenuComponent,
     BarChartComponent,
     HeatmapChartComponent,
     BoxplotChartComponent,
@@ -125,28 +121,26 @@ interface ActiveDimension {
   ],
   styles: `
     :host {
+      box-sizing: border-box;
       display: flex;
       flex-direction: column;
       flex: 1;
+      width: 100%;
+      height: 100%;
       min-width: 0;
       min-height: 0;
-      background-color: var(--mat-sys-surface);
-      box-sizing: border-box;
       overflow: hidden;
-    }
-
-    .context-menu-trigger {
-      position: fixed;
-      width: 0;
-      height: 0;
-      pointer-events: none;
     }
 
     app-bar-chart,
     app-heatmap-chart,
     app-boxplot-chart,
     app-data-table-chart {
+      display: flex;
+      flex-direction: column;
       flex: 1;
+      width: 100%;
+      height: 100%;
       min-width: 0;
       min-height: 0;
     }
@@ -159,273 +153,127 @@ interface ActiveDimension {
       color: var(--mat-sys-on-surface-variant);
       font-style: italic;
     }
-
-    .palette-item {
-      display: inline-flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      width: 100%;
-    }
-
-    .palette-swatches {
-      display: inline-flex;
-      gap: 3px;
-    }
-
-    .swatch {
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
-      border: 1px solid rgba(0, 0, 0, 0.18);
-    }
-
-    .custom-colors-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 8px 16px 10px;
-      font-size: 13px;
-      color: var(--mat-sys-on-surface);
-    }
-
-    .color-picker-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      cursor: pointer;
-
-      input[type='color'] {
-        width: 28px;
-        height: 22px;
-        padding: 0;
-        border: 1px solid var(--mat-sys-outline-variant);
-        border-radius: 4px;
-        background: transparent;
-        cursor: pointer;
-      }
-    }
   `,
   host: {
     '(contextmenu)': 'openContextMenu($event)',
   },
   template: `
-    <div
-      class="context-menu-trigger"
-      [style.left.px]="menuPosition().x"
-      [style.top.px]="menuPosition().y"
-      [matMenuTriggerFor]="chartContextMenu"
-    ></div>
+    <app-chart-context-menu
+      [(options)]="displayOptions"
+      [defaultDataLabels]="selectedChart() === 'heatmap'"
+    />
 
-    <mat-menu #chartContextMenu="matMenu">
-      <button mat-menu-item (click)="toggleDisplayFlag('showLegend')">
-        <mat-icon>{{ displayOptions().showLegend ? 'check' : '' }}</mat-icon>
-        <span>Leyenda</span>
-      </button>
+    <app-section-layout>
+      <app-chart-toolbar header [(selectedChart)]="selectedChart" />
 
-      <button mat-menu-item (click)="toggleDisplayFlag('showAxisTitles')">
-        <mat-icon>{{ displayOptions().showAxisTitles ? 'check' : '' }}</mat-icon>
-        <span>Títulos de ejes</span>
-      </button>
-
-      <button mat-menu-item (click)="toggleDataLabels()">
-        <mat-icon>{{ resolvedDataLabels() ? 'check' : '' }}</mat-icon>
-        <span>Etiquetas de datos</span>
-      </button>
-
-      <button mat-menu-item (click)="toggleDisplayFlag('showGridLines')">
-        <mat-icon>{{ displayOptions().showGridLines ? 'check' : '' }}</mat-icon>
-        <span>Líneas de cuadrícula</span>
-      </button>
-
-      <mat-divider />
-
-      <button
-        mat-menu-item
-        [matMenuTriggerFor]="legendPositionMenu"
-        [disabled]="!displayOptions().showLegend"
-      >
-        <mat-icon>open_with</mat-icon>
-        <span>Posición de la leyenda</span>
-      </button>
-
-      <button mat-menu-item [matMenuTriggerFor]="colorsMenu">
-        <mat-icon>palette</mat-icon>
-        <span>Colores</span>
-      </button>
-
-      <mat-divider />
-
-      <button mat-menu-item (click)="resetDisplayOptions()">
-        <mat-icon>restart_alt</mat-icon>
-        <span>Restablecer vista</span>
-      </button>
-    </mat-menu>
-
-    <mat-menu #legendPositionMenu="matMenu">
-      @for (pos of legendPositions; track pos.id) {
-        <button mat-menu-item (click)="setLegendPosition(pos.id)">
-          <mat-icon>{{ displayOptions().legendPosition === pos.id ? 'check' : '' }}</mat-icon>
-          <span>{{ pos.label }}</span>
-        </button>
-      }
-    </mat-menu>
-
-    <mat-menu #colorsMenu="matMenu">
-      @for (palette of colorPalettes; track palette.id) {
-        <button mat-menu-item (click)="selectPalette(palette.id)">
-          <mat-icon>{{ displayOptions().paletteId === palette.id ? 'check' : '' }}</mat-icon>
-          <span class="palette-item">
-            <span>{{ palette.label }}</span>
-            <span class="palette-swatches">
-              <span class="swatch" [style.background-color]="palette.colors[0]"></span>
-              <span class="swatch" [style.background-color]="palette.colors[1]"></span>
-            </span>
-          </span>
-        </button>
-      }
-
-      <mat-divider />
-
-      <div class="custom-colors-panel" (click)="$event.stopPropagation()">
-        <label class="color-picker-row">
-          <span>Color principal</span>
-          <input
-            type="color"
-            [value]="primaryColor()"
-            (input)="setCustomColor('primaryColor', $any($event.target).value)"
+      @switch (selectedChart()) {
+        @case ('total') {
+          <app-bar-chart
+            [data]="totalBarData()"
+            [palette]="colorScheme().colors"
+            [showLegend]="displayOptions().showLegend"
+            [legendPosition]="displayOptions().legendPosition"
+            [showAxisTitles]="displayOptions().showAxisTitles"
+            [showDataLabels]="resolvedDataLabels()"
+            [showGridLines]="displayOptions().showGridLines"
+            [xAxisName]="activeDimension().axisTitle"
+            yAxisName="Participants"
+            [emptyMessage]="
+              'Select at least one ' +
+              activeDimension().singularLabel +
+              ' and filter or select participants in the side panels.'
+            "
           />
-        </label>
+        }
 
-        <label class="color-picker-row">
-          <span>Color secundario</span>
-          <input
-            type="color"
-            [value]="secondaryColor()"
-            (input)="setCustomColor('secondaryColor', $any($event.target).value)"
+        @case ('stacked-bar') {
+          <app-bar-chart
+            [data]="stackedBarData()"
+            [stacked]="true"
+            [palette]="stackedPalette()"
+            [showLegend]="displayOptions().showLegend"
+            [legendPosition]="displayOptions().legendPosition"
+            [showAxisTitles]="displayOptions().showAxisTitles"
+            [showDataLabels]="resolvedDataLabels()"
+            [showGridLines]="displayOptions().showGridLines"
+            [xAxisName]="activeDimension().axisTitle"
+            yAxisName="Participants"
+            [emptyMessage]="
+              'Select at least one ' +
+              activeDimension().singularLabel +
+              ' and a participant in the side panels.'
+            "
           />
-        </label>
-      </div>
-    </mat-menu>
+        }
 
-    @switch (type()) {
-      @case ('total') {
-        <app-bar-chart
-          [data]="totalBarData()"
-          [palette]="colorScheme().colors"
-          [showLegend]="displayOptions().showLegend"
-          [legendPosition]="displayOptions().legendPosition"
-          [showAxisTitles]="displayOptions().showAxisTitles"
-          [showDataLabels]="resolvedDataLabels()"
-          [showGridLines]="displayOptions().showGridLines"
-          [xAxisName]="activeDimension().axisTitle"
-          yAxisName="Registros"
-          [emptyMessage]="
-            'Selecciona al menos un ' +
-            activeDimension().singularLabel +
-            ' y filtra o selecciona participantes en los paneles laterales.'
-          "
-        />
-      }
+        @case ('heatmap') {
+          <app-heatmap-chart
+            [data]="heatmapData()"
+            [colorRange]="colorScheme().heatmapRange"
+            [showLegend]="displayOptions().showLegend"
+            [legendPosition]="displayOptions().legendPosition"
+            [showAxisTitles]="displayOptions().showAxisTitles"
+            [showDataLabels]="resolvedDataLabels()"
+            [showGridLines]="displayOptions().showGridLines"
+            [xAxisName]="activeDimension().axisTitle"
+            [emptyMessage]="
+              'Select at least one ' +
+              activeDimension().singularLabel +
+              ' and a participant in the side panels.'
+            "
+          />
+        }
 
-      @case ('stacked-bar') {
-        <app-bar-chart
-          [data]="stackedBarData()"
-          [stacked]="true"
-          [palette]="stackedPalette()"
-          [showLegend]="displayOptions().showLegend"
-          [legendPosition]="displayOptions().legendPosition"
-          [showAxisTitles]="displayOptions().showAxisTitles"
-          [showDataLabels]="resolvedDataLabels()"
-          [showGridLines]="displayOptions().showGridLines"
-          [xAxisName]="activeDimension().axisTitle"
-          yAxisName="Registros"
-          [emptyMessage]="
-            'Selecciona al menos un ' +
-            activeDimension().singularLabel +
-            ' y un participante en los paneles laterales.'
-          "
-        />
-      }
+        @case ('boxplot-elem') {
+          <app-boxplot-chart
+            [data]="boxplotElemData()"
+            [primaryColor]="primaryColor()"
+            [secondaryColor]="secondaryColor()"
+            [showLegend]="displayOptions().showLegend"
+            [legendPosition]="displayOptions().legendPosition"
+            [showAxisTitles]="displayOptions().showAxisTitles"
+            [showDataLabels]="resolvedDataLabels()"
+            [showGridLines]="displayOptions().showGridLines"
+            [xAxisName]="activeDimension().axisTitle"
+            yAxisName="Participants"
+            [emptyMessage]="
+              'Select at least one ' +
+              activeDimension().singularLabel +
+              ' and a participant in the side panels.'
+            "
+          />
+        }
 
-      @case ('heatmap') {
-        <app-heatmap-chart
-          [data]="heatmapData()"
-          [colorRange]="colorScheme().heatmapRange"
-          [showLegend]="displayOptions().showLegend"
-          [legendPosition]="displayOptions().legendPosition"
-          [showAxisTitles]="displayOptions().showAxisTitles"
-          [showDataLabels]="resolvedDataLabels()"
-          [showGridLines]="displayOptions().showGridLines"
-          [xAxisName]="activeDimension().axisTitle"
-          [emptyMessage]="
-            'Selecciona al menos un ' +
-            activeDimension().singularLabel +
-            ' y un participante en los paneles laterales.'
-          "
-        />
-      }
+        @case ('table') {
+          <app-data-table-chart
+            [rows]="tableRows()"
+            [emptyMessage]="
+              'Select at least one ' +
+              activeDimension().singularLabel +
+              ' and a participant in the side panels.'
+            "
+          />
+        }
 
-      @case ('boxplot-elem') {
-        <app-boxplot-chart
-          [data]="boxplotElemData()"
-          [primaryColor]="primaryColor()"
-          [secondaryColor]="secondaryColor()"
-          [showLegend]="displayOptions().showLegend"
-          [legendPosition]="displayOptions().legendPosition"
-          [showAxisTitles]="displayOptions().showAxisTitles"
-          [showDataLabels]="resolvedDataLabels()"
-          [showGridLines]="displayOptions().showGridLines"
-          [xAxisName]="activeDimension().axisTitle"
-          yAxisName="Registros"
-          [emptyMessage]="
-            'Selecciona al menos un ' +
-            activeDimension().singularLabel +
-            ' y un participante en los paneles laterales.'
-          "
-        />
+        @default {
+          <div class="placeholder-chart">
+            Visualization "{{ selectedChart() }}" pending implementation.
+          </div>
+        }
       }
-
-      @case ('table') {
-        <app-data-table-chart
-          [rows]="tableRows()"
-          [emptyMessage]="
-            'Selecciona al menos un ' +
-            activeDimension().singularLabel +
-            ' y un participante en los paneles laterales.'
-          "
-        />
-      }
-
-      @default {
-        <div class="placeholder-chart">
-          Visualización "{{ type() }}" pendiente de implementación.
-        </div>
-      }
-    }
+    </app-section-layout>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VisualAnalysisComponent {
-  readonly type = input<ChartType>('total');
+  readonly selectedChart = signal<ChartType>('table');
 
   private readonly dataset = inject(DatasetStore);
   private readonly selection = inject(SelectionStore);
   private readonly participantStore = inject(ParticipantStore);
+  private readonly contextMenu = viewChild.required(ChartContextMenuComponent);
 
-  private readonly contextMenuTrigger = viewChild.required(MatMenuTrigger);
-
-  readonly menuPosition = signal({ x: 0, y: 0 });
   readonly displayOptions = signal<ChartDisplayOptions>(loadSavedDisplayOptions());
-
-  protected readonly colorPalettes = CHART_COLOR_PALETTES;
-  protected readonly legendPositions: { id: LegendPosition; label: string }[] = [
-    { id: 'top', label: 'Arriba' },
-    { id: 'bottom', label: 'Abajo' },
-    { id: 'left', label: 'Izquierda' },
-    { id: 'right', label: 'Derecha' },
-  ];
 
   readonly colorScheme = computed(() => resolveColorScheme(this.displayOptions()));
   readonly primaryColor = computed(
@@ -438,18 +286,10 @@ export class VisualAnalysisComponent {
     expandColors(this.colorScheme().colors, this.stackedBarData().series.length),
   );
 
-  readonly resolvedDataLabels = computed(() => {
-    const explicit = this.displayOptions().showDataLabels;
-    if (explicit !== null) {
-      return explicit;
-    }
-    return this.type() === 'heatmap';
-  });
+  readonly resolvedDataLabels = computed(
+    () => this.displayOptions().showDataLabels ?? this.selectedChart() === 'heatmap',
+  );
 
-  /**
-   * Resuelve dinámicamente la colección activa (Componentes, Eventos, Secciones, Módulos)
-   * en función de la pestaña seleccionada en el panel inferior izquierdo.
-   */
   readonly activeDimension = computed<ActiveDimension>(() => {
     const tab = this.selection.activeLogsTab();
     const data = this.dataset.data.value();
@@ -458,8 +298,8 @@ export class VisualAnalysisComponent {
       case 'events': {
         const selected = this.selection.events();
         return {
-          axisTitle: 'Eventos',
-          singularLabel: 'evento',
+          axisTitle: $localize`Events`,
+          singularLabel: 'event',
           entries: selected.map((ev) => ({ key: ev, label: ev })),
           extractKey: (log) => log.event,
         };
@@ -472,11 +312,11 @@ export class VisualAnalysisComponent {
         const nameToId = new Map(sections.map((s) => [s.name, String(s.id)]));
 
         return {
-          axisTitle: 'Secciones',
-          singularLabel: 'elemento de sección',
+          axisTitle: $localize`Sections`,
+          singularLabel: 'section element',
           entries: selectedIds.map((id) => ({
             key: String(id),
-            label: idToName.get(id) ?? `Sección ${id}`,
+            label: idToName.get(id) ?? `Section ${id}`,
           })),
           extractKey: (log) => {
             const attrs = log.attributes;
@@ -497,11 +337,11 @@ export class VisualAnalysisComponent {
         const nameToId = new Map(modules.map((m) => [m.name, String(m.id)]));
 
         return {
-          axisTitle: 'Módulos',
-          singularLabel: 'módulo',
+          axisTitle: $localize`Modules`,
+          singularLabel: 'module',
           entries: selectedIds.map((id) => ({
             key: String(id),
-            label: idToName.get(id) ?? `Módulo ${id}`,
+            label: idToName.get(id) ?? `Module ${id}`,
           })),
           extractKey: (log) => {
             const attrs = log.attributes;
@@ -519,8 +359,8 @@ export class VisualAnalysisComponent {
       default: {
         const selected = this.selection.components();
         return {
-          axisTitle: 'Componentes',
-          singularLabel: 'componente',
+          axisTitle: $localize`Components`,
+          singularLabel: 'component',
           entries: selected.map((comp) => ({ key: comp, label: comp })),
           extractKey: (log) => log.component,
         };
@@ -539,59 +379,11 @@ export class VisualAnalysisComponent {
   }
 
   openContextMenu(event: MouseEvent): void {
-    if (this.type() === 'table') {
+    if (this.selectedChart() === 'table') {
       return;
     }
     event.preventDefault();
-    this.menuPosition.set({ x: event.clientX, y: event.clientY });
-    this.contextMenuTrigger().openMenu();
-  }
-
-  toggleDisplayFlag(key: 'showLegend' | 'showAxisTitles' | 'showGridLines'): void {
-    this.displayOptions.update((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
-  }
-
-  toggleDataLabels(): void {
-    const nextValue = !this.resolvedDataLabels();
-    this.displayOptions.update((prev) => ({
-      ...prev,
-      showDataLabels: nextValue,
-    }));
-  }
-
-  setLegendPosition(legendPosition: LegendPosition): void {
-    this.displayOptions.update((prev) => ({
-      ...prev,
-      legendPosition,
-    }));
-  }
-
-  selectPalette(paletteId: string): void {
-    const preset = CHART_COLOR_PALETTES.find((p) => p.id === paletteId);
-    if (!preset) {
-      return;
-    }
-    this.displayOptions.update((prev) => ({
-      ...prev,
-      paletteId: preset.id,
-      primaryColor: preset.colors[0] ?? prev.primaryColor,
-      secondaryColor: preset.colors[1] ?? prev.secondaryColor,
-    }));
-  }
-
-  setCustomColor(key: 'primaryColor' | 'secondaryColor', hex: string): void {
-    this.displayOptions.update((prev) => ({
-      ...prev,
-      paletteId: 'custom',
-      [key]: hex,
-    }));
-  }
-
-  resetDisplayOptions(): void {
-    this.displayOptions.set({ ...DEFAULT_CHART_DISPLAY_OPTIONS });
+    this.contextMenu().open(event.clientX, event.clientY);
   }
 
   private readonly participantNamesMap = computed(() => {
@@ -622,7 +414,7 @@ export class VisualAnalysisComponent {
 
     const participants = selectedParticipants.map((id) => ({
       id,
-      name: participantNames.get(id) || `Participante ${id}`,
+      name: participantNames.get(id) || `Participant ${id}`,
     }));
 
     const participantIndexMap = new Map(selectedParticipants.map((id, idx) => [id, idx]));
@@ -708,12 +500,12 @@ export class VisualAnalysisComponent {
       categories: entries.map((e) => e.label),
       series: [
         {
-          name: 'Participantes seleccionados',
+          name: $localize`Selected participants`,
           data: entries.map((e) => selectedCounts.get(e.key) ?? 0),
           color: primary,
         },
         {
-          name: 'Participantes filtrados',
+          name: $localize`Filtered participants`,
           data: entries.map((e) => filteredCounts.get(e.key) ?? 0),
           color: secondary,
         },
@@ -805,7 +597,7 @@ export class VisualAnalysisComponent {
         id: idx,
         timestamp,
         dateFormatted: formatted,
-        userName: participantNames.get(userId) || `Participante ${userId}`,
+        userName: participantNames.get(userId) || `Participant ${userId}`,
         component: log.component,
         event: log.event ?? '',
         section: log.attributes?.sectionName ?? '',
