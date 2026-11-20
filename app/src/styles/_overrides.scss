@@ -1,0 +1,723 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+/*******************************************************************************
+ * Brand chrome surface & contrast (top navbar, bottom statusbar, modal headers)
+ ******************************************************************************/
+
+.primary-container-surface {
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+
+  --mat-sys-primary: var(--mat-sys-on-primary-container);
+  --mat-sys-secondary: var(--mat-sys-on-primary-container);
+  --mat-sys-tertiary: var(--mat-sys-on-primary-container);
+  --mat-sys-outline: color-mix(in srgb, var(--mat-sys-on-primary-container) 78%, transparent);
+  --mat-sys-on-surface: var(--mat-sys-on-primary-container);
+  --mat-sys-on-surface-variant: color-mix(
+    in srgb,
+    var(--mat-sys-on-primary-container) 84%,
+    transparent
+  );
+
+  --app-link-color: color-mix(in srgb, var(--mat-sys-on-primary-container) 88%, transparent);
+  --app-link-color-hover: var(--mat-sys-on-primary-container);
+
+  --mdc-text-button-label-text-color: var(--mat-sys-on-primary-container);
+  --mdc-icon-button-icon-color: var(--mat-sys-on-primary-container);
+  --mat-text-button-label-text-color: var(--mat-sys-on-primary-container);
+  --mat-icon-button-icon-color: var(--mat-sys-on-primary-container);
+  --mat-text-button-state-layer-color: var(--mat-sys-on-primary-container);
+  --mat-icon-button-state-layer-color: var(--mat-sys-on-primary-container);
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--mat-sys-on-primary-container);
+  }
+
+  a,
+  a:visited,
+  a:active {
+    color: var(--app-link-color);
+
+    &:hover {
+      color: var(--app-link-color-hover);
+      text-decoration: underline;
+    }
+  }
+
+  .mat-mdc-button,
+  .mat-mdc-icon-button {
+    color: var(--mat-sys-on-primary-container) !important;
+
+    .mdc-button__label,
+    mat-icon {
+      color: inherit !important;
+    }
+  }
+}
+
+/*******************************************************************************
+ * Brand & view display headings
+ ******************************************************************************/
+
+.app-display-title {
+  margin: 0;
+  font-family:
+    'Bahnschrift', 'DIN Alternate', 'Outfit', 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 1.2;
+  user-select: none;
+
+  .title-suffix {
+    font-weight: 400;
+    opacity: 0.82;
+    margin-left: 1px;
+  }
+}
+
+/*******************************************************************************
+ * Downward shadow projected below headers (used in course-selection)
+ ******************************************************************************/
+
+.app-top-shadow {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--app-top-shadow-height, 6px);
+    background: var(
+      --app-top-shadow-gradient,
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.06), transparent)
+    );
+    pointer-events: none;
+    z-index: 3;
+  }
+}
+
+/*******************************************************************************
+ * Async image frame with shimmer loading skeleton (logos & user avatars)
+ ******************************************************************************/
+
+.app-image-frame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  overflow: hidden;
+
+  .frame-img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 180ms ease;
+
+    &.loaded {
+      opacity: 1;
+    }
+  }
+
+  /* Shimmer skeleton overlay displayed until the image finishes loading */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      var(--app-skeleton-base, var(--mat-sys-surface-container-high)) 25%,
+      var(--app-skeleton-highlight, var(--mat-sys-surface-container-highest)) 50%,
+      var(--app-skeleton-base, var(--mat-sys-surface-container-high)) 75%
+    );
+    background-size: 200% 100%;
+    animation: app-skeleton-shimmer 1.3s ease-in-out infinite;
+    transition: opacity 180ms ease;
+    pointer-events: none;
+  }
+
+  &:has(img.loaded)::after {
+    opacity: 0;
+    animation: none;
+  }
+}
+
+@keyframes app-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/*******************************************************************************
+ * Inline centered loading spinner inside action buttons
+ ******************************************************************************/
+
+.btn-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.btn-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &.is-loading {
+    opacity: 0;
+  }
+}
+
+.mat-mdc-progress-spinner.btn-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  pointer-events: none;
+  --mdc-circular-progress-active-indicator-color: currentColor;
+}
+
+/*******************************************************************************
+ * Shared panel header pills & numeric counters
+ ******************************************************************************/
+
+.app-header-pill,
+.app-header-counter {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  flex-shrink: 0;
+  height: 22px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-panel-header-border);
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface-variant);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.app-header-pill {
+  padding: 0 4px 0 6px;
+  color: var(--mat-sys-on-surface);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+
+  &:hover {
+    background-color: var(--mat-sys-surface-container-low);
+    border-color: var(--mat-sys-outline);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--app-selection-accent);
+    outline-offset: 1px;
+  }
+}
+
+.app-header-counter {
+  width: 42px;
+  padding: 0 5px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+
+  mat-icon {
+    flex-shrink: 0;
+    width: 13px;
+    height: 13px;
+    font-size: 13px;
+    line-height: 13px;
+    opacity: 0.85;
+  }
+
+  .counter-value {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/*******************************************************************************
+ * Shared section cards, headers & unified chips
+ ******************************************************************************/
+
+.app-section-label {
+  margin: 0 0 6px 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.app-card {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--app-card-border);
+  border-radius: var(--app-radius);
+  overflow: hidden;
+}
+
+.app-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 12px;
+  box-sizing: border-box;
+  background-color: var(--app-panel-header-bg);
+  color: var(--mat-sys-on-surface);
+  border-bottom: 1px solid var(--app-panel-header-border);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.app-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.app-chip {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-card-border);
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+
+  mat-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+    color: var(--app-selection-accent);
+  }
+}
+
+/*******************************************************************************
+ * Compact form fields inside toolbars, footers, settings, and modal cards
+ ******************************************************************************/
+
+.mat-mdc-form-field.app-compact-field {
+  --mat-form-field-container-height: 36px;
+  --mat-form-field-container-vertical-padding: 6px;
+  font-size: 13px;
+
+  .mat-mdc-text-field-wrapper {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 10px !important;
+  }
+
+  .mat-mdc-form-field-flex {
+    height: 36px !important;
+    align-items: center !important;
+  }
+
+  .mat-mdc-form-field-infix {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+
+  .mat-mdc-select {
+    display: flex !important;
+    align-items: center !important;
+    height: 36px !important;
+  }
+
+  .mat-mdc-select-trigger {
+    display: flex !important;
+    align-items: center !important;
+    height: 36px !important;
+    line-height: 1 !important;
+  }
+
+  .mat-mdc-select-value {
+    display: flex !important;
+    align-items: center !important;
+    height: 36px !important;
+    line-height: 1 !important;
+  }
+
+  .mat-mdc-select-value-text {
+    display: flex !important;
+    align-items: center !important;
+    height: 36px !important;
+    font-size: 13px;
+    line-height: 1 !important;
+  }
+
+  .mat-mdc-select-arrow-wrapper {
+    height: 36px !important;
+    display: flex !important;
+    align-items: center !important;
+    transform: none !important;
+  }
+
+  .mat-mdc-input-element {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .mat-mdc-form-field-icon-suffix mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  label {
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    font-size: 13px;
+  }
+
+  .mdc-floating-label--float-above {
+    transform: translateY(-135%) scale(0.75) !important;
+  }
+}
+
+/*******************************************************************************
+ * Shared selectable list rows & virtual scroll viewports
+ ******************************************************************************/
+
+.app-selectable-row {
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+
+  &:hover {
+    background-color: var(--mat-sys-surface-container-low);
+  }
+
+  &.selected {
+    background-color: var(--app-selection-bg);
+    color: var(--app-selection-fg);
+
+    &:hover {
+      background-color: var(--app-selection-bg-hover);
+    }
+  }
+}
+
+.app-virtual-viewport {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+
+  .cdk-virtual-scroll-content-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+/*******************************************************************************
+ * Shared menu item layout & active selection state
+ ******************************************************************************/
+
+.app-menu-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.app-menu-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-menu-check {
+  font-size: 16px !important;
+  width: 16px !important;
+  height: 16px !important;
+  margin: 0 !important;
+  flex-shrink: 0;
+}
+
+.active-menu-item {
+  background-color: var(--app-selection-bg);
+  color: var(--app-selection-fg);
+  font-weight: 600;
+
+  mat-icon {
+    color: var(--app-selection-accent);
+  }
+}
+
+/*******************************************************************************
+ * Dropdown menus and select panels (mat-menu & mat-select)
+ ******************************************************************************/
+
+.mat-mdc-menu-panel {
+  border-radius: var(--app-radius) !important;
+  border: 1px solid var(--mat-sys-outline-variant) !important;
+  min-width: 168px !important;
+
+  &.app-window-menu {
+    min-width: 156px !important;
+    max-width: 260px !important;
+    background-color: var(--mat-sys-surface-container-high) !important;
+    color: var(--mat-sys-on-surface) !important;
+    border-color: color-mix(
+      in srgb,
+      var(--mat-sys-outline) 45%,
+      var(--mat-sys-outline-variant)
+    ) !important;
+    box-shadow: var(--app-menu-shadow) !important;
+
+    .mat-mdc-menu-content {
+      padding: 4px !important;
+    }
+
+    .menu-header {
+      padding: 5px 8px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      line-height: 1.2;
+      text-transform: uppercase;
+      color: var(--mat-sys-on-surface-variant);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      user-select: none;
+    }
+
+    mat-divider {
+      margin: 2px 4px 4px !important;
+      border-top-color: var(--mat-sys-outline-variant) !important;
+    }
+
+    .mat-mdc-menu-item {
+      min-height: 30px !important;
+      height: 30px !important;
+      padding: 0 8px !important;
+      margin: 1px 0 !important;
+      border-radius: var(--app-radius-sm) !important;
+      font-size: 13px !important;
+      line-height: 1.2 !important;
+
+      .mat-mdc-menu-item-text {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        font-size: 13px;
+        line-height: 1.2;
+      }
+
+      .mat-icon {
+        font-size: 17px !important;
+        width: 17px !important;
+        height: 17px !important;
+        margin-right: 8px !important;
+        color: var(--mat-sys-on-surface-variant);
+      }
+    }
+  }
+
+  &:has(mat-form-field) {
+    min-width: 220px !important;
+  }
+
+  h3 {
+    margin: -8px 0 0 0 !important;
+    padding: 16px;
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  mat-divider {
+    margin-bottom: 4px !important;
+  }
+
+  mat-form-field {
+    width: 100%;
+    padding: 0 16px;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+
+    &:last-child {
+      margin-bottom: 8px;
+    }
+
+    .mat-mdc-text-field-wrapper {
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+    }
+
+    .mat-mdc-form-field-flex {
+      height: 30px !important;
+      align-items: center !important;
+    }
+
+    .mat-mdc-form-field-infix {
+      padding: 0 !important;
+      min-height: auto !important;
+      display: flex;
+      align-items: center;
+    }
+
+    .mat-mdc-select-trigger {
+      height: 100%;
+      display: flex;
+      align-items: center;
+    }
+
+    .mat-mdc-select-arrow-wrapper {
+      transform: translateY(-2px);
+    }
+  }
+}
+
+/* Normalized styling for selected / active items in menus and select dropdowns */
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item[aria-checked='true'],
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item[aria-selected='true'],
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item[aria-current='true'],
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item.active,
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item.active-menu-item,
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item.selected,
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item.selected-item,
+.cdk-overlay-pane .mat-mdc-menu-panel .mat-mdc-menu-item.is-selected,
+.cdk-overlay-pane
+  .mat-mdc-menu-panel
+  .mat-mdc-menu-item:has(mat-icon ~ mat-icon):not(.mat-mdc-menu-item-submenu-trigger),
+.cdk-overlay-pane
+  .mat-mdc-menu-panel
+  .mat-mdc-menu-item:has(.mat-icon ~ .mat-icon):not(.mat-mdc-menu-item-submenu-trigger),
+.cdk-overlay-pane [role='option'][aria-selected='true'],
+.cdk-overlay-pane [role='menuitemradio'][aria-checked='true'],
+.cdk-overlay-pane .mat-mdc-select-panel .mat-mdc-option.mdc-list-item--selected {
+  --mat-menu-item-label-text-color: var(--app-selection-fg);
+  --mat-menu-item-icon-color: var(--app-selection-accent);
+  --mat-menu-item-hover-state-layer-color: transparent;
+  --mat-menu-item-focus-state-layer-color: transparent;
+  --mat-option-selected-state-label-text-color: var(--app-selection-fg);
+  --mat-option-label-text-color: var(--app-selection-fg);
+  --mat-option-selected-state-layer-color: transparent;
+  --mat-option-hover-state-layer-color: transparent;
+  --mat-option-focus-state-layer-color: transparent;
+  --mat-minimal-pseudo-checkbox-selected-checkmark-color: var(--app-selection-accent);
+
+  background-color: var(--app-selection-bg) !important;
+  color: var(--app-selection-fg) !important;
+
+  &:hover,
+  &.cdk-program-focused,
+  &.cdk-keyboard-focused {
+    background-color: var(--app-selection-bg-hover) !important;
+  }
+
+  &::before,
+  &::after,
+  .mat-mdc-menu-ripple,
+  .mat-ripple,
+  .mat-mdc-focus-indicator {
+    opacity: 0 !important;
+  }
+
+  .mdc-list-item__primary-text,
+  .mat-mdc-menu-item-text,
+  span {
+    color: var(--app-selection-fg) !important;
+    font-weight: 500;
+  }
+
+  .mat-icon,
+  mat-icon,
+  .mat-pseudo-checkbox,
+  .mat-pseudo-checkbox-minimal.mat-pseudo-checkbox-checked::after {
+    color: var(--app-selection-accent) !important;
+  }
+}
+
+/*******************************************************************************
+ * Dialog surfaces (mat-dialog)
+ ******************************************************************************/
+
+.mat-mdc-dialog-surface,
+.mdc-dialog__surface {
+  border-radius: var(--app-radius) !important;
+  box-shadow: var(--app-modal-shadow) !important;
+}
+
+.mat-mdc-dialog-surface:has(> app-modal-window),
+.mdc-dialog__surface:has(> app-modal-window) {
+  background-color: transparent !important;
+}
+
+/*******************************************************************************
+ * Compact grouped icon-button toolbars & toggle clusters
+ ******************************************************************************/
+
+.app-icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--app-icon-group-gap, 2px);
+  flex-shrink: 0;
+}

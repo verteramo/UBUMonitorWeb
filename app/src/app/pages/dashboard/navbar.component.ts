@@ -9,22 +9,25 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { User } from '@core/models/user';
-import { AppearanceToggleComponent } from '@shared/components/appearance-toggle.component';
 import { AvatarComponent } from '@shared/components/avatar.component';
 import { MenuComponent } from '@shared/components/menu.component';
+import { StylingComponent } from '@shared/components/styling.component';
 
-/** Dashboard navigation bar component. */
+/**
+ * Dashboard navigation bar component.
+ */
 @Component({
   selector: 'app-navbar',
-  standalone: true,
   imports: [
     MatToolbarModule,
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
+    MatTooltipModule,
     MenuComponent,
-    AppearanceToggleComponent,
+    StylingComponent,
     AvatarComponent,
   ],
   host: {
@@ -39,17 +42,14 @@ import { MenuComponent } from '@shared/components/menu.component';
     }
 
     mat-toolbar {
-      height: 46px;
-      min-height: 46px;
+      height: var(--app-navbar-height);
+      min-height: var(--app-navbar-height);
       padding: 0 12px;
       gap: 8px;
-      background-color: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-      border-bottom: 1px solid
-        color-mix(in srgb, var(--mat-sys-on-primary-container) 24%, var(--mat-sys-outline) 50%);
-      box-shadow:
-        inset 0 1px 0 color-mix(in srgb, #ffffff 16%, transparent),
-        0 1px 3px rgba(0, 0, 0, 0.14);
+      background-color: inherit;
+      color: inherit;
+      border-bottom: 1px solid var(--app-chrome-border);
+      box-shadow: var(--app-shadow);
 
       --mat-icon-button-state-layer-size: 34px;
       --mat-icon-button-icon-size: 20px;
@@ -68,21 +68,9 @@ import { MenuComponent } from '@shared/components/menu.component';
       object-fit: contain;
     }
 
-    .title {
-      font-family:
-        'Bahnschrift', 'DIN Alternate', 'Outfit', 'Plus Jakarta Sans', 'Segoe UI', system-ui,
-        sans-serif;
+    .app-display-title {
       font-size: 17px;
-      font-weight: 700;
-      letter-spacing: 0.3px;
       line-height: 1;
-      user-select: none;
-
-      .title-suffix {
-        font-weight: 400;
-        opacity: 0.82;
-        margin-left: 1px;
-      }
     }
 
     .nav-actions {
@@ -101,7 +89,7 @@ import { MenuComponent } from '@shared/components/menu.component';
       width: 1px;
       height: 20px;
       margin: 0 4px;
-      background-color: color-mix(in srgb, var(--mat-sys-on-primary-container) 24%, transparent);
+      background-color: var(--app-chrome-divider);
     }
 
     ::ng-deep mat-toolbar {
@@ -153,50 +141,58 @@ import { MenuComponent } from '@shared/components/menu.component';
       height: 34px !important;
       padding: 0 !important;
       margin-left: 2px;
-
-      app-avatar {
-        width: 28px;
-        height: 28px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
     }
   `,
   template: `
     <mat-toolbar>
-      <button matIconButton (click)="toggleSidebar.emit()" i18n-title title="Open sidebar">
-        <mat-icon>menu</mat-icon>
+      <button
+        #sidebarTooltip="matTooltip"
+        matIconButton
+        type="button"
+        (click)="onToggleSidebar(sidebarTooltip)"
+        [matTooltip]="sidebarOpen() ? closeSidebarLabel : openSidebarLabel"
+        [attr.aria-label]="sidebarOpen() ? closeSidebarLabel : openSidebarLabel"
+        [attr.aria-expanded]="sidebarOpen()"
+      >
+        <mat-icon aria-hidden="true">{{ sidebarOpen() ? 'menu_open' : 'menu' }}</mat-icon>
       </button>
 
-      <img src="logo-alt.png" alt="UBUMonitorWeb" class="logo" />
-      <span class="title">UBUMonitor<span class="title-suffix">Web</span></span>
+      <img src="logo-alt.png" alt="" aria-hidden="true" class="logo" />
+      <span class="app-display-title">UBUMonitor<span class="title-suffix">Web</span></span>
 
       <span class="spacer"></span>
 
       <div class="nav-actions">
-        <button matButton (click)="save.emit()" i18n><mat-icon>save</mat-icon> Save</button>
+        <button matButton type="button" (click)="save.emit()" i18n>
+          <mat-icon aria-hidden="true">save</mat-icon> Save
+        </button>
 
-        <button matButton (click)="openPreferences.emit()" i18n>
-          <mat-icon>tune</mat-icon> Preferences
+        <button matButton type="button" (click)="openPreferences.emit()" i18n>
+          <mat-icon aria-hidden="true">tune</mat-icon> Preferences
         </button>
 
         <span class="nav-divider" aria-hidden="true"></span>
 
         <app-appearance-toggle />
 
-        <button mat-icon-button [matMenuTriggerFor]="userMenu.menu()" class="picture-button">
-          <app-avatar [data]="user()" />
+        <button
+          mat-icon-button
+          type="button"
+          class="picture-button"
+          [matMenuTriggerFor]="userMenu.menu()"
+          [attr.aria-label]="user().fullName"
+        >
+          <app-avatar [data]="user()" [size]="28" />
         </button>
       </div>
 
       <app-menu #userMenu [title]="user().fullName">
         <button mat-menu-item (click)="changeCourse.emit()">
-          <mat-icon>swap_horiz</mat-icon>
+          <mat-icon aria-hidden="true">swap_horiz</mat-icon>
           <span i18n>Change course</span>
         </button>
         <button mat-menu-item (click)="logout.emit()">
-          <mat-icon>logout</mat-icon>
+          <mat-icon aria-hidden="true">logout</mat-icon>
           <span i18n>Logout</span>
         </button>
       </app-menu>
@@ -206,20 +202,36 @@ import { MenuComponent } from '@shared/components/menu.component';
 })
 export class NavbarComponent {
   /** Authenticated user. */
-  user = input.required<User>();
+  readonly user = input.required<User>();
+
+  /** Whether the navigation sidebar is currently open. */
+  readonly sidebarOpen = input(false);
 
   /** Course change event. */
-  changeCourse = output<void>();
+  readonly changeCourse = output<void>();
 
   /** Logout event. */
-  logout = output<void>();
+  readonly logout = output<void>();
 
   /** Sidebar toggle event. */
-  toggleSidebar = output<void>();
+  readonly toggleSidebar = output<void>();
 
   /** Open user preferences event. */
-  openPreferences = output<void>();
+  readonly openPreferences = output<void>();
 
   /** Save current state event. */
-  save = output<void>();
+  readonly save = output<void>();
+
+  protected readonly openSidebarLabel = $localize`Open sidebar`;
+  protected readonly closeSidebarLabel = $localize`Close sidebar`;
+
+  /**
+   * Emits the sidebar toggle event and refreshes the tooltip label if needed.
+   *
+   * @param tooltip Reference to the sidebar toggle button's Material tooltip directive.
+   */
+  protected onToggleSidebar(tooltip: MatTooltip): void {
+    this.toggleSidebar.emit();
+    queueMicrotask(() => tooltip.show(0));
+  }
 }

@@ -1,14 +1,16 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, linkedSignal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { form, FormField } from '@angular/forms/signals';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormField, form } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
+import { provideNativeDateAdapter } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -17,97 +19,124 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSortModule } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { Router } from '@angular/router';
 import { Course } from '@core/models/course';
 import { TimeAgoPipe } from '@core/pipes/time-ago.pipe';
 import { SessionStore } from '@core/stores/session.store';
-import { AppearanceToggleComponent } from '@shared/components/appearance-toggle.component';
-import { ProgressSpinnerComponent } from '@shared/components/progress-spinner.component';
-import { classifications, CourseSelectionStore, getCourseStatus } from './course-selection.store';
-
-export interface CourseSnapshot {
-  id: string;
-  label: string;
-  createdAt: string;
-}
-
-type CourseWithSnapshots = Course & {
-  snapshots?: CourseSnapshot[];
-};
+import { AvatarComponent } from '@shared/components/avatar.component';
+import { BadgeComponent } from '@shared/components/badge.component';
+import { StylingComponent } from '@shared/components/styling.component';
+import {
+  CLASSIFICATION_OPTIONS,
+  CourseClassification,
+  CourseSelectionStore,
+  CourseStatus,
+  classifications,
+  getCourseStatus,
+} from './course-selection.store';
 
 /**
- * Componente de selección de cursos.
+ * Page component allowing the authenticated user to filter, sort, and select
+ * an enrolled course before navigating to the monitoring dashboard.
  */
 @Component({
   selector: 'app-course-selection',
-  standalone: true,
   imports: [
-    FormsModule,
     DatePipe,
+    FormField,
     MatButtonModule,
+    MatDatepickerModule,
+    MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
     MatRadioModule,
     MatSelectModule,
-    MatTableModule,
     MatSortModule,
-    MatIconModule,
+    MatTableModule,
     MatTooltipModule,
-    ProgressSpinnerComponent,
+    StylingComponent,
+    AvatarComponent,
+    BadgeComponent,
     TimeAgoPipe,
-    FormField,
-    AppearanceToggleComponent,
   ],
-  providers: [CourseSelectionStore],
+  providers: [CourseSelectionStore, provideNativeDateAdapter()],
   templateUrl: './course-selection.component.html',
   styleUrl: './course-selection.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseSelectionComponent {
-  protected readonly store = inject(CourseSelectionStore);
+  /** Session state store holding the authenticated user and active course context. */
   protected readonly session = inject(SessionStore);
-  protected readonly columns = [
+
+  /** Component-scoped store managing course filters, sorting, and selection. */
+  protected readonly store = inject(CourseSelectionStore);
+
+  /** Angular router used to navigate into the dashboard once a course is confirmed. */
+  private readonly router = inject(Router);
+
+  /** Reactive form model bound to the course filter criteria. */
+  protected readonly form = form(this.store.model);
+
+  /** Ordered list of available temporal/favourite classification filters. */
+  protected readonly classificationOptions = CLASSIFICATION_OPTIONS;
+
+  /** Human-readable labels for each course classification option. */
+  protected readonly classifications = classifications;
+
+  /** Material icon names mapped to each course classification option. */
+  protected readonly classificationIcons: Readonly<Record<CourseClassification, string>> = {
+    favourites: 'star',
+    current: 'play_circle',
+    future: 'schedule',
+    past: 'history',
+  };
+
+  /** Column definitions displayed in the courses table. */
+  protected readonly columns: readonly string[] = [
     'select',
-    'favorite',
+    'favourite',
     'name',
     'category',
     'lastAccess',
     'startDate',
     'endDate',
   ];
-  protected readonly classifications = classifications;
 
-  protected readonly form = form(this.store.model);
+  /** Identifier of the selected saved snapshot, or `null` when using live Moodle data. */
+  protected readonly selectedSnapshotId = signal<string | null>(null);
 
-  protected readonly availableSnapshots = computed<CourseSnapshot[]>(() => {
-    const course = this.store.selectedCourse() as CourseWithSnapshots | null;
-    return course?.snapshots ?? [];
-  });
-
-  protected readonly selectedSnapshotId = linkedSignal<number | null, string | null>({
-    source: () => this.store.selectedCourse()?.id ?? null,
-    computation: () => null,
-  });
-
-  protected getSnapshots(course: Course): CourseSnapshot[] {
-    return (course as CourseWithSnapshots).snapshots ?? [];
+  /**
+   * Checks whether a given classification filter is currently active.
+   *
+   * @param classification Classification key to check.
+   * @returns `true` if active in the current filter model.
+   */
+  protected isClassificationActive(classification: CourseClassification): boolean {
+    return this.store.model().classifications.includes(classification);
   }
 
-  protected getSavedTooltip(count: number): string {
-    return count === 1
-      ? $localize`1 saved state available`
-      : $localize`${count} saved states available`;
+  /**
+   * Computes the temporal status (`past`, `current`, or `future`) for a course.
+   *
+   * @param course Course entity to evaluate.
+   * @returns Derived temporal course status.
+   */
+  protected getStatus(course: Course): CourseStatus {
+    return getCourseStatus(course);
   }
 
-  protected getStatus(course: Course): string {
-    return getCourseStatus(course, Math.floor(Date.now() / 1000));
-  }
+  /**
+   * Persists the selected course in the session store and opens the dashboard view.
+   *
+   * @param event Form submit event.
+   */
+  protected onSubmit(event: Event): void {
+    event.preventDefault();
+    const course = this.store.selectedCourse();
+    if (!course || !this.store.canProceed()) return;
 
-  protected onSubmit(e: Event): void {
-    e.preventDefault();
-    const selectedCourse = this.store.selectedCourse();
-
-    if (selectedCourse) {
-      // TODO: pasar también this.selectedSnapshotId() cuando se conecte el endpoint de guardados
-      this.session.setCourse(selectedCourse);
-    }
+    this.session.setCourse(course);
+    void this.router.navigate(['/dashboard']);
   }
 }

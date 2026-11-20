@@ -24,72 +24,11 @@ import { MatMenu, MatMenuModule, MenuPositionX, MenuPositionY } from '@angular/m
  */
 @Component({
   selector: 'app-menu',
+  standalone: true,
   imports: [MatMenuModule, MatDividerModule],
   styles: `
     :host {
       display: none;
-    }
-
-    ::ng-deep .mat-mdc-menu-panel.app-window-menu {
-      min-width: 156px !important;
-      max-width: 260px !important;
-      background-color: var(--mat-sys-surface-container-high) !important;
-      color: var(--mat-sys-on-surface) !important;
-      border: 1px solid
-        color-mix(in srgb, var(--mat-sys-outline) 45%, var(--mat-sys-outline-variant)) !important;
-      border-radius: var(--app-radius, 6px) !important;
-      box-shadow:
-        0 6px 18px rgba(0, 0, 0, 0.18),
-        0 1px 4px rgba(0, 0, 0, 0.1) !important;
-
-      .mat-mdc-menu-content {
-        padding: 4px !important;
-      }
-
-      .menu-header {
-        padding: 5px 8px 6px;
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.4px;
-        line-height: 1.2;
-        text-transform: uppercase;
-        color: var(--mat-sys-on-surface-variant);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        user-select: none;
-      }
-
-      mat-divider {
-        margin: 2px 4px 4px !important;
-        border-top-color: var(--mat-sys-outline-variant) !important;
-      }
-
-      .mat-mdc-menu-item {
-        min-height: 30px !important;
-        height: 30px !important;
-        padding: 0 8px !important;
-        margin: 1px 0 !important;
-        border-radius: var(--app-radius-sm, 4px) !important;
-        font-size: 13px !important;
-        line-height: 1.2 !important;
-
-        .mat-mdc-menu-item-text {
-          display: flex;
-          align-items: center;
-          width: 100%;
-          font-size: 13px;
-          line-height: 1.2;
-        }
-
-        .mat-icon {
-          font-size: 17px !important;
-          width: 17px !important;
-          height: 17px !important;
-          margin-right: 8px !important;
-          color: var(--mat-sys-on-surface-variant);
-        }
-      }
     }
   `,
   template: `
@@ -145,9 +84,13 @@ export class MenuComponent {
     const backdrop = this.activeBackdrop;
     if (!backdrop) return;
 
+    let elementBelow: Element | null = null;
     backdrop.style.pointerEvents = 'none';
-    const elementBelow = document.elementFromPoint(event.clientX, event.clientY);
-    backdrop.style.pointerEvents = '';
+    try {
+      elementBelow = document.elementFromPoint(event.clientX, event.clientY);
+    } finally {
+      backdrop.style.pointerEvents = '';
+    }
 
     const otherTrigger = elementBelow?.closest<HTMLElement>('[aria-haspopup="menu"]');
     if (!otherTrigger) return;

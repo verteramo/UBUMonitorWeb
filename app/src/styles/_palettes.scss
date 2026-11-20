@@ -1,0 +1,189 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+@use 'sass:map';
+@use '@angular/material' as mat;
+@use './tokens' as *;
+
+/*******************************************************************************
+ * Custom Palette: One Dark
+ ******************************************************************************/
+
+/// Tonal scale modeled after Atom's One Dark neutral palette.
+$dark-accent-palette: map.merge(
+  mat.$azure-palette,
+  (
+    0: #000000,
+    10: #14161a,
+    20: #1c1f24,
+    25: #21252b,
+    30: #282c34,
+    35: #2c313a,
+    40: #282c34,
+    50: #3e4451,
+    60: #5c6370,
+    70: #828997,
+    80: #abb2bf,
+    90: #d7dae0,
+    95: #ebedf0,
+    98: #f6f7f9,
+    99: #fbfbfc,
+    100: #ffffff,
+  )
+);
+
+/// Supported color palette variants mapped to primary and tertiary Material palettes.
+$palette-variants: (
+  'azure': (
+    primary: mat.$azure-palette,
+    tertiary: mat.$blue-palette,
+  ),
+  'cyan': (
+    primary: mat.$cyan-palette,
+    tertiary: mat.$azure-palette,
+  ),
+  'violet': (
+    primary: mat.$violet-palette,
+    tertiary: mat.$azure-palette,
+  ),
+  'orange': (
+    primary: mat.$orange-palette,
+    tertiary: mat.$azure-palette,
+  ),
+  'rose': (
+    primary: mat.$rose-palette,
+    tertiary: mat.$violet-palette,
+  ),
+);
+
+/// Overrides base Material surface and outline tokens with One Dark colors.
+@mixin one-dark-surfaces {
+  --mat-sys-background: #282c34;
+  --mat-sys-surface: #282c34;
+  --mat-sys-surface-dim: #21252b;
+  --mat-sys-surface-bright: #3a3f4b;
+  --mat-sys-on-surface: #dcdfe4;
+  --mat-sys-on-surface-variant: #9da5b4;
+  --mat-sys-outline: #5c6370;
+  --mat-sys-outline-variant: #3e4451;
+}
+
+/// Applies the default neutral One Dark palette tokens.
+///
+/// @param {String} $type Color scheme type (`light` or `dark`).
+@mixin apply-dark-palette($type) {
+  @include apply-app-theme($dark-accent-palette, mat.$azure-palette, $type);
+
+  @if $type == light {
+    --mat-sys-primary: #282c34;
+    --mat-sys-on-primary: #ffffff;
+    --mat-sys-primary-container: #21252b;
+    --mat-sys-on-primary-container: #dcdfe4;
+  } @else {
+    --mat-sys-primary-container: #1c1f24;
+    --mat-sys-on-primary-container: #dcdfe4;
+  }
+}
+
+/*******************************************************************************
+ * Neutral surface containers, panel header hierarchy & theme application
+ ******************************************************************************/
+
+/// Computes stepped neutral surface containers and panel header tokens.
+@mixin neutral-surface-containers {
+  --mat-sys-surface-container-lowest: var(--mat-sys-surface);
+  --mat-sys-surface-container-low: color-mix(
+    in srgb,
+    var(--mat-sys-on-surface) 3%,
+    var(--mat-sys-surface)
+  );
+  --mat-sys-surface-container: color-mix(
+    in srgb,
+    var(--mat-sys-on-surface) 5%,
+    var(--mat-sys-surface)
+  );
+  --mat-sys-surface-container-high: color-mix(
+    in srgb,
+    var(--mat-sys-on-surface) 8%,
+    var(--mat-sys-surface)
+  );
+  --mat-sys-surface-container-highest: color-mix(
+    in srgb,
+    var(--mat-sys-on-surface) 11%,
+    var(--mat-sys-surface)
+  );
+  --mat-sys-outline-variant: color-mix(
+    in srgb,
+    var(--mat-sys-on-surface) 14%,
+    var(--mat-sys-surface)
+  );
+
+  /* Clean neutral subbar surface so active controls stand out without color wash */
+  --app-subbar-surface: var(--mat-sys-surface-container-low);
+
+  /* Elevated structural header surface for side panels and tab bars */
+  --app-panel-header-bg: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 7%,
+    var(--mat-sys-surface-container-high)
+  );
+  --app-panel-header-bg-hover: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 10%,
+    var(--mat-sys-surface-container-highest)
+  );
+  --app-panel-header-border: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 18%,
+    var(--mat-sys-outline-variant)
+  );
+}
+
+/// Applies an Angular Material color theme along with surface, link, selection, and shape tokens.
+///
+/// @param {Map} $primary Primary Material palette.
+/// @param {Map} $tertiary Tertiary Material palette.
+/// @param {String} $type Color scheme type (`light` or `dark`).
+@mixin apply-app-theme($primary, $tertiary, $type) {
+  @include mat.theme(
+    (
+      color: (
+        primary: $primary,
+        tertiary: $tertiary,
+        theme-type: $type,
+      ),
+    )
+  );
+
+  @if $type == dark {
+    @include one-dark-surfaces;
+  }
+
+  --app-link-color: var(--mat-sys-primary);
+  --app-link-color-hover: color-mix(in srgb, var(--mat-sys-primary) 82%, var(--mat-sys-on-surface));
+
+  @include neutral-surface-containers;
+  @include app-selection-tokens($type);
+  @include app-corner-tokens;
+}
+
+/// Emits the default palette and `[data-palette]` attribute selectors for a given color scheme.
+///
+/// @param {String} $type Color scheme type (`light` or `dark`).
+@mixin apply-palette-variants($type) {
+  /* Default palette: dark */
+  @include apply-dark-palette($type);
+
+  &[data-palette='dark'] {
+    @include apply-dark-palette($type);
+  }
+
+  @each $name, $config in $palette-variants {
+    &[data-palette='#{$name}'] {
+      @include apply-app-theme(map.get($config, primary), map.get($config, tertiary), $type);
+    }
+  }
+}

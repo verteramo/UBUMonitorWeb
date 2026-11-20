@@ -1,12 +1,13 @@
 <!--
- * This file is part of UBUMonitorWeb.
- *
- * @author Marcelo Verteramo Pérsico
- -->
+  This file is part of UBUMonitorWeb.
+
+  @author Marcelo Verteramo Pérsico
+-->
 
 <header>
   <app-navbar
     [user]="session.currentUser()"
+    [sidebarOpen]="store.sidenavOpened()"
     (changeCourse)="session.clearCourse()"
     (logout)="session.logout()"
     (toggleSidebar)="drawer.toggle()"
@@ -25,7 +26,7 @@
     >
       <mat-accordion [multi]="true">
         @if (store.isPanelVisible('participants')) {
-          <app-participant-panel
+          <app-participants-panel
             [expanded]="store.isPanelExpanded('participants')"
             (expandedChange)="store.setPanelExpanded('participants', $event)"
           />

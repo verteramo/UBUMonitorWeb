@@ -10,7 +10,7 @@ import { CalendarEvent } from '@core/models/calendar-event';
 import { Completion } from '@core/models/completion';
 import { Course } from '@core/models/course';
 import { Grade } from '@core/models/grade';
-import { LogEntry } from '@core/models/log-entry';
+import { LogRecord } from '@core/models/log-record';
 import { Participant } from '@core/models/participant';
 import { Section } from '@core/models/section';
 import { defaultIfStatus } from '@core/operators/default-if-status.operator';
@@ -77,13 +77,13 @@ export class CourseService {
   }
 
   /**
-   * Obtiene la lista de logs de un curso determinado.
+   * Obtiene la lista de registros de log de un curso determinado.
    *
    * @param id ID del curso.
-   * @returns Respuesta del endpoint que contiene las entradas de logs, y componentes y eventos disponibles.
+   * @returns Respuesta del endpoint que contiene los registros de log, y componentes y eventos disponibles.
    */
-  getLogs(id: number): Observable<LogEntry[]> {
-    return this.getData<LogEntry[]>(`${id}/logs`, []);
+  getLogRecords(id: number): Observable<LogRecord[]> {
+    return this.getData<LogRecord[]>(`${id}/logs`, []);
   }
 
   /**

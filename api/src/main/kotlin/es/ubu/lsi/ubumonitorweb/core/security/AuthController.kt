@@ -6,6 +6,8 @@
 
 package es.ubu.lsi.ubumonitorweb.core.security
 
+import es.ubu.lsi.ubumonitorweb.core.locale.I18nService
+import es.ubu.lsi.ubumonitorweb.core.locale.Message
 import es.ubu.lsi.ubumonitorweb.domain.SiteConfig
 import es.ubu.lsi.ubumonitorweb.domain.User
 import jakarta.servlet.http.HttpServletRequest
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
 
 /**
  * REST controller for managing user authentication lifecycles and HTTP sessions.
@@ -35,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/auth")
 class AuthController(
+  private val i18n: I18nService,
   private val authService: AuthService,
   private val siteService: SiteService,
   private val securityContextService: SecurityContextService,
@@ -105,17 +109,32 @@ class AuthController(
     request: HttpServletRequest,
     response: HttpServletResponse,
     @RequestBody ssoToken: SsoTokenLoginRequest,
-  ): User =
-    authService
-      .authenticate(
-        PreAuthenticatedAuthenticationToken(
-          ssoToken.token,
-          siteService.passport,
-        ),
-      ).let { (user, keyring) ->
-        securityContextService.create(user, keyring, request, response)
-        user
-      }
+  ): User {
+    val passport =
+      siteService.passport
+        ?: throw ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          i18n(Message.ERROR_AUTH_PASSPORT_MISSING),
+        )
+
+    request.setAttribute("Site", passport.url)
+
+    val user =
+      authService
+        .authenticate(
+          PreAuthenticatedAuthenticationToken(
+            ssoToken.token,
+            siteService.passport,
+          ),
+        ).let { (user, keyring) ->
+          securityContextService.create(user, keyring, request, response)
+          user
+        }
+
+    siteService.passport = null
+
+    return user
+  }
 
   /**
    * Clears the local cookie store and invalidates the current HTTP security context.

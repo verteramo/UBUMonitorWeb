@@ -15,15 +15,17 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Course } from '@core/models/course';
 import { User } from '@core/models/user';
 import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
 
-/** Dashboard statusbar component. */
+/**
+ * Dashboard statusbar component.
+ */
 @Component({
   selector: 'app-statusbar',
-  standalone: true,
-  imports: [MatIconModule, MatButtonModule, TimeAgoPipe],
+  imports: [MatIconModule, MatButtonModule, MatTooltipModule, TimeAgoPipe],
   host: {
     class: 'primary-container-surface',
   },
@@ -33,7 +35,7 @@ import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      height: 28px;
+      height: var(--app-statusbar-height);
       padding: 0 12px;
       overflow: hidden;
       font-size: 12px;
@@ -41,13 +43,8 @@ import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
       flex: 0 0 auto;
       position: relative;
       z-index: 20;
-      background-color: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-      border-top: 1px solid
-        color-mix(in srgb, var(--mat-sys-on-primary-container) 24%, var(--mat-sys-outline) 50%);
-      box-shadow:
-        inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent),
-        0 -1px 3px rgba(0, 0, 0, 0.1);
+      border-top: 1px solid var(--app-chrome-border);
+      box-shadow: var(--app-shadow);
 
       --mat-icon-button-state-layer-size: 24px;
       --mat-icon-button-icon-size: 16px;
@@ -86,7 +83,7 @@ import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
     .separator {
       flex-shrink: 0;
       user-select: none;
-      color: color-mix(in srgb, var(--mat-sys-on-primary-container) 35%, transparent);
+      color: var(--app-chrome-divider);
     }
 
     a[matButton],
@@ -107,7 +104,7 @@ import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
         overflow: hidden;
         font-size: 12px;
         line-height: 22px;
-        border-radius: var(--app-radius-sm, 4px);
+        border-radius: var(--app-radius-sm);
 
         .mdc-button__label {
           display: block;
@@ -151,64 +148,81 @@ import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
         <a
           matButton
           target="_blank"
+          rel="noopener noreferrer"
           [href]="user().siteUrl"
-          [title]="user().siteName + (user().siteRelease ? ' — ' + user().siteRelease : '')"
+          [attr.aria-label]="
+            user().siteName + (user().siteRelease ? ' — ' + user().siteRelease : '')
+          "
         >
           {{ user().siteName }}
         </a>
       </span>
-      <span class="separator">|</span>
-      <span class="status-text" [title]="course().category">{{ course().category }}</span>
-      <span class="separator">|</span>
-      <span class="status-text" [title]="course().name">{{ course().name }}</span>
+      <span class="separator" aria-hidden="true">|</span>
+      <span class="status-text" [attr.aria-label]="course().category">{{ course().category }}</span>
+      <span class="separator" aria-hidden="true">|</span>
+      <span class="status-text" [attr.aria-label]="course().name">{{ course().name }}</span>
     </div>
 
     <div class="status-right">
-      <span>Last update: {{ lastUpdate() | timeAgo }}</span>
+      <span i18n>Last update: {{ lastUpdate() | timeAgo }}</span>
 
-      <button matIconButton (click)="refresh.emit()" i18n-title title="Update">
-        <mat-icon>sync</mat-icon>
+      <button
+        matIconButton
+        type="button"
+        (click)="refresh.emit()"
+        i18n-matTooltip
+        matTooltip="Refresh"
+        i18n-aria-label
+        aria-label="Refresh"
+      >
+        <mat-icon aria-hidden="true">sync</mat-icon>
       </button>
 
-      <span class="separator">|</span>
+      <span class="separator" aria-hidden="true">|</span>
 
       <a
         matIconButton
         target="_blank"
-        i18n-title
-        title="User manual"
+        rel="noopener noreferrer"
+        i18n-matTooltip
+        matTooltip="User manual"
+        i18n-aria-label
+        aria-label="User manual"
         href="https://ubumonitordocs.readthedocs.io/es/latest/"
       >
-        <mat-icon>menu_book</mat-icon>
+        <mat-icon aria-hidden="true">menu_book</mat-icon>
       </a>
 
       <a
         matIconButton
         target="_blank"
-        i18n-title
-        title="Repository"
+        rel="noopener noreferrer"
+        i18n-matTooltip
+        matTooltip="Repository"
+        i18n-aria-label
+        aria-label="Repository"
         href="https://github.com/verteramo/UBUMonitorWeb"
       >
-        <mat-icon>code</mat-icon>
+        <mat-icon aria-hidden="true">code</mat-icon>
       </a>
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StatusbarComponent {
-  private destroyRef = inject(DestroyRef);
+  private readonly destroyRef = inject(DestroyRef);
 
-  /** Moodle login platform. */
-  user = input.required<User>();
+  /** Authenticated Moodle user context. */
+  readonly user = input.required<User>();
 
-  /** Selected course. */
-  course = input.required<Course>();
+  /** Selected course context. */
+  readonly course = input.required<Course>();
 
-  /** Refresh event. */
-  refresh = output<void>();
+  /** Dataset refresh event. */
+  readonly refresh = output<void>();
 
   /** Last update timestamp. */
-  protected lastUpdate = signal(Date.now());
+  protected readonly lastUpdate = signal(Date.now());
 
   constructor() {
     const timer = setInterval(() => {

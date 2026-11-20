@@ -4,6 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+import { withStorage } from '@core/stores/features/storage.feature';
 import { withPanels, withTabs } from '@core/stores/features/tab.feature';
 import { patchState, signalStore, withHooks, withMethods, withState } from '@ngrx/signals';
 
@@ -40,4 +41,5 @@ export const DashboardStore = signalStore(
       store.setPanelExpanded('metrics', true);
     },
   }),
+  withStorage(sessionStorage, 'dashboard'),
 );

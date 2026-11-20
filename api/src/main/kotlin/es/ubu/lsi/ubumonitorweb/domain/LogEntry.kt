@@ -6,12 +6,10 @@
 
 package es.ubu.lsi.ubumonitorweb.domain
 
-import java.time.ZonedDateTime
-
 /**
  * Domain model for representing a parsed Moodle activity log record.
  *
- * @property datetime timestamp of the logged event adjusted to the target timezone.
+ * @property timestamp Unix epoch timestamp in seconds of the logged event.
  * @property component Moodle component or plugin that emitted the log event.
  * @property event human-readable name of the logged event.
  * @property origin request origin source (e.g., `web`, `ws`, `cli`, `restore`).
@@ -19,7 +17,7 @@ import java.time.ZonedDateTime
  * @property attributes structured key-value attributes extracted from the log description.
  */
 data class LogEntry(
-  val datetime: ZonedDateTime,
+  val timestamp: Long,
   val component: String,
   val event: String,
   val origin: String,

@@ -1,38 +1,121 @@
-import { Component, input } from '@angular/core';
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
 
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  numberAttribute,
+} from '@angular/core';
+
+/**
+ * Fallback image asset displayed when no profile picture is provided or the image fails to load.
+ */
+const DEFAULT_USER_AVATAR = 'user_blank.png';
+
+/**
+ * Contract accepted by {@link AvatarComponent}.
+ */
 export type AvatarData = {
   picture?: string | null;
   fullName: string;
 };
 
+/**
+ * Reusable avatar component displaying a user or participant profile picture with
+ * configurable size, circular or square framing, shimmer loading state, and fallback image.
+ */
 @Component({
   selector: 'app-avatar',
-  standalone: true,
   host: {
+    class: 'app-image-frame',
+    '[class.square]': 'square()',
     '[style.width.px]': 'size()',
     '[style.height.px]': 'size()',
   },
   styles: `
     :host {
-      display: flex;
-      box-sizing: border-box;
       border-radius: 50%;
-      border: 1px solid var(--mat-sys-outline, #79747e);
-      background-color: var(--mat-sys-surface-container, #fff);
-      overflow: hidden;
-      flex-shrink: 0;
+      background-color: var(--mat-sys-surface-container-high);
+      border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 45%, transparent);
+      box-sizing: border-box;
+
+      &.square {
+        border-radius: var(--app-radius-sm);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
     }
 
-    img {
+    .frame-img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      display: block;
+      border-radius: inherit;
     }
   `,
-  template: ` <img [src]="data().picture || 'user_blank.png'" [alt]="data().fullName" /> `,
+  template: `
+    <img
+      class="frame-img"
+      [class.loaded]="loaded()"
+      [src]="resolvedSrc()"
+      [alt]="data().fullName"
+      (load)="loaded.set(true)"
+      (error)="onError()"
+    />
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AvatarComponent {
-  data = input.required<AvatarData>();
-  size = input<number>(32);
+  /**
+   * User or participant entity providing `fullName` and optional `picture` URL.
+   */
+  readonly data = input.required<AvatarData>();
+
+  /**
+   * Width and height of the avatar frame in pixels.
+   */
+  readonly size = input(32, { transform: numberAttribute });
+
+  /**
+   * Renders the avatar with a rounded-square frame instead of a circle when `true`.
+   */
+  readonly square = input(false, { transform: booleanAttribute });
+
+  /**
+   * Resolved initial image URL from {@link data}, defaulting to {@link DEFAULT_USER_AVATAR}.
+   */
+  protected readonly initialSrc = computed(
+    () => this.data().picture?.trim() || DEFAULT_USER_AVATAR,
+  );
+
+  /**
+   * Active image source URL, automatically reset when {@link initialSrc} changes and
+   * falling back to {@link DEFAULT_USER_AVATAR} on load error.
+   */
+  protected readonly resolvedSrc = linkedSignal(() => this.initialSrc());
+
+  /**
+   * Tracks whether the current {@link resolvedSrc} has finished loading.
+   */
+  protected readonly loaded = linkedSignal({
+    source: () => this.resolvedSrc(),
+    computation: () => false,
+  });
+
+  /**
+   * Switches to {@link DEFAULT_USER_AVATAR} when the remote profile picture fails to load.
+   */
+  protected onError(): void {
+    if (this.resolvedSrc() !== DEFAULT_USER_AVATAR) {
+      this.resolvedSrc.set(DEFAULT_USER_AVATAR);
+    } else {
+      this.loaded.set(true);
+    }
+  }
 }

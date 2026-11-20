@@ -92,9 +92,10 @@ class SiteService(
    */
   private val MoodlePublicConfig.maintenanceMessage: String?
     get() =
-      maintenancemessage.takeIf {
-        it.isNotBlank() && loginStatus == LoginStatus.MAINTENANCE
-      }
+      maintenancemessage
+//      maintenancemessage.takeIf {
+//        it.isNotBlank() && loginStatus == LoginStatus.MAINTENANCE
+//      }
 
   /**
    * Maps this [MoodlePublicConfig] DTO into a domain [SiteConfig].

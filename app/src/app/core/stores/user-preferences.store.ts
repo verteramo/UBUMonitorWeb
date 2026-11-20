@@ -1,65 +1,66 @@
 /*
- * This file is part of UBUMonitorWeb.
+ * Este fichero forma parte de UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
-import { computed, inject } from '@angular/core';
+import { inject } from '@angular/core';
 import { SessionService } from '@core/services/session.service';
-import { Palette, Theme, ThemeCycle } from '@core/utils/style.utils';
-import { patchState, signalStore, withComputed, withFeature, withMethods } from '@ngrx/signals';
+import {
+  stylingInitialState,
+  StylingState,
+  withStyling,
+} from '@core/stores/features/styling.feature';
+import { signalStore, withFeature, withState } from '@ngrx/signals';
 import { withRemoteStorage } from './features/remote-storage.feature';
 import { withSetters } from './features/setters.feature';
 
 /**
- * User preferences key.
+ * User preferences storage key.
  */
 const KEY = 'user-preferences';
 
 /**
- * User preferences state properties.
+ * State slice specific to user preferences beyond shared `StylingState`.
  */
-export type UserPreferencesState = {
-  theme: Theme;
-  palette: Palette;
+type UserSpecificState = {
   language: string;
 };
 
 /**
- * User preferences initial state.
+ * Complete persisted user preferences state.
  */
-const initialState: UserPreferencesState = {
-  theme: 'system',
-  palette: 'dark',
+export type UserPreferencesState = StylingState & UserSpecificState;
+
+/**
+ * Default state slice specific to user preferences.
+ */
+const specificInitialState: UserSpecificState = {
   language: 'en',
 };
 
 /**
- * User preferences state store.
+ * User preferences state store, composing `withStyling` with user-specific settings
+ * and persisting changes independently per authenticated user.
  */
 export const UserPreferencesStore = signalStore(
   { providedIn: 'root' },
+
+  withStyling(),
+
+  withState<UserSpecificState>(specificInitialState),
+
   withFeature(() => {
     const sessionService = inject(SessionService);
 
     return withRemoteStorage({
-      initialState,
+      initialState: { ...stylingInitialState, ...specificInitialState },
       storage: sessionStorage,
       key: KEY,
       load: () => sessionService.getPreferences<UserPreferencesState>(),
       save: (state) => sessionService.setPreferences(state).subscribe(),
     });
   }),
-  withComputed(({ theme }) => ({
-    nextTheme: computed(() => ThemeCycle[theme()]),
-  })),
-  withMethods((store) => ({
-    /**
-     * Cycles to the next theme.
-     */
-    toggleTheme(): void {
-      patchState(store, { theme: store.nextTheme() });
-    },
-  })),
-  withSetters(initialState),
+
+  withSetters(specificInitialState),
 );

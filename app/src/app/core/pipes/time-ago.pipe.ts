@@ -1,3 +1,9 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
 import { Pipe, PipeTransform } from '@angular/core';
 
 const MINUTE_MS = 60 * 1000;
@@ -11,18 +17,24 @@ const DAY_MS = 24 * HOUR_MS;
 export class TimeAgoPipe implements PipeTransform {
   transform(value: number | null): string {
     if (value) {
-      const diff = new Date().getTime() - value * 1000;
+      const diff = Date.now() - value * 1000;
 
-      switch (true) {
-        case diff >= DAY_MS:
-          return $localize`${Math.floor(diff / DAY_MS)} days`;
-        case diff >= HOUR_MS:
-          return $localize`${Math.floor(diff / HOUR_MS)} hours`;
-        case diff >= MINUTE_MS:
-          return $localize`${Math.floor(diff / MINUTE_MS)} minutes`;
-        default:
-          return $localize`Just now`;
+      if (diff >= DAY_MS) {
+        const days = Math.floor(diff / DAY_MS);
+        return days === 1 ? $localize`1 day` : $localize`${days} days`;
       }
+
+      if (diff >= HOUR_MS) {
+        const hours = Math.floor(diff / HOUR_MS);
+        return hours === 1 ? $localize`1 hour` : $localize`${hours} hours`;
+      }
+
+      if (diff >= MINUTE_MS) {
+        const minutes = Math.floor(diff / MINUTE_MS);
+        return minutes === 1 ? $localize`1 minute` : $localize`${minutes} minutes`;
+      }
+
+      return $localize`Just now`;
     }
 
     return $localize`Never`;

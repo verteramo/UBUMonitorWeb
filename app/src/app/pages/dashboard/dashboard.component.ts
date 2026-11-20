@@ -16,7 +16,7 @@ import { VisualAnalysisComponent } from './main/visual-analysis/visual-analysis.
 import { NavbarComponent } from './navbar.component';
 import { PreferencesComponent } from './preferences.component';
 import { MetricsPanelComponent } from './sidenav/metrics/metrics-panel.component';
-import { ParticipantPanelComponent } from './sidenav/participants/participant-panel.component';
+import { ParticipantsPanelComponent } from './sidenav/participants/participants-panel.component';
 import { StatusbarComponent } from './statusbar.component';
 
 /**
@@ -31,7 +31,7 @@ import { StatusbarComponent } from './statusbar.component';
     MatSidenavModule,
     MatExpansionModule,
     MatTabsModule,
-    ParticipantPanelComponent,
+    ParticipantsPanelComponent,
     VisualAnalysisComponent,
     MetricsPanelComponent,
   ],

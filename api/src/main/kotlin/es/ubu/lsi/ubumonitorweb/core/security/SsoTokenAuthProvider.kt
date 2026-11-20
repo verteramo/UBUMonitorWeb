@@ -56,11 +56,7 @@ class SsoTokenAuthProvider(
   override fun authenticate(authentication: Authentication): Authentication {
     logger.info { "Starting SSO token authentication" }
 
-    val passport =
-      authentication.credentials as Passport? ?: throw PreAuthenticatedCredentialsNotFoundException(
-        i18n(Message.ERROR_AUTH_PASSPORT_MISSING),
-      )
-
+    val passport = authentication.credentials as Passport
     val token = authentication.principal as String
 
     val (signature, moodleToken) =

@@ -1,215 +1,369 @@
 <!--
-This file is part of UBUMonitorWeb.
+  This file is part of UBUMonitorWeb.
 
-@author Marcelo Verteramo Pérsico.
+  @author Marcelo Verteramo Pérsico
 -->
 
 <div class="container">
-  <header>
-    <div class="user-info">
-      <h1 i18n>Course selection</h1>
-      <h2>{{ session.currentUser().fullName }}</h2>
-      <a [href]="session.currentUser().siteUrl" target="_blank">
-        {{ session.currentUser().siteName }}
-        <mat-icon inline="true">open_in_new</mat-icon>
-      </a>
+  <!-- Top application bar with appearance toggle, refresh, and logout actions -->
+  <header class="primary-container-surface">
+    <div class="header-title">
+      <mat-icon class="header-icon" aria-hidden="true">school</mat-icon>
+      <h1 class="app-display-title" i18n>Course selection</h1>
     </div>
 
     <nav>
       <app-appearance-toggle />
-      <button matIconButton (click)="store.refresh()" i18n-title title="Refresh">
-        <mat-icon>refresh</mat-icon>
+
+      <span class="nav-divider" aria-hidden="true"></span>
+
+      <button
+        matIconButton
+        type="button"
+        [disabled]="store.courses.isLoading()"
+        (click)="store.refresh()"
+        matTooltip="Refresh"
+        i18n-matTooltip
+        i18n-aria-label
+        aria-label="Refresh"
+      >
+        <mat-icon aria-hidden="true">refresh</mat-icon>
       </button>
-      <button matIconButton (click)="session.logout()" i18n-title title="Logout">
-        <mat-icon>logout</mat-icon>
+      <button
+        matIconButton
+        type="button"
+        (click)="session.logout()"
+        matTooltip="Logout"
+        i18n-matTooltip
+        i18n-aria-label
+        aria-label="Logout"
+      >
+        <mat-icon aria-hidden="true">logout</mat-icon>
       </button>
     </nav>
   </header>
 
+  @let user = session.currentUser();
+  <!-- Authenticated user profile and Moodle site link bar -->
+  <section class="user-bar">
+    <app-avatar [data]="user" [size]="44" square />
+
+    <div class="user-details">
+      <h2>{{ user.fullName }}</h2>
+      <a [href]="user.siteUrl" target="_blank" rel="noopener noreferrer">
+        <span>{{ user.siteName }}</span>
+        <mat-icon aria-hidden="true">open_in_new</mat-icon>
+      </a>
+    </div>
+  </section>
+
   <form novalidate (submit)="onSubmit($event)">
     <main>
-      <!-- Barra de filtros compacta con el buscador a la izquierda -->
+      <!-- Compact filter toolbar with fixed control dimensions -->
       <div class="filter-toolbar">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
+        <div
+          class="app-icon-group classification-chip"
+          role="group"
+          i18n-aria-label
+          aria-label="Filter by"
+        >
+          @for (option of classificationOptions; track option) {
+            @let active = isClassificationActive(option);
+            <button
+              type="button"
+              class="classification-toggle"
+              [class.active]="active"
+              [attr.aria-pressed]="active"
+              [matTooltip]="classifications.get(option) ?? ''"
+              [attr.aria-label]="classifications.get(option) ?? ''"
+              (click)="store.toggleClassification(option)"
+            >
+              <mat-icon aria-hidden="true">{{ classificationIcons[option] }}</mat-icon>
+            </button>
+          }
+        </div>
+
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="app-compact-field search-field"
+        >
           <input
             matInput
             i18n-placeholder
             placeholder="Filter courses..."
             [formField]="form.term"
           />
-          <mat-icon matSuffix>search</mat-icon>
+          @if (store.model().term) {
+            <button
+              matSuffix
+              matIconButton
+              type="button"
+              class="clear-search-btn"
+              matTooltip="Clear"
+              i18n-matTooltip
+              i18n-aria-label
+              aria-label="Clear search"
+              (click)="store.clearTerm()"
+            >
+              <mat-icon aria-hidden="true">close</mat-icon>
+            </button>
+          } @else {
+            <span matSuffix class="search-suffix-icon" aria-hidden="true">
+              <mat-icon aria-hidden="true">search</mat-icon>
+            </span>
+          }
         </mat-form-field>
 
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-select">
-          <mat-label i18n>Filter by</mat-label>
-          <mat-select
-            [value]="form.classification().controlValue()"
-            (selectionChange)="store.setClassification($event.value)"
-          >
-            @for (entry of classifications.entries(); track entry[0]) {
-              <mat-option [value]="entry[0]" i18n>{{ entry[1] }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date-field">
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="app-compact-field date-field"
+        >
           <mat-label i18n>Start date</mat-label>
           <input
             matInput
-            type="date"
-            [disabled]="form.classification().controlValue() !== 'custom'"
-            [value]="form.customStartDate().controlValue() ?? ''"
-            (input)="store.setCustomStartDate($any($event.target).value)"
+            [matDatepicker]="startPicker"
+            [max]="store.model().endDate"
+            [value]="store.model().startDate"
+            (dateChange)="store.setStartDate($event.value)"
           />
+          <mat-datepicker-toggle matIconSuffix [for]="startPicker" />
+          <mat-datepicker #startPicker panelClass="compact-datepicker-panel" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date-field">
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="app-compact-field date-field"
+        >
           <mat-label i18n>End date</mat-label>
           <input
             matInput
-            type="date"
-            [disabled]="form.classification().controlValue() !== 'custom'"
-            [value]="form.customEndDate().controlValue() ?? ''"
-            (input)="store.setCustomEndDate($any($event.target).value)"
+            [matDatepicker]="endPicker"
+            [min]="store.model().startDate"
+            [value]="store.model().endDate"
+            (dateChange)="store.setEndDate($event.value)"
           />
+          <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
+          <mat-datepicker #endPicker panelClass="compact-datepicker-panel" />
         </mat-form-field>
+
+        <app-badge
+          class="toolbar-badge"
+          [class.filters-active]="store.hasActiveFilters()"
+          [value]="store.filteredCourses().length"
+          [total]="store.courses.value().length"
+          [icon]="store.hasActiveFilters() ? 'filter_alt' : 'filter_alt_off'"
+          [accent]="store.hasActiveFilters()"
+          [width]="82"
+          [height]="36"
+          [fontSize]="11.5"
+          matTooltip="Matching courses"
+          i18n-matTooltip
+          i18n-aria-label
+          aria-label="Matching courses"
+        />
       </div>
 
-      @if (store.courses.isLoading()) {
-        <app-progress-spinner i18n>Loading courses...</app-progress-spinner>
-      } @else {
-        <div class="table-container">
-          @if (store.filteredCourses().length > 0) {
-            <table
-              mat-table
-              matSort
-              [matSortActive]="store.model().sort.active"
-              [matSortDirection]="store.model().sort.direction"
-              [dataSource]="store.filteredCourses()"
-              (matSortChange)="store.setSort($event)"
+      @let isLoading = store.courses.isLoading();
+      @let isEmpty = !isLoading && store.filteredCourses().length === 0;
+      <!-- Sortable courses table with loading and empty states -->
+      <div class="table-container" [class.is-empty]="isLoading || isEmpty">
+        <table
+          mat-table
+          matSort
+          [matSortDisabled]="isLoading"
+          [matSortActive]="store.model().sort.active"
+          [matSortDirection]="store.model().sort.direction"
+          [dataSource]="isLoading ? [] : store.filteredCourses()"
+          (matSortChange)="store.setSort($event)"
+        >
+          <!-- Radio selection column -->
+          <ng-container matColumnDef="select">
+            <th mat-header-cell *matHeaderCellDef class="col-select"></th>
+            <td mat-cell *matCellDef="let course" class="col-select">
+              <mat-radio-button
+                [value]="course.id"
+                [checked]="store.model().courseId === course.id"
+                (click)="$event.stopPropagation()"
+                (change)="store.setCourseId(course.id)"
+              />
+            </td>
+          </ng-container>
+
+          <!-- Favourites star indicator column -->
+          <ng-container matColumnDef="favourite">
+            <th mat-header-cell *matHeaderCellDef class="col-favourite">
+              <mat-icon class="header-star-icon" aria-hidden="true">star</mat-icon>
+            </th>
+            <td mat-cell *matCellDef="let course" class="col-favourite">
+              @if (course.isFavourite) {
+                <mat-icon class="star-favourite" aria-hidden="true">star</mat-icon>
+              }
+            </td>
+          </ng-container>
+
+          <!-- Course title and temporal status badge -->
+          <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-name" i18n>Course</th>
+            <td mat-cell *matCellDef="let course" class="col-name">
+              <div class="course-name-cell">
+                <span class="course-title" [matTooltip]="course.name">{{ course.name }}</span>
+                @let status = getStatus(course);
+                <span class="status-badge" [class]="status">{{ status }}</span>
+              </div>
+            </td>
+          </ng-container>
+
+          <!-- Course category column -->
+          <ng-container matColumnDef="category">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-category" i18n>
+              Category
+            </th>
+            <td
+              mat-cell
+              *matCellDef="let course"
+              class="col-category"
+              [matTooltip]="course.category"
             >
-              <!-- Columna de selección -->
-              <ng-container matColumnDef="select">
-                <th mat-header-cell *matHeaderCellDef class="col-select"></th>
-                <td mat-cell *matCellDef="let course" class="col-select">
-                  <mat-radio-button
-                    [value]="course.id"
-                    [checked]="form.courseId().controlValue() === course.id"
-                    (change)="store.setCourseId(course.id)"
-                  ></mat-radio-button>
-                </td>
-              </ng-container>
+              {{ course.category }}
+            </td>
+          </ng-container>
 
-              <!-- Columna de favorito (estrella amarilla condicional) -->
-              <ng-container matColumnDef="favorite">
-                <th mat-header-cell *matHeaderCellDef class="col-favorite"></th>
-                <td mat-cell *matCellDef="let course" class="col-favorite">
-                  @if (course.isFavourite) {
-                    <mat-icon class="star-favourite">star</mat-icon>
-                  }
-                </td>
-              </ng-container>
+          <!-- Last access column -->
+          <ng-container matColumnDef="lastAccess">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-last-access" i18n>
+              Last access
+            </th>
+            <td
+              mat-cell
+              *matCellDef="let course"
+              class="col-last-access"
+              [matTooltip]="course.lastAccessTs | timeAgo"
+            >
+              {{ course.lastAccessTs | timeAgo }}
+            </td>
+          </ng-container>
 
-              <!-- Columna de nombre del curso + icono de guardados + etiqueta de estado -->
-              <ng-container matColumnDef="name">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header i18n>Course</th>
-                <td mat-cell *matCellDef="let course">
-                  <div class="course-name-cell">
-                    <span class="course-title">{{ course.name }}</span>
-                    @if (getSnapshots(course).length > 0) {
-                      <mat-icon
-                        class="saved-icon"
-                        [matTooltip]="getSavedTooltip(getSnapshots(course).length)"
-                        matTooltipPosition="above"
-                      >
-                        save
-                      </mat-icon>
-                    }
-                    <span class="status-badge {{ getStatus(course) }}">{{
-                      getStatus(course)
-                    }}</span>
-                  </div>
-                </td>
-              </ng-container>
+          <!-- Start date column -->
+          <ng-container matColumnDef="startDate">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-date" i18n>
+              Start date
+            </th>
+            <td
+              mat-cell
+              *matCellDef="let course"
+              class="col-date"
+              [matTooltip]="
+                course.startDateTs ? (course.startDateTs * 1000 | date: 'yyyy/MM/dd') : '-'
+              "
+            >
+              @if (course.startDateTs) {
+                {{ course.startDateTs * 1000 | date: 'yyyy/MM/dd' }}
+              } @else {
+                -
+              }
+            </td>
+          </ng-container>
 
-              <!-- Columna de categoría -->
-              <ng-container matColumnDef="category">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header i18n>Category</th>
-                <td mat-cell *matCellDef="let course">{{ course.category }}</td>
-              </ng-container>
+          <!-- End date column -->
+          <ng-container matColumnDef="endDate">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-date" i18n>
+              End date
+            </th>
+            <td
+              mat-cell
+              *matCellDef="let course"
+              class="col-date"
+              [matTooltip]="course.endDateTs ? (course.endDateTs * 1000 | date: 'yyyy/MM/dd') : '-'"
+            >
+              @if (course.endDateTs) {
+                {{ course.endDateTs * 1000 | date: 'yyyy/MM/dd' }}
+              } @else {
+                -
+              }
+            </td>
+          </ng-container>
 
-              <!-- Columna de último acceso -->
-              <ng-container matColumnDef="lastAccess">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header i18n>Last access</th>
-                <td mat-cell *matCellDef="let course">{{ course.lastAccessTs | timeAgo }}</td>
-              </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr
+            mat-row
+            *matRowDef="let row; columns: columns"
+            class="clickable-row"
+            [class.selected-row]="store.model().courseId === row.id"
+            (click)="store.setCourseId(row.id)"
+          ></tr>
+        </table>
 
-              <!-- Columna de fecha de inicio -->
-              <ng-container matColumnDef="startDate">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header i18n>Start date</th>
-                <td mat-cell *matCellDef="let course">
-                  @if (course.startDateTs) {
-                    {{ course.startDateTs * 1000 | date: 'mediumDate' }}
-                  } @else {
-                    -
-                  }
-                </td>
-              </ng-container>
-
-              <!-- Columna de fecha de fin -->
-              <ng-container matColumnDef="endDate">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header i18n>End date</th>
-                <td mat-cell *matCellDef="let course">
-                  @if (course.endDateTs) {
-                    {{ course.endDateTs * 1000 | date: 'mediumDate' }}
-                  } @else {
-                    -
-                  }
-                </td>
-              </ng-container>
-
-              <tr mat-header-row *matHeaderRowDef="columns"></tr>
-              <tr
-                mat-row
-                *matRowDef="let row; columns: columns"
-                (click)="store.setCourseId(row.id)"
-                class="clickable-row"
-              ></tr>
-            </table>
-          } @else {
-            <div class="empty-state" i18n>There are no courses available for this selection.</div>
-          }
-        </div>
-      }
+        @if (isLoading) {
+          <div class="empty-state">
+            <mat-progress-spinner diameter="28" mode="indeterminate" />
+            <p i18n>Loading courses...</p>
+          </div>
+        } @else if (isEmpty) {
+          <div class="empty-state">
+            <mat-icon class="empty-icon" aria-hidden="true">
+              {{ store.hasActiveFilters() ? 'filter_list_off' : 'school' }}
+            </mat-icon>
+            <p i18n>There are no courses available for this selection.</p>
+          </div>
+        }
+      </div>
     </main>
 
+    <!-- Bottom summary bar with selected course info, saved state selector, and submit CTA -->
     <footer>
-      <div class="snapshot-selector">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="snapshot-field">
+      @let selected = store.selectedCourse();
+      <div class="selected-summary">
+        @if (selected) {
+          <div class="selected-content">
+            <span class="app-eyebrow-label" i18n>Selection</span>
+            @if (selected.category) {
+              <div class="summary-line" [matTooltip]="selected.category">
+                {{ selected.category }}
+              </div>
+            }
+            <div class="summary-line strong" [matTooltip]="selected.name">
+              {{ selected.name }}
+            </div>
+          </div>
+          <span class="footer-divider" aria-hidden="true"></span>
+        }
+      </div>
+
+      <div class="footer-actions">
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="app-compact-field snapshot-field"
+        >
           <mat-label i18n>Saved state</mat-label>
           <mat-select
             [value]="selectedSnapshotId()"
             (selectionChange)="selectedSnapshotId.set($event.value)"
-            [disabled]="!store.selectedCourse() || availableSnapshots().length === 0"
+            disabled
           >
             <mat-option [value]="null" i18n>Live (Moodle)</mat-option>
-            @for (snapshot of availableSnapshots(); track snapshot.id) {
-              <mat-option [value]="snapshot.id">
-                {{ snapshot.label }} ({{ snapshot.createdAt | date: 'short' }})
-              </mat-option>
-            }
           </mat-select>
         </mat-form-field>
-      </div>
 
-      <button
-        mat-flat-button
-        color="primary"
-        [disabled]="form.courseId().controlValue() === null"
-        i18n
-      >
-        Select
-      </button>
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          [disabled]="!store.canProceed() || store.courses.isLoading()"
+        >
+          <span class="btn-inner">
+            <span class="btn-label" [class.is-loading]="store.courses.isLoading()" i18n
+              >Select</span
+            >
+            @if (store.courses.isLoading()) {
+              <mat-progress-spinner class="btn-spinner" diameter="18" mode="indeterminate" />
+            }
+          </span>
+        </button>
+      </div>
     </footer>
   </form>
 </div>

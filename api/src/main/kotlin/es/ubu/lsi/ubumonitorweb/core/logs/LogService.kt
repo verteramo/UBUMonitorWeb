@@ -19,6 +19,7 @@ import tools.jackson.dataformat.csv.CsvSchema
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.regex.Pattern
 
 /**
@@ -78,7 +79,7 @@ class LogService(
   /**
    * Formatter for parsing Moodle log timestamp strings.
    */
-  private val dateTimeFormatter = DateTimeFormatter.ofPattern("d/MM/yy, HH:mm[:ss]")
+  private val dateTimeFormatter = DateTimeFormatter.ofPattern("d/M/yy, H:mm[:ss]", Locale.ROOT)
 
   /**
    * Resolves structured attributes for this Moodle log entry, recording statistics if unmapped.
@@ -106,15 +107,15 @@ class LogService(
   /**
    * Converts this Moodle log entry into a domain [LogEntry].
    *
-   * @param zone target time zone for interpreting the log timestamp.
+   * @param formatter date-time formatter configured with the target time zone.
    * @param attributes extracted structured attributes.
    * @return mapped domain log entry.
    */
   private fun MoodleLogEntry.toLogEntry(
-    zone: ZoneId,
+    formatter: DateTimeFormatter,
     attributes: Map<String, Any>,
   ) = LogEntry(
-    datetime = ZonedDateTime.parse(time, dateTimeFormatter.withZone(zone)),
+    timestamp = ZonedDateTime.parse(time, formatter).toEpochSecond(),
     component = component,
     event = eventname,
     origin = origin,
@@ -132,11 +133,11 @@ class LogService(
       logger.warn {
         stats.entries.sortedByDescending { it.value.occurrences }.joinToString("\n") { (key, stat) ->
           """
-        |
-        | Event: [$key] (${stat.occurrences} occurrences)
-        | - Description: ${stat.description}
-        | - Templates (${stat.patterns.size}):
-        | ${stat.patterns.joinToString("\n") { it.pattern() }}
+          |
+          | Event: [$key] (${stat.occurrences} occurrences)
+          | - Description: ${stat.description}
+          | - Templates (${stat.patterns.size}):
+          | ${stat.patterns.joinToString("\n") { it.pattern() }}
           """.trimMargin()
         }
       }
@@ -167,12 +168,13 @@ class LogService(
     zone: ZoneId,
   ): List<LogEntry> {
     val stats: MutableStatsMap = mutableMapOf()
+    val formatter = dateTimeFormatter.withZone(zone)
 
     val logEntries =
       logClient
         .getLogs(id)
         .csvToSequence<MoodleLogEntry>()
-        .map { it.toLogEntry(zone, it.resolveAttributes(stats)) }
+        .map { it.toLogEntry(formatter, it.resolveAttributes(stats)) }
         .toList()
 
     logReport(stats)

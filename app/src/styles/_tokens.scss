@@ -1,0 +1,126 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+/*******************************************************************************
+ * Global layout, chrome, and geometry tokens
+ ******************************************************************************/
+
+/// Emits global layout dimensions, surfaces, elevation shadows, borders, and radius tokens.
+@mixin app-global-tokens {
+  --app-radius: 6px;
+  --app-radius-sm: max(2px, calc(var(--app-radius) - 2px));
+  --app-panel-gap: 6px;
+  --app-island-padding: 10px;
+  --app-header-height: 42px;
+  --app-navbar-height: 46px;
+  --app-statusbar-height: 28px;
+  --app-icon-group-gap: 2px;
+
+  /* 4-tier structural surface hierarchy shared across dashboard, course-selection, and login */
+  --app-canvas-surface: var(--mat-sys-surface-container-high);
+  --app-subbar-surface: var(--mat-sys-surface-container-low);
+  --app-workspace-surface: var(--mat-sys-surface);
+
+  --app-island-shadow: none;
+  --app-top-shadow-height: 6px;
+  --app-top-shadow-color: rgba(0, 0, 0, 0.06);
+  --app-top-shadow-gradient: linear-gradient(to bottom, var(--app-top-shadow-color), transparent);
+  --app-menu-shadow: 0 6px 16px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08);
+  --app-modal-shadow: 0 8px 24px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
+  --app-card-border: color-mix(in srgb, var(--mat-sys-outline) 22%, var(--mat-sys-outline-variant));
+  --app-chrome-border: color-mix(
+    in srgb,
+    var(--mat-sys-on-primary-container) 24%,
+    var(--mat-sys-outline) 50%
+  );
+  --app-chrome-divider: color-mix(in srgb, var(--mat-sys-on-primary-container) 26%, transparent);
+}
+
+/*******************************************************************************
+ * Normalized selection tokens
+ ******************************************************************************/
+
+/// Emits normalized selection surface, border, and foreground tokens for the active scheme.
+///
+/// @param {String} $type Color scheme type (`light` or `dark`).
+@mixin app-selection-tokens($type) {
+  $bg-opacity: 6%;
+  $bg-hover-opacity: 9.5%;
+  $border-opacity: 50%;
+
+  @if $type == dark {
+    $bg-opacity: 7%;
+    $bg-hover-opacity: 11%;
+    $border-opacity: 55%;
+  }
+
+  --app-selection-bg: color-mix(
+    in srgb,
+    var(--mat-sys-on-surface) #{$bg-opacity},
+    var(--mat-sys-surface)
+  );
+  --app-selection-bg-hover: color-mix(
+    in srgb,
+    var(--mat-sys-on-surface) #{$bg-hover-opacity},
+    var(--mat-sys-surface)
+  );
+  --app-selection-border: color-mix(
+    in srgb,
+    var(--mat-sys-primary) #{$border-opacity},
+    var(--mat-sys-outline-variant)
+  );
+  --app-selection-fg: var(--mat-sys-on-surface);
+  --app-selection-accent: var(--mat-sys-primary);
+}
+
+/*******************************************************************************
+ * Angular Material / MDC corner radius bindings
+ ******************************************************************************/
+
+/// Maps Material System and MDC component shape tokens to `--app-radius` variables.
+@mixin app-corner-tokens {
+  --mat-sys-corner-extra-small: var(--app-radius-sm);
+  --mat-sys-corner-small: var(--app-radius-sm);
+  --mat-sys-corner-medium: var(--app-radius);
+  --mat-sys-corner-large: var(--app-radius);
+  --mat-sys-corner-extra-large: var(--app-radius);
+
+  --mat-button-filled-container-shape: var(--app-radius);
+  --mat-button-outlined-container-shape: var(--app-radius);
+  --mat-button-protected-container-shape: var(--app-radius);
+  --mat-button-text-container-shape: var(--app-radius);
+  --mat-button-tonal-container-shape: var(--app-radius);
+
+  --mdc-dialog-container-shape: var(--app-radius);
+  --mat-dialog-container-shape: var(--app-radius);
+  --mat-expansion-container-shape: var(--app-radius);
+  --mat-card-elevated-container-shape: var(--app-radius);
+  --mat-card-outlined-container-shape: var(--app-radius);
+  --mat-card-filled-container-shape: var(--app-radius);
+  --mat-menu-container-shape: var(--app-radius);
+  --mdc-outlined-text-field-container-shape: var(--app-radius-sm);
+  --mdc-filled-text-field-container-shape: var(--app-radius-sm);
+  --mat-select-container-shape: var(--app-radius-sm);
+  --mdc-snackbar-container-shape: var(--app-radius-sm);
+  --mdc-plain-tooltip-container-shape: var(--app-radius-sm);
+}
+
+/*******************************************************************************
+ * Shared typography utility classes
+ ******************************************************************************/
+
+/// Compact uppercase eyebrow / section label used across toolbars and footers.
+.app-eyebrow-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--mat-sys-on-surface-variant);
+  opacity: 0.85;
+  line-height: 1.1;
+  white-space: nowrap;
+  user-select: none;
+}

@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -9,13 +9,22 @@ import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Participant } from '@core/models/participant';
 import { AvatarComponent } from '@shared/components/avatar.component';
+import { BadgeComponent } from '@shared/components/badge.component';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import { TimestampComponent } from '@shared/components/timestamp.component';
 
+/**
+ * Participant detail modal displaying platform activity, assigned roles/groups, and course enrollments.
+ */
 @Component({
   selector: 'app-participant-profile',
-  standalone: true,
-  imports: [ModalWindowComponent, MatIconModule, TimestampComponent, AvatarComponent],
+  imports: [
+    ModalWindowComponent,
+    MatIconModule,
+    TimestampComponent,
+    AvatarComponent,
+    BadgeComponent,
+  ],
   styles: `
     .participant-header {
       display: flex;
@@ -36,7 +45,7 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
         font-size: 16px;
         font-weight: 600;
         line-height: 1.25;
-        color: var(--mat-sys-on-surface);
+        color: inherit;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -49,15 +58,21 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
         width: fit-content;
         max-width: 100%;
         font-size: 13px;
-        color: var(--mat-sys-primary);
+        color: var(--app-link-color);
         text-decoration: none;
         cursor: pointer;
+
+        &:hover {
+          color: var(--app-link-color-hover);
+          text-decoration: underline;
+        }
 
         mat-icon {
           font-size: 15px;
           width: 15px;
           height: 15px;
           flex-shrink: 0;
+          color: inherit;
         }
 
         span {
@@ -65,36 +80,19 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
           overflow: hidden;
           text-overflow: ellipsis;
         }
-
-        &:hover {
-          text-decoration: underline;
-        }
       }
-    }
-
-    .section-label {
-      margin: 0 0 5px 0;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--mat-sys-on-surface-variant);
     }
 
     .access-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      background-color: var(--mat-sys-surface-container-lowest);
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--app-radius);
-      overflow: hidden;
     }
 
     .access-cell {
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      padding: 8px 12px;
+      gap: 3px;
+      padding: 9px 12px;
       min-width: 0;
 
       &:not(:last-child) {
@@ -148,77 +146,15 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
     }
 
     .meta-box {
-      display: flex;
-      align-items: center;
+      justify-content: center;
       flex: 1;
-      min-height: 36px;
-      padding: 6px 10px;
-      background-color: var(--mat-sys-surface-container-lowest);
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--app-radius);
-    }
-
-    .tag-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .tag {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      font-size: 12px;
-      font-weight: 500;
-      border-radius: var(--app-radius-sm);
-      background-color: var(--mat-sys-surface-container);
-      color: var(--mat-sys-on-surface);
-      border: 1px solid var(--mat-sys-outline-variant);
-
-      &.tag-primary {
-        background-color: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
-        color: var(--mat-sys-primary);
-        border-color: color-mix(in srgb, var(--mat-sys-primary) 30%, transparent);
-      }
+      min-height: 38px;
+      padding: 7px 10px;
     }
 
     .empty-text {
       font-size: 12px;
       color: var(--mat-sys-on-surface-variant);
-      font-style: italic;
-    }
-
-    .courses-panel {
-      display: flex;
-      flex-direction: column;
-      background-color: var(--mat-sys-surface-container-lowest);
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--app-radius);
-      overflow: hidden;
-    }
-
-    .courses-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 7px 12px;
-      background-color: var(--mat-sys-surface-container);
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--mat-sys-on-surface-variant);
-
-      .count-badge {
-        padding: 1px 7px;
-        border-radius: var(--app-radius-sm);
-        font-size: 11px;
-        font-weight: 600;
-        background-color: var(--mat-sys-surface-container-highest);
-        color: var(--mat-sys-on-surface);
-        border: 1px solid var(--mat-sys-outline-variant);
-      }
     }
 
     .courses-scroll {
@@ -234,6 +170,7 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
       padding: 7px 12px;
       font-size: 13px;
       color: var(--mat-sys-on-surface);
+      transition: background-color 120ms ease;
 
       &:not(:last-child) {
         border-bottom: 1px solid var(--mat-sys-outline-variant);
@@ -282,7 +219,7 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
   template: `
     <app-modal-window>
       <div modalHeader class="participant-header">
-        <app-avatar [data]="participant" [size]="52" />
+        <app-avatar [data]="participant" [size]="52" square />
         <div class="participant-info">
           <span class="name">{{ participant.fullName }}</span>
           <a [href]="'mailto:' + participant.email" class="email">
@@ -293,8 +230,8 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
       </div>
 
       <section>
-        <h3 class="section-label" i18n>Platform activity</h3>
-        <div class="access-grid">
+        <h3 class="app-section-label" i18n>Platform activity</h3>
+        <div class="app-card access-grid">
           <div class="access-cell">
             <div class="access-header">
               <mat-icon>history</mat-icon>
@@ -307,16 +244,6 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
 
           <div class="access-cell">
             <div class="access-header">
-              <mat-icon>school</mat-icon>
-              <span i18n>Last course access</span>
-            </div>
-            <div class="access-value">
-              <app-timestamp [value]="participant.lastCourseAccessTs" />
-            </div>
-          </div>
-
-          <div class="access-cell">
-            <div class="access-header">
               <mat-icon>login</mat-icon>
               <span i18n>Last platform access</span>
             </div>
@@ -324,17 +251,27 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
               <app-timestamp [value]="participant.lastAccessTs" />
             </div>
           </div>
+
+          <div class="access-cell">
+            <div class="access-header">
+              <mat-icon>school</mat-icon>
+              <span i18n>Last course access</span>
+            </div>
+            <div class="access-value">
+              <app-timestamp [value]="participant.lastCourseAccessTs" />
+            </div>
+          </div>
         </div>
       </section>
 
       <section class="meta-grid">
         <div class="meta-column">
-          <h3 class="section-label" i18n>Roles</h3>
-          <div class="meta-box">
+          <h3 class="app-section-label" i18n>Roles</h3>
+          <div class="app-card meta-box">
             @if (participant.roles.length) {
-              <div class="tag-list">
+              <div class="app-chip-list">
                 @for (role of participant.roles; track $index) {
-                  <span class="tag tag-primary">{{ role }}</span>
+                  <span class="app-chip">{{ role }}</span>
                 }
               </div>
             } @else {
@@ -344,12 +281,12 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
         </div>
 
         <div class="meta-column">
-          <h3 class="section-label" i18n>Groups</h3>
-          <div class="meta-box">
+          <h3 class="app-section-label" i18n>Groups</h3>
+          <div class="app-card meta-box">
             @if (participant.groups.length) {
-              <div class="tag-list">
+              <div class="app-chip-list">
                 @for (group of participant.groups; track $index) {
-                  <span class="tag">{{ group }}</span>
+                  <span class="app-chip">{{ group }}</span>
                 }
               </div>
             } @else {
@@ -359,10 +296,10 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
         </div>
       </section>
 
-      <section class="courses-panel">
-        <div class="courses-header">
+      <section class="app-card">
+        <div class="app-card-header">
           <span i18n>Enrollments</span>
-          <span class="count-badge">{{ participant.courses.length || 0 }}</span>
+          <app-badge [value]="participant.courses.length" accent [width]="36" [fontSize]="11" />
         </div>
 
         <div class="courses-scroll">
@@ -381,5 +318,6 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParticipantProfileComponent {
+  /** Participant data injected from the Material dialog trigger. */
   readonly participant = inject<Participant>(MAT_DIALOG_DATA);
 }

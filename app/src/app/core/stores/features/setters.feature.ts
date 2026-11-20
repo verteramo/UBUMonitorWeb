@@ -18,22 +18,14 @@ type Setters<T> = {
 /**
  * Feature genérica para generar setters automáticos a partir de un objeto de estado tipado.
  */
-export function withSetters<T extends object, S extends object>(
-  object: T,
-  onChange?: (state: S) => void,
-) {
+export function withSetters<T extends object>(initialState: T) {
   return signalStoreFeature(
     withMethods(
       (store) =>
         Object.fromEntries(
-          Object.keys(object).map((key) => [
+          Object.keys(initialState).map((key) => [
             `set${capitalize(key)}`,
-            (value: unknown): void =>
-              patchState(store, (state) => {
-                const newState = { ...state, [key]: value };
-                onChange?.(newState as unknown as S);
-                return newState;
-              }),
+            (value: unknown): void => patchState(store, (state) => ({ ...state, [key]: value })),
           ]),
         ) as Setters<T>,
     ),

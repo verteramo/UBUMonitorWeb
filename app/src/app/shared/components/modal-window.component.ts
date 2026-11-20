@@ -9,6 +9,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialogClose, MatDialogContent } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
+/**
+ * Reusable desktop-style dialog shell with brand chrome header, scrollable body, and action footer.
+ */
 @Component({
   selector: 'app-modal-window',
   standalone: true,
@@ -22,11 +25,8 @@ import { MatIconModule } from '@angular/material/icon';
       box-sizing: border-box;
       background-color: var(--mat-sys-surface);
       color: var(--mat-sys-on-surface);
-      border: 1px solid var(--mat-sys-outline-variant);
+      border: 1px solid var(--app-card-border);
       border-radius: var(--app-radius);
-      box-shadow:
-        0 16px 40px rgba(0, 0, 0, 0.28),
-        0 4px 12px rgba(0, 0, 0, 0.14);
       overflow: hidden;
     }
 
@@ -35,66 +35,37 @@ import { MatIconModule } from '@angular/material/icon';
       align-items: center;
       gap: 14px;
       padding: 12px 14px 12px 20px;
-      background-color: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-      border-bottom: 1px solid
-        color-mix(in srgb, var(--mat-sys-primary) 28%, var(--mat-sys-outline-variant));
+      border-bottom: 1px solid var(--app-chrome-border);
     }
 
     .header-content {
-      --mat-sys-primary: var(--mat-sys-on-primary-container);
-      --mat-sys-secondary: var(--mat-sys-on-primary-container);
-      --mat-sys-tertiary: var(--mat-sys-on-primary-container);
-      --mat-sys-outline: color-mix(in srgb, var(--mat-sys-on-primary-container) 78%, transparent);
-      --mat-sys-on-surface: var(--mat-sys-on-primary-container);
-      --mat-sys-on-surface-variant: color-mix(
-        in srgb,
-        var(--mat-sys-on-primary-container) 84%,
-        transparent
-      );
-
       display: flex;
       align-items: center;
       gap: 14px;
       flex: 1;
       min-width: 0;
-      color: var(--mat-sys-on-primary-container) !important;
-
-      ::ng-deep h1,
-      ::ng-deep h2,
-      ::ng-deep h3,
-      ::ng-deep h4 {
-        color: var(--mat-sys-on-primary-container) !important;
-      }
-
-      ::ng-deep a,
-      ::ng-deep a:visited,
-      ::ng-deep a:active,
-      ::ng-deep mat-icon,
-      ::ng-deep .mat-icon {
-        color: color-mix(in srgb, var(--mat-sys-on-primary-container) 88%, transparent) !important;
-      }
-
-      ::ng-deep a:hover {
-        color: var(--mat-sys-on-primary-container) !important;
-        text-decoration: underline;
-      }
     }
 
     .window-title {
       display: inline-flex;
       align-items: center;
       gap: 8px;
+      min-width: 0;
       font-size: 15px;
       font-weight: 600;
       line-height: 1.3;
-      color: var(--mat-sys-on-primary-container);
 
       mat-icon {
+        flex-shrink: 0;
         font-size: 18px;
         width: 18px;
         height: 18px;
-        color: var(--mat-sys-on-primary-container);
+      }
+
+      span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
     }
 
@@ -116,8 +87,7 @@ import { MatIconModule } from '@angular/material/icon';
         background-color 140ms ease,
         border-color 140ms ease,
         color 140ms ease,
-        transform 120ms ease,
-        box-shadow 140ms ease;
+        transform 120ms ease;
 
       mat-icon {
         font-size: 13px;
@@ -131,13 +101,11 @@ import { MatIconModule } from '@angular/material/icon';
         border-color: #c8322b;
         color: #2b0000;
         transform: scale(1.06);
-        box-shadow: 0 2px 5px rgba(255, 95, 87, 0.4);
       }
 
       &:active {
         background-color: #e0443e;
         transform: scale(0.95);
-        box-shadow: none;
       }
 
       &:focus-visible {
@@ -179,7 +147,7 @@ import { MatIconModule } from '@angular/material/icon';
     }
   `,
   template: `
-    <header class="window-header">
+    <header class="window-header primary-container-surface">
       <div class="header-content">
         @if (title()) {
           <div class="window-title">
@@ -208,6 +176,9 @@ import { MatIconModule } from '@angular/material/icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ModalWindowComponent {
+  /** Optional header title text. */
   readonly title = input<string>();
+
+  /** Optional Material icon displayed before the header title. */
   readonly icon = input<string>();
 }

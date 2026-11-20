@@ -13,10 +13,10 @@ import {
   Renderer2,
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { PreferencesStore } from '@core/stores/prefereces.store';
+import { PreferencesStore } from '@core/stores/preferences.store';
 
 /**
- * Root application component managing the router outlet and active theme class.
+ * Root application component managing the router outlet and active theme and palette attributes.
  *
  * @see https://angular.dev/reference/configs/file-structure
  */
@@ -37,7 +37,7 @@ export class App {
       this.renderer.removeClass(element, 'light');
       this.renderer.removeClass(element, 'dark');
 
-      const theme = this.preferencesStore.theme();
+      const theme = this.preferencesStore.activeStore().theme();
       if (theme !== 'system') {
         this.renderer.addClass(element, theme);
       }
@@ -45,7 +45,11 @@ export class App {
 
     effect(() => {
       const element = this.document.documentElement;
-      this.renderer.setAttribute(element, 'data-palette', this.preferencesStore.palette());
+      this.renderer.setAttribute(
+        element,
+        'data-palette',
+        this.preferencesStore.activeStore().palette(),
+      );
     });
   }
 }

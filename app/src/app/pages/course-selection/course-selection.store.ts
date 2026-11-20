@@ -1,42 +1,118 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
-import { computed, inject, signal } from '@angular/core';
+import { computed, effect, inject, linkedSignal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Sort } from '@angular/material/sort';
 import { Course } from '@core/models/course';
 import { CourseService } from '@core/services/course.service';
-import { signalStore, withComputed, withMethods, withProps } from '@ngrx/signals';
+import { withStorage } from '@core/stores/features/storage.feature';
+import {
+  patchState,
+  signalStore,
+  withComputed,
+  withHooks,
+  withMethods,
+  withProps,
+  withState,
+} from '@ngrx/signals';
+
+// =============================================================================
+// Domain Types & Constants
+// =============================================================================
+
+const STORAGE_KEY = 'ubumonitor.course-selection.v2';
 
 /**
- * Tipos de clasificación de cursos.
+ * Available toggleable course classification filter keys.
  */
-export type CourseClassification = 'all' | 'starred' | 'inprogress' | 'future' | 'past' | 'custom';
+export type CourseClassification = 'favourites' | 'current' | 'future' | 'past';
 
 /**
- * Mapa de clasificaciones disponibles para la interfaz.
+ * Ordered list of toggleable course classification options.
  */
-export const classifications = new Map<CourseClassification, string>([
-  ['all', 'All'],
-  ['starred', 'Starred'],
-  ['inprogress', 'In progress'],
+export const CLASSIFICATION_OPTIONS: readonly CourseClassification[] = [
+  'favourites',
+  'current',
+  'future',
+  'past',
+];
+
+/**
+ * Display labels mapped to each {@link CourseClassification} filter option.
+ */
+export const classifications: ReadonlyMap<CourseClassification, string> = new Map([
+  ['favourites', 'Favourites'],
+  ['current', 'Current'],
   ['future', 'Future'],
   ['past', 'Past'],
-  ['custom', 'Custom dates'],
 ]);
 
 /**
- * Estados posibles del curso.
+ * Temporal lifecycle status of a Moodle course.
  */
 export type CourseStatus = 'current' | 'future' | 'past';
 
 /**
- * Determina el estado temporal de un curso.
+ * JSON-serializable persisted state managed by `withState` and synced via `withStorage`.
+ * Dates are stored as local midnight timestamps in milliseconds (`number | null`).
  */
-export function getCourseStatus(course: Course, now: number): CourseStatus {
+export type CourseSelectionPersistedState = {
+  term: string;
+  startDateMs: number | null;
+  endDateMs: number | null;
+  favouritesOnly: boolean;
+  courseId: number | null;
+};
+
+/**
+ * Form and table filter state model for course selection using native `Date` instances.
+ */
+export type CourseSelectionModel = {
+  term: string;
+  classifications: CourseClassification[];
+  startDate: Date | null;
+  endDate: Date | null;
+  sort: Sort;
+  courseId: number | null;
+};
+
+/**
+ * Default initial persisted state.
+ */
+const initialPersistedState: CourseSelectionPersistedState = {
+  term: '',
+  startDateMs: null,
+  endDateMs: null,
+  favouritesOnly: false,
+  courseId: null,
+};
+
+/**
+ * Column comparator functions keyed by table column identifier.
+ */
+const columnComparators: Readonly<Record<string, (a: Course, b: Course) => number>> = {
+  name: (a, b) => a.name.localeCompare(b.name),
+  category: (a, b) => (a.category ?? '').localeCompare(b.category ?? ''),
+  lastAccess: (a, b) => (a.lastAccessTs ?? 0) - (b.lastAccessTs ?? 0),
+  startDate: (a, b) => (a.startDateTs ?? 0) - (b.startDateTs ?? 0),
+  endDate: (a, b) => (a.endDateTs ?? 0) - (b.endDateTs ?? 0),
+};
+
+// =============================================================================
+// Pure Helpers
+// =============================================================================
+
+/**
+ * Determines the temporal status (`past`, `future`, or `current`) of a course.
+ */
+export function getCourseStatus(
+  course: Course,
+  now: number = Math.floor(Date.now() / 1000),
+): CourseStatus {
   if (course.isCompleted || (course.endDateTs != null && course.endDateTs < now)) {
     return 'past';
   }
@@ -47,179 +123,275 @@ export function getCourseStatus(course: Course, now: number): CourseStatus {
 }
 
 /**
- * Tipo para el modelo del formulario.
+ * Normalizes a `Date` to local midnight (`00:00:00.000`) and returns its epoch timestamp in ms.
  */
-type CourseSelectionModel = {
-  term: string;
-  classification: CourseClassification;
-  customStartDate: string | null;
-  customEndDate: string | null;
-  sort: Sort;
-  courseId: number | null;
+const toStartOfDayMs = (date: Date | null): number | null => {
+  if (!date || Number.isNaN(date.getTime())) return null;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0).getTime();
 };
 
 /**
- * Estado inicial del modelo del formulario.
+ * Converts a local midnight timestamp in milliseconds to a `Date` instance.
  */
-const initialModelState: CourseSelectionModel = {
-  term: '',
-  classification: 'all',
-  customStartDate: null,
-  customEndDate: null,
-  sort: { active: '', direction: '' },
-  courseId: null,
+const fromStartOfDayMs = (ms: number | null): Date | null => {
+  if (ms == null || Number.isNaN(ms)) return null;
+  return new Date(ms);
 };
 
 /**
- * Store de propiedades de estado del componente de selección de curso.
+ * Converts a local midnight timestamp in milliseconds to Unix seconds (start or end of day).
  */
+const toUnixSeconds = (ms: number | null, endOfDay = false): number | undefined => {
+  if (ms == null) return undefined;
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return undefined;
+  if (endOfDay) {
+    date.setHours(23, 59, 59, 999);
+  }
+  return Math.floor(date.getTime() / 1000);
+};
+
+/**
+ * Derives active classifications from `favouritesOnly`, `startDateMs`, and `endDateMs`.
+ */
+const deriveClassifications = (
+  favouritesOnly: boolean,
+  startDateMs: number | null,
+  endDateMs: number | null,
+  todayMs: number = toStartOfDayMs(new Date())!,
+): CourseClassification[] => {
+  let derivedTemporal: CourseClassification | null = null;
+
+  if (startDateMs === todayMs && endDateMs === todayMs) {
+    derivedTemporal = 'current';
+  } else if (startDateMs === todayMs && endDateMs == null) {
+    derivedTemporal = 'future';
+  } else if (startDateMs == null && endDateMs === todayMs) {
+    derivedTemporal = 'past';
+  } else if (startDateMs != null && endDateMs == null) {
+    derivedTemporal = startDateMs > todayMs ? 'future' : 'current';
+  } else if (startDateMs == null && endDateMs != null) {
+    derivedTemporal = endDateMs <= todayMs ? 'past' : 'current';
+  } else if (startDateMs != null && endDateMs != null) {
+    if (startDateMs > todayMs) {
+      derivedTemporal = 'future';
+    } else if (endDateMs < todayMs) {
+      derivedTemporal = 'past';
+    } else {
+      derivedTemporal = 'current';
+    }
+  }
+
+  const next: CourseClassification[] = [];
+  if (favouritesOnly) next.push('favourites');
+  if (derivedTemporal) next.push(derivedTemporal);
+  return next;
+};
+
+const getDateRangeForTemporal = (
+  temporal: Exclude<CourseClassification, 'favourites'> | null,
+  todayMs: number = toStartOfDayMs(new Date())!,
+): Pick<CourseSelectionPersistedState, 'startDateMs' | 'endDateMs'> => {
+  switch (temporal) {
+    case 'current':
+      return { startDateMs: todayMs, endDateMs: todayMs };
+    case 'future':
+      return { startDateMs: todayMs, endDateMs: null };
+    case 'past':
+      return { startDateMs: null, endDateMs: todayMs };
+    default:
+      return { startDateMs: null, endDateMs: null };
+  }
+};
+
+const matchesDateRange = (
+  course: Course,
+  rangeStart: number | undefined,
+  rangeEnd: number | undefined,
+  activeClassifications: CourseClassification[],
+): boolean => {
+  if (rangeStart == null && rangeEnd == null) return true;
+
+  const courseStart = course.startDateTs;
+  const courseEnd = course.endDateTs;
+
+  if (activeClassifications.includes('current')) {
+    if (course.isCompleted) return false;
+    if (rangeStart != null && courseStart != null && courseStart > rangeStart) return false;
+    if (rangeEnd != null && courseEnd != null && courseEnd < rangeEnd) return false;
+    return true;
+  }
+
+  if (activeClassifications.includes('future')) {
+    if (course.isCompleted) return false;
+    if (rangeStart != null && (courseStart == null || courseStart < rangeStart)) return false;
+    if (rangeEnd != null && (courseStart == null || courseStart > rangeEnd)) return false;
+    return true;
+  }
+
+  if (activeClassifications.includes('past')) {
+    if (rangeEnd != null) {
+      const isPastByEnd = courseEnd != null && courseEnd <= rangeEnd;
+      if (!course.isCompleted && !isPastByEnd) return false;
+    }
+    if (rangeStart != null) {
+      const effectiveDate = courseEnd ?? courseStart;
+      if (effectiveDate == null || effectiveDate < rangeStart) return false;
+    }
+    return true;
+  }
+
+  if (rangeStart != null) {
+    const effectiveEnd = courseEnd ?? Number.MAX_SAFE_INTEGER;
+    if (effectiveEnd < rangeStart) return false;
+  }
+
+  if (rangeEnd != null) {
+    const effectiveStart = courseStart ?? 0;
+    if (effectiveStart > rangeEnd) return false;
+  }
+
+  return true;
+};
+
+// =============================================================================
+// Course Selection Store
+// =============================================================================
+
 export const CourseSelectionStore = signalStore(
-  withProps((_, service = inject(CourseService)) => ({
-    /**
-     * Recurso con los cursos en su orden original de Moodle.
-     */
-    courses: rxResource({
+  withState<CourseSelectionPersistedState>(initialPersistedState),
+  withStorage(sessionStorage, STORAGE_KEY),
+  withProps((store, courseService = inject(CourseService)) => {
+    const courses = rxResource({
       defaultValue: [],
-      stream: () => service.getCourses(),
-    }),
+      stream: () => courseService.getCourses(),
+    });
+
+    const sort = linkedSignal<Sort>(() => ({ active: '', direction: '' }));
 
     /**
-     * Modelo del formulario.
+     * WritableSignal view over the persisted store state exposing `Date | null` for Material Datepicker
+     * and remaining compatible with Signal Forms `form(store.model)`.
      */
-    model: signal(initialModelState),
-  })),
-  withComputed(({ courses, model }) => ({
-    /**
-     * Curso seleccionado.
-     */
-    selectedCourse: computed(() => {
-      const { courseId } = model();
-      return courseId ? courses.value()?.find(({ id }) => id === courseId) : undefined;
-    }),
+    const model = linkedSignal<CourseSelectionModel>(() => ({
+      term: store.term(),
+      classifications: deriveClassifications(
+        store.favouritesOnly(),
+        store.startDateMs(),
+        store.endDateMs(),
+      ),
+      startDate: fromStartOfDayMs(store.startDateMs()),
+      endDate: fromStartOfDayMs(store.endDateMs()),
+      sort: sort(),
+      courseId: store.courseId(),
+    }));
 
-    /**
-     * Colección de cursos filtrados y ordenados.
-     */
-    filteredCourses: computed(() => {
-      const currentCourses = courses.value() ?? [];
-      const { term, classification, customStartDate, customEndDate, sort } = model();
+    return {
+      courses,
+      sort,
+      model,
+    };
+  }),
+  withComputed((store) => {
+    const filteredCourses = computed(() => {
+      const { term, classifications: activeClassifications, sort } = store.model();
       const search = term.trim().toLowerCase();
-      const now = Math.floor(Date.now() / 1000);
+      const rangeStart = toUnixSeconds(store.startDateMs(), false);
+      const rangeEnd = toUnixSeconds(store.endDateMs(), true);
 
-      // 1. Filtrado por clasificación
-      let filtered = currentCourses.filter((course) => {
-        const status = getCourseStatus(course, now);
-        switch (classification) {
-          case 'starred':
-            return course.isFavourite;
-          case 'inprogress':
-            return status === 'current';
-          case 'future':
-            return status === 'future';
-          case 'past':
-            return status === 'past';
-          case 'custom': {
-            const startLimit = customStartDate
-              ? Math.floor(new Date(customStartDate).getTime() / 1000)
-              : 0;
-            const endLimit = customEndDate
-              ? Math.floor(new Date(customEndDate).getTime() / 1000)
-              : Number.MAX_SAFE_INTEGER;
-            const courseStart = course.startDateTs ?? 0;
-            return courseStart >= startLimit && courseStart <= endLimit;
-          }
-          case 'all':
-          default:
-            return true;
+      let result = store.courses.value().filter((course) => {
+        if (search) {
+          const matchesName = course.name.toLowerCase().includes(search);
+          const matchesCategory = (course.category ?? '').toLowerCase().includes(search);
+          if (!matchesName && !matchesCategory) return false;
         }
+
+        if (activeClassifications.includes('favourites') && !course.isFavourite) {
+          return false;
+        }
+
+        return matchesDateRange(course, rangeStart, rangeEnd, activeClassifications);
       });
 
-      // 2. Filtrado por término de búsqueda
-      if (search) {
-        filtered = filtered.filter((course) => {
-          const courseName = course.name.toLowerCase();
-          const categoryName = (course.category ?? '').toLowerCase();
-          return courseName.includes(search) || categoryName.includes(search);
-        });
+      const comparator = sort.direction ? columnComparators[sort.active] : undefined;
+      if (comparator) {
+        const factor = sort.direction === 'asc' ? 1 : -1;
+        result = [...result].sort((a, b) => comparator(a, b) * factor);
       }
 
-      // 3. Ordenación por columnas
-      const { active, direction } = sort;
-      if (active && direction) {
-        filtered = [...filtered].sort((a, b) => {
-          let valA: any = '';
-          let valB: any = '';
+      return result;
+    });
 
-          if (active === 'name') {
-            valA = a.name;
-            valB = b.name;
-            return valA.localeCompare(valB) * (direction === 'asc' ? 1 : -1);
-          } else if (active === 'category') {
-            valA = a.category ?? '';
-            valB = b.category ?? '';
-            return valA.localeCompare(valB) * (direction === 'asc' ? 1 : -1);
-          } else if (active === 'lastAccess') {
-            valA = a.lastAccessTs ?? 0;
-            valB = b.lastAccessTs ?? 0;
-            return (valA - valB) * (direction === 'asc' ? 1 : -1);
-          } else if (active === 'startDate') {
-            valA = a.startDateTs ?? 0;
-            valB = b.startDateTs ?? 0;
-            return (valA - valB) * (direction === 'asc' ? 1 : -1);
-          } else if (active === 'endDate') {
-            valA = a.endDateTs ?? 0;
-            valB = b.endDateTs ?? 0;
-            return (valA - valB) * (direction === 'asc' ? 1 : -1);
-          }
+    const selectedCourse = computed(() => {
+      const courseId = store.courseId();
+      if (courseId == null) return undefined;
+      return filteredCourses().find(({ id }) => id === courseId);
+    });
 
-          return 0;
-        });
+    return {
+      filteredCourses,
+
+      hasActiveFilters: computed(() => {
+        const { term, classifications: activeClassifications } = store.model();
+        return Boolean(
+          term.trim() ||
+          activeClassifications.length > 0 ||
+          store.startDateMs() != null ||
+          store.endDateMs() != null,
+        );
+      }),
+
+      selectedCourse,
+
+      canProceed: computed(() => Boolean(selectedCourse())),
+    };
+  }),
+  withMethods((store) => ({
+    clearTerm(): void {
+      patchState(store, { term: '' });
+    },
+
+    toggleClassification(classification: CourseClassification): void {
+      if (classification === 'favourites') {
+        patchState(store, { favouritesOnly: !store.favouritesOnly() });
+        return;
       }
 
-      return filtered;
-    }),
-  })),
-  withMethods(({ courses, model }) => ({
-    /**
-     * Establece la clasificación seleccionada.
-     */
-    setClassification(classification: CourseClassification) {
-      model.update((state) => ({ ...state, classification }));
+      const currentClassifications = store.model().classifications;
+      const isAlreadyActive = currentClassifications.includes(classification);
+      const nextTemporal = isAlreadyActive ? null : classification;
+
+      patchState(store, getDateRangeForTemporal(nextTemporal));
     },
 
-    /**
-     * Establece la fecha de inicio personalizada.
-     */
-    setCustomStartDate(startDate: string | null) {
-      model.update((state) => ({ ...state, customStartDate: startDate }));
+    setStartDate(startDate: Date | null): void {
+      patchState(store, { startDateMs: toStartOfDayMs(startDate) });
     },
 
-    /**
-     * Establece la fecha de fin personalizada.
-     */
-    setCustomEndDate(endDate: string | null) {
-      model.update((state) => ({ ...state, customEndDate: endDate }));
+    setEndDate(endDate: Date | null): void {
+      patchState(store, { endDateMs: toStartOfDayMs(endDate) });
     },
 
-    /**
-     * Establece el estado de ordenación.
-     */
-    setSort(newSort: Sort) {
-      model.update((state) => ({ ...state, sort: newSort }));
+    setSort(sort: Sort): void {
+      store.sort.set(sort);
     },
 
-    /**
-     * Establece el ID del curso seleccionado.
-     */
-    setCourseId(id: number) {
-      model.update((state) => ({ ...state, courseId: id }));
+    setCourseId(courseId: number | null): void {
+      patchState(store, { courseId });
     },
 
-    /**
-     * Refresca la lista de cursos manteniendo el origen.
-     */
     refresh(): void {
-      courses.reload();
+      store.courses.reload();
+    },
+  })),
+  withHooks((store) => ({
+    onInit() {
+      effect(() => {
+        const nextTerm = store.model().term;
+        if (nextTerm !== untracked(store.term)) {
+          patchState(store, { term: nextTerm });
+        }
+      });
     },
   })),
 );

@@ -1,198 +1,353 @@
+<!--
+  This file is part of UBUMonitorWeb.
+
+  @author Marcelo Verteramo Pérsico
+-->
+
 <app-appearance-toggle />
 
-@if (store.loading()) {
-  <app-progress-spinner i18n>Loading...</app-progress-spinner>
-} @else {
-  @if (!store.siteConfig()) {
-    <!-- ================= 1. DISCOVERY ================= -->
-    <form novalidate (submit)="onDiscover($event)">
-      <header>
-        <div class="logo-box">
-          <img class="site-logo loaded" src="logo.png" alt="UBUMonitorWeb" />
-        </div>
-        <h2 i18n>Login</h2>
-      </header>
-
-      <div class="form-content">
-        <app-text-field
-          i18n-label
-          label="Site"
-          autocomplete="url"
-          suffixIcon="warning"
-          i18n-suffixTitle
-          suffixTitle="Insecure connection"
-          [suffix]="store.insecure()"
-          [list]="store.filteredSites()"
-          [formField]="loginForm.site"
+<!-- Reusable modal template for Moodle notices (external notices & fallback status) -->
+<ng-template #externalNoticeDialog let-data>
+  <app-modal-window>
+    <div modalHeader class="external-modal-header">
+      <div class="app-image-frame dialog-logo-box">
+        <img
+          #dialogLogo
+          class="frame-img"
+          [src]="data.logoUrl || 'logo.png'"
+          [alt]="data.title"
+          (load)="dialogLogo.classList.add('loaded')"
+          (error)="onLogoError(dialogLogo)"
         />
-        <fieldset class="options-row">
-          <mat-checkbox [formField]="loginForm.rememberSite" i18n>Remember site</mat-checkbox>
-          <div class="action-icons">
-            <button
-              matIconButton
-              type="button"
-              (click)="store.restoreSite()"
-              i18n-title
-              title="Restore"
-            >
-              <mat-icon>settings_backup_restore</mat-icon>
-            </button>
-            <button
-              matIconButton
-              type="button"
-              (click)="store.cleanSite()"
-              i18n-title
-              title="Clean"
-            >
-              <mat-icon>cleaning_services</mat-icon>
-            </button>
-          </div>
-        </fieldset>
       </div>
-
-      <nav class="form-actions">
-        <button
-          mat-flat-button
-          color="primary"
-          type="submit"
-          [disabled]="!loginForm.site().valid()"
-          i18n
-        >
-          Continue
-        </button>
-      </nav>
-    </form>
-  } @else {
-    @let siteConfig = store.siteConfig()!;
-
-    @if (siteConfig.loginStatus === 'MAINTENANCE') {
-      <!-- ================= 2A. MAINTENANCE ================= -->
-      <div class="form-container">
-        <header>
-          <div class="logo-box">
-            <img
-              #maintenanceLogo
-              class="site-logo"
-              [src]="siteConfig.siteLogo || 'logo.png'"
-              [alt]="siteConfig.siteName"
-              (load)="maintenanceLogo.classList.add('loaded')"
-              (error)="maintenanceLogo.classList.add('loaded')"
-            />
-          </div>
-          <h2>{{ siteConfig.siteName }}</h2>
-        </header>
-        <h3 i18n>Site is in maintenance mode</h3>
-        <div class="form-content">
-          <div class="maintenance-alert" [innerHTML]="store.parsedMaintenanceMessage()"></div>
-        </div>
-        <nav class="form-actions">
-          <button mat-button type="button" (click)="store.stepBack()" i18n>Back</button>
-        </nav>
+      <div class="dialog-heading">
+        <h2>{{ data.title }}</h2>
+        <p class="dialog-subtitle" [class.maintenance]="data.isMaintenance">{{ data.subtitle }}</p>
       </div>
-    } @else if (siteConfig.loginStatus === 'CREDENTIALS') {
-      <!-- ================= 2B. CREDENTIALS LOGIN ================= -->
-      <form novalidate (submit)="onLogin($event)">
-        <header>
-          <div class="logo-box">
-            <img
-              #credentialsLogo
-              class="site-logo"
-              [src]="siteConfig.siteLogo || 'logo.png'"
-              [alt]="siteConfig.siteName"
-              (load)="credentialsLogo.classList.add('loaded')"
-              (error)="credentialsLogo.classList.add('loaded')"
-            />
-          </div>
-          <h2>{{ siteConfig.siteName }}</h2>
-        </header>
+    </div>
 
-        <div class="form-content">
-          <app-text-field
-            i18n-label
-            label="User"
-            autocomplete="username"
-            [list]="store.filteredUsernames()"
-            [formField]="loginForm.username"
-          />
-          <app-password-field i18n-label label="Password" [formField]="loginForm.password" />
-          <fieldset class="options-row">
-            <mat-checkbox [formField]="loginForm.rememberUsername" i18n>Remember user</mat-checkbox>
-            <div class="action-icons">
-              <button
-                matIconButton
-                type="button"
-                (click)="store.restoreUsername()"
-                i18n-title
-                title="Restore"
-              >
-                <mat-icon>settings_backup_restore</mat-icon>
-              </button>
-              <button
-                matIconButton
-                type="button"
-                (click)="store.cleanUsername()"
-                i18n-title
-                title="Clean"
-              >
-                <mat-icon>cleaning_services</mat-icon>
-              </button>
-            </div>
-          </fieldset>
+    @if (data.isExternal) {
+      <!-- External content box with internal scrollbar and fixed single-line disclaimer -->
+      <div class="notice-card" [class.maintenance]="data.isMaintenance">
+        <div class="notice-scroll" [innerHTML]="data.htmlContent"></div>
+        <div class="notice-disclaimer">
+          <mat-icon aria-hidden="true">warning</mat-icon>
+          <span i18n>External content.</span>
         </div>
-
-        <nav class="form-actions">
-          <button mat-button type="button" (click)="store.stepBack()" i18n>Back</button>
-          <button
-            mat-flat-button
-            color="primary"
-            type="submit"
-            [disabled]="!loginForm.username().valid() || !loginForm.password().valid()"
-            i18n
-          >
-            Connect
-          </button>
-        </nav>
-      </form>
+      </div>
     } @else {
-      <!-- ================= 2C. SSO, ALL, OR 409 CONFLICT ================= -->
-      <form novalidate (submit)="onSsoLogin($event)">
-        <header>
-          <div class="logo-box">
-            <img
-              #ssoLogo
-              class="site-logo"
-              [src]="siteConfig.siteLogo || 'logo.png'"
-              [alt]="siteConfig.siteName"
-              (load)="ssoLogo.classList.add('loaded')"
-              (error)="ssoLogo.classList.add('loaded')"
-            />
-          </div>
-          <h2>{{ siteConfig.siteName }}</h2>
-        </header>
+      <!-- Application fallback status notice (non-external content) -->
+      <div class="fallback-notice" [class.maintenance]="data.isMaintenance">
+        <div class="fallback-body" [innerHTML]="data.htmlContent"></div>
+      </div>
+    }
+  </app-modal-window>
+</ng-template>
 
-        <div class="form-content">
-          @if (siteConfig.loginInstructions) {
-            <div class="login-instructions" [innerHTML]="store.parsedLoginInstructions()"></div>
+<!-- Reusable card header keeping logo position identical across all steps -->
+<ng-template #cardHeader let-logo="logo" let-alt="alt" let-title="title" let-showInfo="showInfo">
+  @if (showInfo) {
+    <button
+      matIconButton
+      type="button"
+      class="instructions-corner-btn"
+      i18n-title
+      title="Login instructions"
+      i18n-aria-label
+      aria-label="Login instructions"
+      (click)="openLoginInstructions()"
+    >
+      <mat-icon>info</mat-icon>
+    </button>
+  }
+
+  <header>
+    <div class="app-image-frame logo-box">
+      <img
+        #headerLogo
+        class="frame-img"
+        [src]="logo || 'logo.png'"
+        [alt]="alt"
+        (load)="headerLogo.classList.add('loaded')"
+        (error)="onLogoError(headerLogo)"
+      />
+    </div>
+    <h2 class="app-display-title">{{ title }}</h2>
+  </header>
+</ng-template>
+
+@let siteConfig = store.siteConfig();
+
+@if (!siteConfig || siteConfig.loginStatus === 'MAINTENANCE') {
+  <!-- ================= 1. DISCOVERY ================= -->
+  <form novalidate (submit)="onDiscover($event)">
+    <ng-container
+      *ngTemplateOutlet="
+        cardHeader;
+        context: buildHeaderContext('Login', false, 'logo.png', 'UBUMonitorWeb')
+      "
+    />
+
+    <div class="form-content">
+      <mat-form-field>
+        <mat-label i18n>Site</mat-label>
+        <input
+          #siteTrigger="matAutocompleteTrigger"
+          matInput
+          type="text"
+          autocomplete="url"
+          [matAutocomplete]="siteAuto"
+          [formField]="loginForm.site"
+          (input)="showAllSites.set(false)"
+        />
+        @if (store.insecure()) {
+          <mat-icon matIconSuffix class="warning-icon" i18n-title title="Insecure connection">
+            warning
+          </mat-icon>
+        }
+        @if (store.savedSites().length > 0) {
+          <button
+            matSuffix
+            matIconButton
+            type="button"
+            tabindex="-1"
+            i18n-aria-label
+            aria-label="Show saved sites"
+            (click)="toggleDropdown($event, siteTrigger, showAllSites)"
+          >
+            <mat-icon class="dropdown-arrow" [class.open]="siteTrigger.panelOpen">
+              arrow_drop_down
+            </mat-icon>
+          </button>
+        }
+        <mat-autocomplete #siteAuto="matAutocomplete" (closed)="showAllSites.set(false)">
+          @for (site of showAllSites() ? store.savedSites() : store.filteredSites(); track site) {
+            <mat-option [value]="site">{{ site }}</mat-option>
           }
+        </mat-autocomplete>
+        @if (loginForm.site().invalid() && loginForm.site().touched()) {
+          <mat-error>{{ loginForm.site().errors()[0]?.message }}</mat-error>
+        }
+      </mat-form-field>
 
-          @if (isConflict) {
-            <div class="conflict-alert">
-              <p i18n>Logging out of the Moodle website is required to regenerate the token.</p>
-              <button mat-stroked-button color="warn" type="button" (click)="redirectToLogout()">
-                Log out of Moodle <mat-icon>logout</mat-icon>
-              </button>
-            </div>
-          }
-
-          <button type="submit" class="sso-button">
-            SSO Access <mat-icon>open_in_new</mat-icon>
+      <fieldset class="options-row">
+        <mat-checkbox [formField]="loginForm.rememberSite" i18n>Remember site</mat-checkbox>
+        <div class="action-icons">
+          <button
+            matIconButton
+            type="button"
+            (click)="store.restoreSite()"
+            i18n-title
+            title="Restore"
+          >
+            <mat-icon>settings_backup_restore</mat-icon>
+          </button>
+          <button matIconButton type="button" (click)="store.cleanSite()" i18n-title title="Clean">
+            <mat-icon>cleaning_services</mat-icon>
           </button>
         </div>
+      </fieldset>
+    </div>
 
-        <nav class="form-actions">
-          <button mat-button type="button" (click)="store.stepBack()" i18n>Back</button>
-        </nav>
-      </form>
+    <nav class="form-actions">
+      @if (isDevMode()) {
+        <button
+          mat-button
+          type="button"
+          [disabled]="!loginForm.site().valid() || store.loading()"
+          (click)="previewSiteMaintenance()"
+        >
+          Preview maintenance
+        </button>
+      }
+      <button
+        mat-flat-button
+        color="primary"
+        type="submit"
+        class="primary-submit-btn"
+        [disabled]="!loginForm.site().valid() || store.loading()"
+      >
+        <span class="btn-inner">
+          <span class="btn-label" [class.is-loading]="store.loading()" i18n>Continue</span>
+          @if (store.loading()) {
+            <mat-progress-spinner class="btn-spinner" diameter="18" mode="indeterminate" />
+          }
+        </span>
+      </button>
+    </nav>
+  </form>
+} @else if (siteConfig.loginStatus === 'CREDENTIALS') {
+  <!-- ================= 2A. CREDENTIALS LOGIN ================= -->
+  <form novalidate (submit)="onLogin($event)">
+    <ng-container
+      *ngTemplateOutlet="
+        cardHeader;
+        context: buildHeaderContext(
+          siteConfig.siteName,
+          !!store.parsedLoginInstructions(),
+          siteConfig.siteLogo
+        )
+      "
+    />
+
+    <div class="form-content">
+      <mat-form-field>
+        <mat-label i18n>User</mat-label>
+        <input
+          #userTrigger="matAutocompleteTrigger"
+          matInput
+          type="text"
+          autocomplete="username"
+          [matAutocomplete]="userAuto"
+          [formField]="loginForm.username"
+          (input)="showAllUsernames.set(false)"
+        />
+        @if (store.savedUsernames().length > 0) {
+          <button
+            matSuffix
+            matIconButton
+            type="button"
+            tabindex="-1"
+            i18n-aria-label
+            aria-label="Show saved users"
+            (click)="toggleDropdown($event, userTrigger, showAllUsernames)"
+          >
+            <mat-icon class="dropdown-arrow" [class.open]="userTrigger.panelOpen">
+              arrow_drop_down
+            </mat-icon>
+          </button>
+        }
+        <mat-autocomplete #userAuto="matAutocomplete" (closed)="showAllUsernames.set(false)">
+          @for (
+            username of showAllUsernames() ? store.savedUsernames() : store.filteredUsernames();
+            track username
+          ) {
+            <mat-option [value]="username">{{ username }}</mat-option>
+          }
+        </mat-autocomplete>
+        @if (loginForm.username().invalid() && loginForm.username().touched()) {
+          <mat-error>{{ loginForm.username().errors()[0]?.message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label i18n>Password</mat-label>
+        <input
+          matInput
+          autocomplete="current-password"
+          [type]="passwordVisible() ? 'text' : 'password'"
+          [formField]="loginForm.password"
+        />
+        <button
+          matSuffix
+          matIconButton
+          type="button"
+          (click)="passwordVisible.update((visible) => !visible)"
+          [attr.aria-label]="passwordToggleLabel()"
+          [attr.aria-pressed]="passwordVisible()"
+        >
+          <mat-icon [attr.title]="passwordToggleLabel()">
+            {{ passwordVisible() ? 'visibility_off' : 'visibility' }}
+          </mat-icon>
+        </button>
+        @if (loginForm.password().invalid() && loginForm.password().touched()) {
+          <mat-error>{{ loginForm.password().errors()[0]?.message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <fieldset class="options-row">
+        <mat-checkbox [formField]="loginForm.rememberUsername" i18n>Remember user</mat-checkbox>
+        <div class="action-icons">
+          <button
+            matIconButton
+            type="button"
+            (click)="store.restoreUsername()"
+            i18n-title
+            title="Restore"
+          >
+            <mat-icon>settings_backup_restore</mat-icon>
+          </button>
+          <button
+            matIconButton
+            type="button"
+            (click)="store.cleanUsername()"
+            i18n-title
+            title="Clean"
+          >
+            <mat-icon>cleaning_services</mat-icon>
+          </button>
+        </div>
+      </fieldset>
+    </div>
+
+    <nav class="form-actions">
+      <button mat-button type="button" [disabled]="store.loading()" (click)="onStepBack()" i18n>
+        Back
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        type="submit"
+        class="primary-submit-btn"
+        [disabled]="
+          !loginForm.username().valid() || !loginForm.password().valid() || store.loading()
+        "
+      >
+        <span class="btn-inner">
+          <span class="btn-label" [class.is-loading]="store.loading()" i18n>Connect</span>
+          @if (store.loading()) {
+            <mat-progress-spinner class="btn-spinner" diameter="18" mode="indeterminate" />
+          }
+        </span>
+      </button>
+    </nav>
+  </form>
+} @else {
+  <!-- ================= 2B. SSO, ALL, OR 409 CONFLICT ================= -->
+  <form novalidate (submit)="onSsoLogin($event)">
+    <ng-container
+      *ngTemplateOutlet="
+        cardHeader;
+        context: buildHeaderContext(
+          siteConfig.siteName,
+          !!store.parsedLoginInstructions(),
+          siteConfig.siteLogo
+        )
+      "
+    />
+
+    @if (isConflict()) {
+      <div class="form-content">
+        <div class="conflict-alert">
+          <p i18n>Logging out of the Moodle website is required to regenerate the token.</p>
+          <button mat-stroked-button color="warn" type="button" (click)="redirectToLogout()">
+            Log out of Moodle <mat-icon>logout</mat-icon>
+          </button>
+        </div>
+      </div>
     }
-  }
+
+    <nav class="form-actions">
+      <button mat-button type="button" [disabled]="store.loading()" (click)="onStepBack()" i18n>
+        Back
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        type="submit"
+        class="primary-submit-btn"
+        [disabled]="store.loading()"
+      >
+        <span class="btn-inner">
+          <span class="btn-label" [class.is-loading]="store.loading()">
+            <span i18n>SSO Access</span>
+            <mat-icon>open_in_new</mat-icon>
+          </span>
+          @if (store.loading()) {
+            <mat-progress-spinner class="btn-spinner" diameter="18" mode="indeterminate" />
+          }
+        </span>
+      </button>
+    </nav>
+  </form>
 }

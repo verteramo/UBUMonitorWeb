@@ -21,7 +21,7 @@ import java.lang.reflect.Method
 
 /**
  * Provider for resolving the target Moodle site URL from either the incoming HTTP request header
- * (for public routes) or the authenticated user's session context (for protected routes).
+ * or request attributes (for public routes) or the authenticated user's session context (for protected routes).
  *
  * @param i18n internationalization service used to format error messages.
  * @param request current HTTP servlet request.
@@ -56,14 +56,20 @@ class SiteUrlProvider(
   /**
    * Non-blank Moodle site URL extracted from the [header] request header, or `null` if absent.
    */
-  private val siteUrl: String?
+  private val siteUrlHeader: String?
     get() = request.getHeader(header)?.takeIf { it.isNotBlank() }
+
+  /**
+   * Non-blank Moodle site URL extracted from the request attribute `"Site"`, or `null` if absent.
+   */
+  private val siteUrlAttribute: String?
+    get() = request.getAttribute("Site")?.toString()?.takeIf { it.isNotBlank() }
 
   /**
    * Resolves the Moodle site URL for the current request context.
    *
-   * Reads the URL from the `Moodle-Site` header when accessing a public route, or retrieves it
-   * from the authenticated [user]'s profile otherwise.
+   * Reads the URL from the `Moodle-Site` header or request attributes when accessing a public route,
+   * or retrieves it from the authenticated user's profile otherwise.
    *
    * @param method reflected target method.
    * @param params map pairing method parameter descriptors with their runtime arguments.
@@ -74,6 +80,6 @@ class SiteUrlProvider(
     method: Method,
     params: Map<MethodParameter, Any?>,
   ): String =
-    siteUrl.takeIf { isPublicRoute } ?: user?.siteUrl
+    (if (isPublicRoute) siteUrlHeader ?: siteUrlAttribute else user?.siteUrl)
       ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, i18n(Message.ERROR_HTTP_HEADER_MISSING, header))
 }
