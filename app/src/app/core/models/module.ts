@@ -6,12 +6,13 @@
 
 export type Module = {
   id: number;
+  sectionId: number;
   url: string | null;
   name: string;
   type: string;
   plural: string;
-  picture: string;
   purpose: string;
+  picture: string;
   completion: number;
   isVisible: boolean;
   isUserVisible: boolean;

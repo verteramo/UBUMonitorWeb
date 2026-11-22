@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -8,6 +8,9 @@ package es.ubu.lsi.ubumonitorweb.moodle.dto
 
 import es.ubu.lsi.ubumonitorweb.domain.Module
 
+/**
+ * Moodle web service DTO representing activity or resource module inside course section.
+ */
 data class MoodleModule(
   val id: Int,
   val url: String?,
@@ -40,9 +43,16 @@ data class MoodleModule(
   val contents: List<MoodleContent>?,
   val contentsinfo: MoodleContentsInfo?,
 ) {
-  fun toModule() =
+  /**
+   * Maps Moodle module DTO into normalized domain [Module] bound to parent section.
+   *
+   * @param sectionId parent course section identifier.
+   * @return normalized [Module] domain instance.
+   */
+  fun toModule(sectionId: Int): Module =
     Module(
       id = id,
+      sectionId = sectionId,
       url = url,
       name = name,
       type = modname,

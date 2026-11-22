@@ -7,20 +7,12 @@
 import { computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { LogRecord } from '@core/models/log-record';
-import { Module } from '@core/models/module';
 import { Participant } from '@core/models/participant';
 import { Section } from '@core/models/section';
 import { CourseService } from '@core/services/course.service';
 import { signalStore, withComputed, withMethods, withProps } from '@ngrx/signals';
 import { forkJoin } from 'rxjs';
 import { SessionStore } from './session.store';
-
-/**
- * Course module enriched with parent section identifier.
- */
-export type SectionModule = Module & {
-  sectionId: number;
-};
 
 /**
  * Unique component-event pair extracted from course activity logs.
@@ -90,15 +82,8 @@ export const DatasetStore = signalStore(
   })),
 
   withComputed(({ participants, logEntries, sections }) => {
-    /** Flattened modules across all course sections annotated with parent `sectionId`. */
-    const modules = computed<SectionModule[]>(() =>
-      sections().flatMap((section) =>
-        section.modules.map((module) => ({
-          ...module,
-          sectionId: section.id,
-        })),
-      ),
-    );
+    /** Flattened list of course modules across all sections. */
+    const modules = computed(() => sections().flatMap((section) => section.modules));
 
     /**
      * Deduplicated, alphabetically sorted component-event pairs derived from `logEntries`,

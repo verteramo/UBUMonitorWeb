@@ -7,25 +7,27 @@
 package es.ubu.lsi.ubumonitorweb.domain
 
 /**
- * Domain model for representing an activity or resource module within a course section.
+ * Domain model representing activity or resource module within course section.
  *
  * @property id course module identifier (`cmid`).
- * @property url direct URL to the module resource, or `null` if not directly navigable.
- * @property name display title of the module.
+ * @property sectionId parent course section identifier.
+ * @property url direct URL to module resource, or `null` if not directly navigable.
+ * @property name display title of module.
  * @property type internal module type identifier (e.g., `assign`, `forum`, `resource`).
- * @property plural localized plural display name of the module type.
- * @property purpose pedagogical purpose category of the module (e.g., `assessment`, `collaboration`, `content`).
- * @property picture URL of the module icon.
- * @property completion completion tracking mode configured for the module.
- * @property isVisible whether the module is marked as visible in the course structure.
- * @property isUserVisible whether the module is accessible and visible to the current user.
- * @property sinceTs Unix timestamp from which the module becomes available, or `null` if unrestricted.
- * @property untilTs Unix timestamp until which the module remains available, or `null` if unrestricted.
+ * @property plural localized plural display name of module type.
+ * @property purpose pedagogical purpose category of module (e.g., `assessment`, `collaboration`, `content`).
+ * @property picture URL of module icon.
+ * @property completion completion tracking mode configured for module.
+ * @property isVisible whether module is marked as visible in course structure.
+ * @property isUserVisible whether module is accessible and visible to current user.
+ * @property sinceTs Unix timestamp from which module becomes available, or `null` if unrestricted.
+ * @property untilTs Unix timestamp until which module remains available, or `null` if unrestricted.
  *
  * @see Section
  */
 data class Module(
   val id: Int,
+  val sectionId: Int,
   val url: String?,
   val name: String,
   val type: String,
