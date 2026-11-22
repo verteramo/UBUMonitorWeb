@@ -23,12 +23,12 @@ import {
 import { withRemoteStorage } from './features/remote-storage.feature';
 
 /**
- * Storage key used to cache system preferences in `sessionStorage`.
+ * Storage key used to cache system storage state in `sessionStorage`.
  */
-const KEY = 'system-preferences';
+const KEY = 'system-storage';
 
 /**
- * State slice specific to system preferences beyond shared {@link StylingState}.
+ * State slice specific to system storage beyond shared {@link StylingState}.
  */
 type SystemSpecificState = {
   sites: string[];
@@ -38,12 +38,12 @@ type SystemSpecificState = {
 };
 
 /**
- * Complete persisted system preferences state combining styling and login history settings.
+ * Complete persisted system storage state combining styling and login history settings.
  */
-export type SystemPreferencesState = StylingState & SystemSpecificState;
+export type SystemStorageState = StylingState & SystemSpecificState;
 
 /**
- * Default state slice specific to system preferences.
+ * Default state slice specific to system storage.
  */
 const specificInitialState: SystemSpecificState = {
   sites: [],
@@ -53,10 +53,10 @@ const specificInitialState: SystemSpecificState = {
 };
 
 /**
- * Root signal store for application-wide default preferences loaded from
+ * Root signal store for application-wide persistent storage loaded from
  * and synchronized with backend system storage.
  */
-export const SystemPreferencesStore = signalStore(
+export const SystemStorageStore = signalStore(
   { providedIn: 'root' },
 
   withStyling(),
@@ -70,8 +70,8 @@ export const SystemPreferencesStore = signalStore(
       initialState: { ...stylingInitialState, ...specificInitialState },
       storage: sessionStorage,
       key: KEY,
-      load: () => systemService.getPreferences<SystemPreferencesState>(),
-      save: (state) => systemService.setPreferences(state).subscribe(),
+      load: () => systemService.getStorage<SystemStorageState>(),
+      save: (state) => systemService.setStorage(state).subscribe(),
     });
   }),
 

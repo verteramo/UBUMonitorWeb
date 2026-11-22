@@ -22,12 +22,12 @@ import { withRemoteStorage } from './features/remote-storage.feature';
 import { withSetters } from './features/setters.feature';
 
 /**
- * Storage key used to cache user preferences in `sessionStorage`.
+ * Storage key used to cache user storage state in `sessionStorage`.
  */
-const KEY = 'user-preferences';
+const KEY = 'user-storage';
 
 /**
- * State slice specific to user preferences beyond shared {@link StylingState}.
+ * State slice specific to user storage beyond shared {@link StylingState}.
  */
 type UserSpecificState = {
   language: string;
@@ -35,12 +35,12 @@ type UserSpecificState = {
 };
 
 /**
- * Complete persisted user preferences state combining styling, locale, and shortcut settings.
+ * Complete persisted user storage state combining styling, locale, and shortcut settings.
  */
-export type UserPreferencesState = StylingState & UserSpecificState;
+export type UserStorageState = StylingState & UserSpecificState;
 
 /**
- * Default state slice specific to user preferences.
+ * Default state slice specific to user storage.
  */
 const specificInitialState: UserSpecificState = {
   language: 'en',
@@ -48,10 +48,10 @@ const specificInitialState: UserSpecificState = {
 };
 
 /**
- * Root signal store managing authenticated user preferences, composing {@link withStyling}
- * with user-specific settings and synchronizing changes per user session.
+ * Root signal store managing authenticated user persistent storage, composing {@link withStyling}
+ * with user-specific domains and synchronizing changes per user session.
  */
-export const UserPreferencesStore = signalStore(
+export const UserStorageStore = signalStore(
   { providedIn: 'root' },
 
   withStyling(),
@@ -88,8 +88,8 @@ export const UserPreferencesStore = signalStore(
       initialState: { ...stylingInitialState, ...specificInitialState },
       storage: sessionStorage,
       key: KEY,
-      load: () => sessionService.getPreferences<UserPreferencesState>(),
-      save: (state) => sessionService.setPreferences(state).subscribe(),
+      load: () => sessionService.getStorage<UserStorageState>(),
+      save: (state) => sessionService.setStorage(state).subscribe(),
     });
   }),
 

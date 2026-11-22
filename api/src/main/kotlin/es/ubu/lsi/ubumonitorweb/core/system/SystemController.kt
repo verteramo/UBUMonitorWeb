@@ -13,32 +13,32 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * REST controller for managing system-level operations and settings.
+ * REST controller for managing system-level operations and persistent storage.
  *
- * @param preferencesService service for reading and writing system preferences.
+ * @param storageService service for reading and writing system storage entries.
  *
- * @see PreferencesService
+ * @see StorageService
  */
 @RestController
 @RequestMapping("/api/system")
 class SystemController(
-  private val preferencesService: PreferencesService,
+  private val storageService: StorageService,
 ) {
   /**
-   * Retrieves the current global system preferences.
+   * Retrieves current global system key-value storage.
    *
-   * @return map of system preferences.
+   * @return map of system storage entries.
    */
-  @GetMapping("/preferences")
-  fun getPreferences(): Map<String, Any> = preferencesService.read()
+  @GetMapping("/storage")
+  fun getStorage(): Map<String, Any> = storageService.read()
 
   /**
-   * Updates and persists global system preferences.
+   * Updates and persists global system key-value storage.
    *
-   * @param preferences key-value map of system preferences from the JSON request body.
+   * @param storage key-value map of system storage entries from JSON request body.
    */
-  @PutMapping("/preferences")
-  fun putPreferences(
-    @RequestBody preferences: Map<String, Any>,
-  ) = preferencesService.write(preferences)
+  @PutMapping("/storage")
+  fun putStorage(
+    @RequestBody storage: Map<String, Any>,
+  ) = storageService.write(storage)
 }

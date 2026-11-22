@@ -18,11 +18,11 @@ import tools.jackson.module.kotlin.readValue
 /**
  * Service for managing user data and persistence.
  *
- * User records are identified by a cryptographic digest of their normalized email, enabling cross-platform
- * identification across different Moodle instances. However, Moodle's email field is probably nullable for
- * privacy reasons (although it should logically be obtained when requesting the token owner's own information).
+ * User records are identified by cryptographic digest of normalized email, enabling cross-platform
+ * identification across different Moodle instances. However, Moodle email field is nullable for
+ * privacy reasons (although it should logically be obtained when requesting token owner's own information).
  * To respect this nullability, identification falls back to guaranteed fields (`siteUrl` + `userId`), ensuring
- * uniqueness within a single platform.
+ * uniqueness within single platform.
  *
  * @param mapper mapper used to serialize and deserialize user data.
  * @param cipherStrategy symmetric cipher strategy for encrypting and decrypting sensitive user data.
@@ -40,12 +40,12 @@ class UserService(
   private val userRepository: UserRepository,
 ) {
   /**
-   * Builds the canonical identifier for a user from their normalized [email] for cross-platform
+   * Builds canonical identifier for user from normalized [email] for cross-platform
    * identification, falling back to guaranteed fields ([siteUrl] and [userId]) for single-platform
-   * uniqueness if Moodle omits the email.
+   * uniqueness if Moodle omits email.
    *
    * @param email user email address, if available.
-   * @param siteUrl base URL of the Moodle site.
+   * @param siteUrl base URL of Moodle site.
    * @param userId numeric Moodle user identifier.
    * @return canonical user identifier string prior to hashing.
    */
@@ -56,11 +56,11 @@ class UserService(
   ): String = email?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: (siteUrl + userId.toString())
 
   /**
-   * Finds an existing [UserEntity] by the hex-encoded SHA-256 digest of its canonical identifier,
-   * or instantiates a new transient entity if none exists.
+   * Finds existing [UserEntity] by hex-encoded SHA-256 digest of canonical identifier,
+   * or instantiates new transient entity if none exists.
    *
    * @param email user email address, if available.
-   * @param siteUrl base URL of the Moodle site.
+   * @param siteUrl base URL of Moodle site.
    * @param userId numeric Moodle user identifier.
    * @return existing or newly initialized [UserEntity].
    */
@@ -74,13 +74,13 @@ class UserService(
     }
 
   /**
-   * Decrypts and deserializes the [UserEntity.Vault] for the user identified by [email], [siteUrl], and [userId]
-   * using a SHA-256 key derived from [token].
+   * Decrypts and deserializes [UserEntity.Vault] for user identified by [email], [siteUrl], and [userId]
+   * using SHA-256 key derived from [token].
    *
    * @param email user email address, if available.
-   * @param siteUrl base URL of the Moodle site.
+   * @param siteUrl base URL of Moodle site.
    * @param userId numeric Moodle user identifier.
-   * @param token Moodle web service token used to derive the decryption key.
+   * @param token Moodle web service token used to derive decryption key.
    * @return decrypted [UserEntity.Vault], or `null` if absent or decryption fails.
    */
   fun getVault(
@@ -98,10 +98,10 @@ class UserService(
     }.getOrNull()
 
   /**
-   * Decrypts and deserializes the [UserEntity.Vault] for [user] using a SHA-256 key derived from [token].
+   * Decrypts and deserializes [UserEntity.Vault] for [user] using SHA-256 key derived from [token].
    *
    * @param user authenticated domain user.
-   * @param token Moodle web service token used to derive the decryption key.
+   * @param token Moodle web service token used to derive decryption key.
    * @return decrypted [UserEntity.Vault], or `null` if absent or decryption fails.
    */
   fun getVault(
@@ -110,11 +110,11 @@ class UserService(
   ): UserEntity.Vault? = getVault(user.email, user.siteUrl, user.id, token)
 
   /**
-   * Serializes, encrypts, and persists [newVault] for [user] using a SHA-256 key derived from [token].
+   * Serializes, encrypts, and persists [newVault] for [user] using SHA-256 key derived from [token].
    *
    * @param user authenticated domain user.
    * @param newVault vault payload to encrypt and store.
-   * @param token Moodle web service token used to derive the encryption key.
+   * @param token Moodle web service token used to derive encryption key.
    */
   fun setVault(
     user: User,
@@ -134,28 +134,28 @@ class UserService(
   }
 
   /**
-   * Deserializes the stored preferences map for [user], returning an empty mutable map if none exist.
+   * Deserializes stored key-value map for [user], returning empty mutable map if none exist.
    *
    * @param user authenticated domain user.
-   * @return mutable map of user preferences.
+   * @return mutable map of user storage entries.
    */
-  fun getPreferences(user: User): MutableMap<String, Any> =
-    findOrCreate(user.email, user.siteUrl, user.id).preferences?.let {
+  fun getStorage(user: User): MutableMap<String, Any> =
+    findOrCreate(user.email, user.siteUrl, user.id).storage?.let {
       mapper.readValue<MutableMap<String, Any>>(it)
     } ?: mutableMapOf()
 
   /**
-   * Serializes and persists [preferences] for [user].
+   * Serializes and persists [storage] map for [user].
    *
    * @param user authenticated domain user.
-   * @param preferences user preferences map to serialize and store.
+   * @param storage user key-value storage map to serialize and store.
    */
-  fun setPreferences(
+  fun setStorage(
     user: User,
-    preferences: Map<String, Any>,
+    storage: Map<String, Any>,
   ) {
     findOrCreate(user.email, user.siteUrl, user.id).let {
-      it.preferences = mapper.writeValueAsString(preferences)
+      it.storage = mapper.writeValueAsString(storage)
       userRepository.save(it)
     }
   }

@@ -31,13 +31,13 @@ class UserEntity {
     val privateToken: String,
   ) {
     /**
-     * Data class for representing a serializable HTTP session cookie.
+     * Data class for representing serializable HTTP session cookie.
      *
      * @property name cookie name (e.g., `MoodleSession`).
      * @property value cookie value.
      * @property domain cookie target domain.
      * @property path cookie target path.
-     * @property isSecure whether the cookie requires HTTPS transport.
+     * @property isSecure whether cookie requires HTTPS transport.
      */
     data class Cookie(
       val name: String,
@@ -49,8 +49,8 @@ class UserEntity {
   }
 
   /**
-   * Hex digest identifying the user across platforms via their normalized email. If unavailable, it falls back
-   * to the site URL and user ID to ensure uniqueness within a single platform.
+   * Hex digest identifying user across platforms via normalized email. If unavailable, falls back
+   * to site URL and user ID to ensure uniqueness within single platform.
    *
    * @see UserService.getId
    * @see UserService.getIdHash
@@ -60,14 +60,14 @@ class UserEntity {
   var id: String? = null
 
   /**
-   * Encrypted binary blob storing the serialized [Vault].
+   * Encrypted binary blob storing serialized [Vault].
    */
   @Column(nullable = false, columnDefinition = "BLOB")
   var vault: ByteArray? = null
 
   /**
-   * Serialized user preferences payload.
+   * Serialized user key-value storage payload.
    */
   @Column(columnDefinition = "TEXT")
-  var preferences: String? = null
+  var storage: String? = null
 }

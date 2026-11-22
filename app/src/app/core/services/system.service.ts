@@ -10,30 +10,30 @@ import { environment as env } from '@env/environment';
 import { Observable } from 'rxjs';
 
 /**
- * System preferences service.
+ * System persistent storage service.
  */
 @Service()
 export class SystemService {
   private readonly http = inject(HttpClient);
 
   /**
-   * Retrieves current system preferences.
+   * Retrieves current global system storage state.
    *
-   * @template T Expected type of deserialized preferences object.
-   * @returns Observable emitting deserialized preferences object.
+   * @template T Expected type of deserialized storage object.
+   * @returns Observable emitting deserialized storage object.
    */
-  getPreferences<T>(): Observable<T> {
-    return this.http.get<T>(env.endpoints.system.preferences);
+  getStorage<T>(): Observable<T> {
+    return this.http.get<T>(env.endpoints.system.storage);
   }
 
   /**
-   * Overwrites and persists complete state of system preferences.
+   * Overwrites and persists complete state of global system storage.
    *
-   * @template T Type of preferences object to persist.
-   * @param preferences Complete preferences object to store.
+   * @template T Type of storage object to persist.
+   * @param storage Complete storage object to store.
    * @returns Observable that completes once persistence finishes.
    */
-  setPreferences<T>(preferences: T): Observable<void> {
-    return this.http.put<void>(env.endpoints.system.preferences, preferences);
+  setStorage<T>(storage: T): Observable<void> {
+    return this.http.put<void>(env.endpoints.system.storage, storage);
   }
 }

@@ -15,9 +15,9 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * REST controller for managing the authenticated user's session state and data.
+ * REST controller for managing authenticated user session state and persistent storage.
  *
- * @param userService service for persisting user records and preferences.
+ * @param userService service for persisting user records and storage entries.
  *
  * @see UserService
  * @see User
@@ -28,25 +28,25 @@ class SessionController(
   private val userService: UserService,
 ) {
   /**
-   * Retrieves the preferences of the currently authenticated user.
+   * Retrieves persistent key-value storage of currently authenticated user.
    *
-   * @param user authenticated user resolved from the active security context.
-   * @return key-value map of user preferences.
+   * @param user authenticated user resolved from active security context.
+   * @return key-value map of user storage entries.
    */
-  @GetMapping("/preferences")
-  fun getPreferences(
+  @GetMapping("/storage")
+  fun getStorage(
     @AuthenticationPrincipal user: User,
-  ): Map<String, Any> = userService.getPreferences(user)
+  ): Map<String, Any> = userService.getStorage(user)
 
   /**
-   * Updates and persists the preferences of the currently authenticated user.
+   * Updates and persists key-value storage of currently authenticated user.
    *
-   * @param user authenticated user resolved from the active security context.
-   * @param preferences key-value map of user preferences from the JSON request body.
+   * @param user authenticated user resolved from active security context.
+   * @param storage key-value map of user storage entries from JSON request body.
    */
-  @PutMapping("/preferences")
-  fun setPreferences(
+  @PutMapping("/storage")
+  fun setStorage(
     @AuthenticationPrincipal user: User,
-    @RequestBody preferences: Map<String, Any>,
-  ) = userService.setPreferences(user, preferences)
+    @RequestBody storage: Map<String, Any>,
+  ) = userService.setStorage(user, storage)
 }
