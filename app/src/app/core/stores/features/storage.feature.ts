@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -7,15 +7,16 @@
 import { patchState, signalStoreFeature, watchState, withHooks } from '@ngrx/signals';
 
 /**
- * Feature que permite persistir un store completo en un Storage.
+ * SignalStore feature persisting entire store state in Web Storage and hydrating it on initialization.
  *
- * @param storage Instancia del Storage (sessionStorage, localStorage, ...).
- * @param key Clave de almacenamiento.
+ * @param storage Target Web Storage instance (`sessionStorage`, `localStorage`, etc.).
+ * @param key Storage key identifier.
+ * @returns Signal store feature managing state hydration and persistence.
  */
 export function withStorage(storage: Storage, key: string) {
   return signalStoreFeature(
     withHooks((store) => ({
-      onInit() {
+      onInit(): void {
         const item = storage.getItem(key);
 
         if (item) {
@@ -26,6 +27,7 @@ export function withStorage(storage: Storage, key: string) {
           }
         }
 
+        // Persist every subsequent state change (including initial state) into storage.
         watchState(store, (state) => {
           storage.setItem(key, JSON.stringify(state));
         });

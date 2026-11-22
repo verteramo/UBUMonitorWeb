@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -8,21 +8,21 @@ import { inject } from '@angular/core';
 import { MatSnackBar, MatSnackBarConfig } from '@angular/material/snack-bar';
 
 /**
- * Composición configurable para obtener la funcionalidad de un Snack Bar.
+ * Configurable composable function that provides snackbar notification capabilities.
  *
- * @param baseConfig Configuración base del SnackBar.
- * @returns Función para mostrar un Snack Bar.
+ * @param baseConfig Optional base configuration applied to all snackbars triggered by returned function.
+ * @returns Function to display a snackbar notification with optional per-call overrides.
  */
 export function useSnack(baseConfig?: Partial<MatSnackBarConfig>) {
   const snackBar = inject(MatSnackBar);
 
   /**
-   * Muestra una notificación emergente (SnackBar).
-   * Por defecto tiene una duración de 5 segundos y se muestra en la parte inferior central.
+   * Displays a toast notification (snackbar).
+   * Defaults to a 5-second duration positioned at bottom center of viewport.
    *
-   * @param message Texto de la notificación.
-   * @param action Texto opcional para el botón de acción.
-   * @param overrideConfig Configuración puntual que sobrescribe la base para esta llamada específica.
+   * @param message Text message to display inside snackbar.
+   * @param action Optional label for snackbar action button.
+   * @param overrideConfig Optional configuration that overrides base configuration for this specific invocation.
    */
   return (message: string, action?: string, overrideConfig?: Partial<MatSnackBarConfig>) => {
     snackBar.open(message, action, {

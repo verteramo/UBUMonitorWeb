@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -13,7 +13,7 @@ import { patchState, signalStore, withComputed, withMethods, withState } from '@
 import { withStorage } from './features/storage.feature';
 
 /**
- * Propiedades de estado de la sesión.
+ * Session state slice containing authenticated user and selected course.
  */
 type SessionState = {
   user: User | null;
@@ -21,7 +21,7 @@ type SessionState = {
 };
 
 /**
- * Estado inicial.
+ * Default unauthenticated session state.
  */
 const initialState: SessionState = {
   user: null,
@@ -29,30 +29,27 @@ const initialState: SessionState = {
 };
 
 /**
- * Store de propiedades de estado de la sesión: Usuario autenticado y Curso.
+ * Root signal store managing active session state (`user` and `course`),
+ * session-driven route navigation, and `sessionStorage` persistence.
  */
 export const SessionStore = signalStore(
   { providedIn: 'root' },
   withState(initialState),
   withComputed(({ user, course }) => ({
-    /**
-     * Usuario autenticado.
-     */
+    /** Non-null asserted authenticated user for guarded contexts. */
     currentUser: computed(() => user()!),
 
-    /**
-     * Curso seleccionado.
-     */
+    /** Non-null asserted selected course for guarded contexts. */
     currentCourse: computed(() => course()!),
 
-    /**
-     * Ubicación según el estado de la sesión.
-     */
+    /** Target route path derived from current authentication and course selection state. */
     location: computed(() => (!user() ? '/login' : !course() ? '/course' : '/dashboard')),
   })),
   withMethods((store, router = inject(Router)) => ({
     /**
-     * Establece el usuario autenticado.
+     * Stores authenticated user and navigates to course selection view.
+     *
+     * @param user Authenticated user profile.
      */
     setUser(user: User): void {
       patchState(store, { user });
@@ -60,7 +57,9 @@ export const SessionStore = signalStore(
     },
 
     /**
-     * Establece el curso.
+     * Stores active course and navigates to dashboard view.
+     *
+     * @param course Selected course.
      */
     setCourse(course: Course): void {
       patchState(store, { course });
@@ -68,7 +67,7 @@ export const SessionStore = signalStore(
     },
 
     /**
-     * Reinicializa el curso.
+     * Clears active course selection and returns to course selection view.
      */
     clearCourse(): void {
       patchState(store, { course: null });
@@ -76,7 +75,7 @@ export const SessionStore = signalStore(
     },
 
     /**
-     * Reinicializa la sesión completa.
+     * Resets complete session state to initial defaults and redirects to login view.
      */
     clear(): void {
       patchState(store, initialState);
@@ -85,7 +84,7 @@ export const SessionStore = signalStore(
   })),
   withMethods((store, service = inject(AuthService)) => ({
     /**
-     * Cierre de sesión.
+     * Terminates backend session and clears local session state regardless of request outcome.
      */
     logout(): void {
       service.logout().subscribe({
@@ -94,6 +93,5 @@ export const SessionStore = signalStore(
       });
     },
   })),
-  // Se almacena en sessionStorage
   withStorage(sessionStorage, 'session'),
 );

@@ -1,13 +1,14 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 /**
- * Convierte un string a PascalCase.
+ * Converts string to `PascalCase` by capitalizing initial letter of each word segment
+ * and lowercasing remaining characters.
  *
- * Ejemplos:
+ * Examples:
  * ```text
  * double-barrel = DoubleBarrel
  * DOUBLE-BARREL = DoubleBarrel
@@ -18,6 +19,8 @@
  * @author Kobi
  * @see https://stackoverflow.com/a/4068586/9687629
  * @license https://creativecommons.org/licenses/by-sa/2.5/
+ * @param value Input string to convert.
+ * @returns String formatted in `PascalCase`.
  */
 export function toPascalCase(value: string): string {
   return value.replace(/(\w)(\w*)/g, function (_, g1: string, g2: string) {
@@ -25,28 +28,34 @@ export function toPascalCase(value: string): string {
   });
 }
 
+/**
+ * Capitalizes first character of input string while leaving remaining characters unchanged.
+ *
+ * @param value Input string to capitalize.
+ * @returns String with uppercase initial character.
+ */
 export function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 /**
- * Elimina la barra final de una URL, si existe.
+ * Removes trailing forward slash from URL string if present.
  *
- * @param url URL que se desea limpiar.
- * @returns URL limpia sin barra final.
+ * @param url URL string to normalize.
+ * @returns Normalized URL string without trailing slash.
  */
 export function cleanUrl(url: string): string {
   return url.replace(/\/$/, '');
 }
 
 /**
- * Analiza un string HTML, resuelve las URLs relativas utilizando un host base
- * y añade el atributo target especificado para abrirlas de forma segura.
+ * Parses HTML fragment, resolves relative anchor `href` attributes against base URL,
+ * and sets `target` attribute on resolved links.
  *
- * @param html Contenido HTML que se va a procesar.
- * @param baseUrl URL base para resolver las rutas relativas.
- * @param target Destino de los enlaces.
- * @returns HTML procesado con las URLs relativas resueltas.
+ * @param html Raw HTML string to process.
+ * @param baseUrl Base host URL used to resolve relative paths.
+ * @param target Anchor `target` attribute value applied to resolved links (defaults to `'_self'`).
+ * @returns Serialized inner HTML with resolved anchor URLs.
  */
 export function resolveRelativeLinks(
   html: string,
@@ -68,12 +77,12 @@ export function resolveRelativeLinks(
 }
 
 /**
- * Obtiene el valor de un parámetro determinado de una URI,
- * por ejemplo: 'param1=value1&param2=value2&...' -> value.
+ * Extracts decoded value of specified parameter from URI or query-like string
+ * (e.g., `'param1=value1&param2=value2'` -> `'value1'`).
  *
- * @param uri URI.
- * @param paramName Nombre del parámetro.
- * @returns Valor del parámetro si existe.
+ * @param uri Encoded URI or parameter string to inspect.
+ * @param paramName Name of parameter to extract.
+ * @returns Matched parameter value, or `undefined` if absent.
  */
 export function getURIParam(uri: string, paramName: string): string | undefined {
   return decodeURIComponent(uri).match(new RegExp(`${paramName}=([^&/]+)`))?.[1];

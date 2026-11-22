@@ -11,7 +11,7 @@ import {
   StylingState,
   withStyling,
 } from '@core/stores/features/styling.feature';
-import { cleanUrl } from '@core/utils/string.utils';
+import { cleanUrl } from '@core/utils/string.util';
 import {
   patchState,
   signalStore,
@@ -23,12 +23,12 @@ import {
 import { withRemoteStorage } from './features/remote-storage.feature';
 
 /**
- * System preferences storage key.
+ * Storage key used to cache system preferences in `sessionStorage`.
  */
 const KEY = 'system-preferences';
 
 /**
- * State slice specific to system preferences beyond shared `StylingState`.
+ * State slice specific to system preferences beyond shared {@link StylingState}.
  */
 type SystemSpecificState = {
   sites: string[];
@@ -38,7 +38,7 @@ type SystemSpecificState = {
 };
 
 /**
- * Complete persisted system preferences state.
+ * Complete persisted system preferences state combining styling and login history settings.
  */
 export type SystemPreferencesState = StylingState & SystemSpecificState;
 
@@ -53,8 +53,8 @@ const specificInitialState: SystemSpecificState = {
 };
 
 /**
- * Global signal store for application-wide default preferences loaded from
- * and persisted to system storage.
+ * Root signal store for application-wide default preferences loaded from
+ * and synchronized with backend system storage.
  */
 export const SystemPreferencesStore = signalStore(
   { providedIn: 'root' },
@@ -76,18 +76,19 @@ export const SystemPreferencesStore = signalStore(
   }),
 
   withComputed(({ sites, usernames }) => ({
-    /** Most recently used site URL, or an empty string if none is stored. */
+    /** Most recently used site URL, or empty string if none is stored. */
     site: computed(() => sites()[0] ?? ''),
 
-    /** Most recently used username, or an empty string if none is stored. */
+    /** Most recently used username, or empty string if none is stored. */
     username: computed(() => usernames()[0] ?? ''),
   })),
 
   withMethods((store) => ({
     /**
-     * Updates site URL history and the `rememberSite` flag.
+     * Updates site URL history and `rememberSite` flag.
+     * Prepends normalized site URL without duplicates when `rememberSite` is enabled.
      *
-     * @param site Site URL to record at the front of the list when `rememberSite` is true.
+     * @param site Site URL to record at front of list when `rememberSite` is `true`.
      * @param rememberSite Whether site URLs should be remembered.
      */
     setSitePreferences(site: string, rememberSite: boolean): void {
@@ -97,9 +98,10 @@ export const SystemPreferencesStore = signalStore(
     },
 
     /**
-     * Updates username history and the `rememberUsername` flag.
+     * Updates username history and `rememberUsername` flag.
+     * Prepends username without duplicates when `rememberUsername` is enabled.
      *
-     * @param username Username to record at the front of the list when `rememberUsername` is true.
+     * @param username Username to record at front of list when `rememberUsername` is `true`.
      * @param rememberUsername Whether usernames should be remembered.
      */
     setUsernamePreferences(username: string, rememberUsername: boolean): void {

@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -18,18 +18,19 @@ import { environment as env } from '@env/environment';
 import { Observable } from 'rxjs';
 
 /**
- * Servicio de cursos.
+ * Course data service.
  */
 @Service()
 export class CourseService {
   private http = inject(HttpClient);
 
   /**
-   * Obtiene un observable con la información solicitada.
+   * Fetches requested course sub-resource and falls back to default value on `403 Forbidden` errors.
    *
-   * @param endpoint Subruta.
-   * @param defaultValue Valor por defecto en caso de error de permisos.
-   * @returns Observable con la información solicitada.
+   * @template T Type of data emitted by observable.
+   * @param endpoint Sub-path relative to base courses endpoint.
+   * @param defaultValue Default fallback value emitted when access is forbidden.
+   * @returns Observable emitting requested course data or fallback value.
    */
   private getData<T>(endpoint: string, defaultValue: T): Observable<T> {
     return this.http
@@ -38,71 +39,70 @@ export class CourseService {
   }
 
   /**
-   * Obtiene la lista de cursos en los que el usuario está enrolado.
+   * Retrieves list of courses in which current user is enrolled.
    *
-   * @returns Lista de cursos.
+   * @returns Observable emitting enrolled courses.
    */
   getCourses(): Observable<Course[]> {
     return this.http.get<Course[]>(env.endpoints.courses);
   }
 
   /**
-   * Obtiene la lista de participantes de un curso determinado.
+   * Retrieves list of participants enrolled in specified course.
    *
-   * @param id ID del curso.
-   * @returns Lista de participantes del curso.
+   * @param id Course identifier.
+   * @returns Observable emitting course participants.
    */
   getParticipants(id: number): Observable<Participant[]> {
     return this.getData<Participant[]>(`${id}/participants`, []);
   }
 
   /**
-   * Obtiene la lista de secciones de un curso determinado.
+   * Retrieves list of sections belonging to specified course.
    *
-   * @param id ID del curso.
-   * @returns Lista de secciones del curso.
+   * @param id Course identifier.
+   * @returns Observable emitting course sections.
    */
   getSections(id: number): Observable<Section[]> {
     return this.getData<Section[]>(`${id}/sections`, []);
   }
 
   /**
-   * Obtiene la lista de calificaciones de un curso determinado.
+   * Retrieves grade records for specified course.
    *
-   * @param id ID del curso.
-   * @returns Lista de calificaciones del curso.
+   * @param id Course identifier.
+   * @returns Observable emitting course grades.
    */
   getGrades(id: number): Observable<Grade[]> {
     return this.getData<Grade[]>(`${id}/grades`, []);
   }
 
   /**
-   * Obtiene la lista de registros de log de un curso determinado.
+   * Retrieves activity log records for specified course.
    *
-   * @param id ID del curso.
-   * @returns Respuesta del endpoint que contiene los registros de log, y componentes y eventos disponibles.
+   * @param id Course identifier.
+   * @returns Observable emitting course log records.
    */
   getLogRecords(id: number): Observable<LogRecord[]> {
     return this.getData<LogRecord[]>(`${id}/logs`, []);
   }
 
   /**
-   * Obtiene la lista de eventos de un curso determinado.
+   * Retrieves calendar events for specified course.
    *
-   * @param id ID del curso.
-   * @returns Lista de eventos del curso.
+   * @param id Course identifier.
+   * @returns Observable emitting course calendar events.
    */
   getCalendarEvents(id: number): Observable<CalendarEvent[]> {
     return this.getData<CalendarEvent[]>(`${id}/events`, []);
   }
 
   /**
-   * Obtiene el estado de finalización de actividades de un usuario en un curso
-   * determinado.
+   * Retrieves activity completion states for specified user within given course.
    *
-   * @param courseId ID del curso.
-   * @param userId ID del usuario.
-   * @returns Estado de finalización de actividades del usuario.
+   * @param courseId Course identifier.
+   * @param userId User identifier.
+   * @returns Observable emitting user activity completion states.
    */
   getCompletion(courseId: number, userId: number): Observable<Completion[]> {
     return this.getData<Completion[]>(`${courseId}/completion/${userId}`, []);

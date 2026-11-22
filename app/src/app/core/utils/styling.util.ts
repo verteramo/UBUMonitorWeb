@@ -8,22 +8,27 @@
  * Theme and Palette
  ********************************************************************/
 
+/** Supported color scheme modes. */
 export type Theme = 'system' | 'light' | 'dark';
 
+/** Ordered cycle transitions for toggling {@link Theme}. */
 export const ThemeCycle: Record<Theme, Theme> = {
   system: 'light',
   light: 'dark',
   dark: 'system',
 };
 
+/** Available visual color palettes. */
 export type Palette = 'dark' | 'azure' | 'cyan' | 'violet' | 'orange' | 'rose';
 
+/** Metadata describing selectable palette option in UI. */
 export type PaletteOption = {
   id: Palette;
   label: string;
   swatch: string;
 };
 
+/** Predefined palette choices available across application. */
 export const PaletteOptions: readonly PaletteOption[] = [
   { id: 'dark', label: $localize`Dark`, swatch: '#21252b' },
   { id: 'azure', label: $localize`Azure`, swatch: '#0061a4' },
@@ -37,23 +42,17 @@ export const PaletteOptions: readonly PaletteOption[] = [
  * Last activity
  ********************************************************************/
 
-/**
- * Time units supported for configurable access-age color ranges.
- */
+/** Time units supported for configurable access-age color ranges. */
 export type LastActivityRangeUnit = 'hours' | 'days' | 'months' | 'years';
 
-/**
- * Single threshold rule mapping elapsed time (up to `maxValue` in `unit`) to a display color.
- */
+/** Single threshold rule mapping elapsed time (up to `maxValue` in `unit`) to display color. */
 export type LastActivityColorRange = {
   maxValue: number;
   unit: LastActivityRangeUnit;
   color: string;
 };
 
-/**
- * Configuration used to colorize course and platform access indicators by elapsed time.
- */
+/** Configuration used to colorize course and platform access indicators by elapsed time. */
 export type LastActivityColorConfig = {
   enabled: boolean;
   ranges: readonly LastActivityColorRange[];
@@ -62,15 +61,17 @@ export type LastActivityColorConfig = {
 };
 
 /*********************************************************************
- * Theme and Palette
+ * Styling State
  ********************************************************************/
 
+/** State slice holding theme, palette, and last-activity color range configuration. */
 export type StylingState = {
   theme: Theme;
   palette: Palette;
   lastActivityColorConfig: LastActivityColorConfig;
 };
 
+/** Default initial state for styling configuration. */
 export const stylingInitialState: StylingState = {
   theme: 'system',
   palette: 'dark',

@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -16,14 +16,14 @@ import { forkJoin } from 'rxjs';
 import { SessionStore } from './session.store';
 
 /**
- * Módulo enriquecido con el identificador de su sección contenedora.
+ * Course module enriched with parent section identifier.
  */
 export type SectionModule = Module & {
   sectionId: number;
 };
 
 /**
- * Combinación única de componente y evento registrada en los logs del curso.
+ * Unique component-event pair extracted from course activity logs.
  */
 export type ComponentEvent = {
   id: number;
@@ -32,7 +32,7 @@ export type ComponentEvent = {
 };
 
 /**
- * Propiedades de estado del dataset.
+ * Raw dataset state fetched for active course.
  */
 export type DatasetState = {
   participants: Participant[];
@@ -41,7 +41,7 @@ export type DatasetState = {
 };
 
 /**
- * Estado inicial.
+ * Default empty dataset state before course data is loaded.
  */
 const initialState: DatasetState = {
   participants: [],
@@ -50,7 +50,8 @@ const initialState: DatasetState = {
 };
 
 /**
- * Store que contiene el dataset completo utilizado por la aplicación.
+ * Root signal store holding active course dataset, derived domain collections,
+ * and $O(1)$ lookup indices used across application.
  */
 export const DatasetStore = signalStore(
   { providedIn: 'root' },
@@ -60,6 +61,10 @@ export const DatasetStore = signalStore(
     const courseService = inject(CourseService);
 
     return {
+      /**
+       * Reactive resource loading participants, log records, and sections in parallel
+       * whenever `sessionStore.currentCourse` changes.
+       */
       data: rxResource({
         defaultValue: initialState,
         params: sessionStore.currentCourse,
@@ -85,6 +90,7 @@ export const DatasetStore = signalStore(
   })),
 
   withComputed(({ participants, logEntries, sections }) => {
+    /** Flattened modules across all course sections annotated with parent `sectionId`. */
     const modules = computed<SectionModule[]>(() =>
       sections().flatMap((section) =>
         section.modules.map((module) => ({
@@ -94,6 +100,10 @@ export const DatasetStore = signalStore(
       ),
     );
 
+    /**
+     * Deduplicated, alphabetically sorted component-event pairs derived from `logEntries`,
+     * each assigned sequential numeric `id` starting at `1`.
+     */
     const events = computed<ComponentEvent[]>(() => {
       const pairs = new Map<string, Set<string>>();
       for (const entry of logEntries()) {
@@ -113,10 +123,11 @@ export const DatasetStore = signalStore(
         .map((pair, index) => ({ id: index + 1, ...pair }));
     });
 
+    /** Deduplicated list of component names ordered according to `events`. */
     const components = computed(() => [...new Set(events().map((e) => e.component))]);
 
     return {
-      // Derivados de participants
+      // Derived from participants
       roles: computed(() => [
         ...new Set(
           participants()
@@ -132,11 +143,11 @@ export const DatasetStore = signalStore(
         ),
       ]),
 
-      // Derivados de logEntries
+      // Derived from logEntries
       components,
       events,
 
-      // Derivados de sections y modules
+      // Derived from sections and modules
       modules,
       moduleTypes: computed(() =>
         [
@@ -146,7 +157,7 @@ export const DatasetStore = signalStore(
         ].sort((a, b) => a.plural.localeCompare(b.plural)),
       ),
 
-      // Índices O(1) para enriquecer filas y filtrar registros
+      // O(1) lookup indices for row enrichment and record filtering
       participantsById: computed(() => new Map(participants().map((p) => [p.id, p]))),
       sectionsById: computed(() => new Map(sections().map((s) => [s.id, s]))),
       modulesById: computed(() => new Map(modules().map((m) => [m.id, m]))),
@@ -168,7 +179,7 @@ export const DatasetStore = signalStore(
 
   withMethods(({ data }) => ({
     /**
-     * Refresca el dataset completo desde las fuentes.
+     * Reloads complete course dataset from backend sources.
      */
     refresh(): void {
       data.reload();

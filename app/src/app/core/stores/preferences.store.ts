@@ -11,8 +11,8 @@ import { UserPreferencesStore } from '@core/stores/user-preferences.store';
 import { signalStore, withProps } from '@ngrx/signals';
 
 /**
- * Unified preferences store exposing `activeStore` as a computed reference over
- * `UserPreferencesStore` (when authenticated) or `SystemPreferencesStore` (otherwise).
+ * Unified root preferences store exposing `activeStore` as computed reference over
+ * {@link UserPreferencesStore} (when authenticated) or {@link SystemPreferencesStore} (otherwise).
  */
 export const PreferencesStore = signalStore(
   { providedIn: 'root' },
@@ -21,7 +21,7 @@ export const PreferencesStore = signalStore(
     const sessionStore = inject(SessionStore);
 
     return {
-      /** Active underlying preferences store based on current user session state. */
+      /** Active underlying preferences store resolved lazily from current user session state. */
       activeStore: computed(() =>
         sessionStore.user() != null
           ? injector.get(UserPreferencesStore)

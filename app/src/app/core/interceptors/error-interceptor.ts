@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -9,9 +9,13 @@ import { AppError } from '@core/interceptors/app-error';
 import { catchError } from 'rxjs';
 
 /**
- * Se encuentra en la última capa del modelo onion y su tarea es, al recepcionar
- * respuestas del backend, relanzar los errores normalizados construyendo
- * objetos `AppError`, que la aplicación puede manejar de manera más cómoda.
+ * HTTP interceptor positioned at innermost response boundary of interceptor chain.
+ * Intercepts failed backend responses, logs raw error for debugging, and rethrows
+ * normalized {@link AppError} instance for consistent application-wide error handling.
+ *
+ * @param req Outgoing HTTP request to intercept.
+ * @param next Next handler in HTTP interceptor chain.
+ * @returns Observable of HTTP event stream that maps {@link HttpErrorResponse} errors to {@link AppError}.
  */
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(

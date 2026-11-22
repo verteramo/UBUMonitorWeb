@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { capitalize } from '@core/utils/string.utils';
+import { capitalize } from '@core/utils/string.util';
 import { patchState, signalStoreFeature, withMethods } from '@ngrx/signals';
 
 /**

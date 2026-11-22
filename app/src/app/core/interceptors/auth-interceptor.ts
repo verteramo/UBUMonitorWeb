@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -14,14 +14,18 @@ import { environment as env } from '@env/environment';
 import { catchError, EMPTY } from 'rxjs';
 
 /**
- * Realiza un pre y post procesamiento de la solicitud de login.
- * - Pre: Añade la URL del sitio en la cabecera correspondiente cuando este está
- *        disponible mediante el token `AuthToken`.
+ * HTTP interceptor performing pre- and post-processing for authentication requests.
  *
- * - Post: Verifica la presencia del código de estado `401`, que junto con la
- *         ausencia del token `AuthToken` evidencia la caducidad del token de
- *         Moodle o de la cookie de sesión del backend, por lo que solo queda
- *         limpiar la sesión y volver a requerir el inicio de sesión.
+ * - **Pre-processing:** Attaches Moodle site URL to configured request header
+ *   (`env.siteHeader`) whenever provided in request context via {@link AuthToken}.
+ * - **Post-processing:** Detects `401 Unauthorized` responses occurring in absence of
+ *   {@link AuthToken}, indicating expired Moodle token or backend session cookie.
+ *   In this scenario, session state is cleared, localized expiration notice is
+ *   displayed, and error stream completes cleanly with {@link EMPTY}.
+ *
+ * @param req Outgoing HTTP request to intercept.
+ * @param next Next handler in HTTP interceptor chain.
+ * @returns Observable of HTTP event stream.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const session = inject(SessionStore);

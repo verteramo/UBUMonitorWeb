@@ -30,14 +30,14 @@ export const ThemeCycle: Record<Theme, Theme> = {
 /** Available visual color palettes. */
 export type Palette = 'dark' | 'azure' | 'cyan' | 'violet' | 'orange' | 'rose';
 
-/** Metadata describing a selectable palette option in the UI. */
+/** Metadata describing selectable palette option in UI. */
 export type PaletteOption = {
   id: Palette;
   label: string;
   swatch: string;
 };
 
-/** Predefined palette choices available across the application. */
+/** Predefined palette choices available across application. */
 export const PaletteOptions: readonly PaletteOption[] = [
   { id: 'dark', label: $localize`Dark`, swatch: '#21252b' },
   { id: 'azure', label: $localize`Azure`, swatch: '#0061a4' },
@@ -54,7 +54,7 @@ export const PaletteOptions: readonly PaletteOption[] = [
 /** Time units supported for configurable access-age color ranges. */
 export type LastActivityRangeUnit = 'hours' | 'days' | 'months' | 'years';
 
-/** Single threshold rule mapping elapsed time (up to `maxValue` in `unit`) to a display color. */
+/** Single threshold rule mapping elapsed time (up to `maxValue` in `unit`) to display color. */
 export type LastActivityColorRange = {
   maxValue: number;
   unit: LastActivityRangeUnit;
@@ -94,27 +94,27 @@ export const stylingInitialState: StylingState = {
  * Signal store feature providing `theme`, `palette`, and `lastActivityColorConfig`
  * state along with computed helpers and mutation methods.
  *
- * @returns A signal store feature initialized with `stylingInitialState`.
+ * @returns Signal store feature initialized with {@link stylingInitialState}.
  */
 export function withStyling() {
   return signalStoreFeature(
     withState<StylingState>(stylingInitialState),
 
     withComputed(({ theme }) => ({
-      /** Next theme in the `ThemeCycle` sequence. */
+      /** Next theme in {@link ThemeCycle} sequence. */
       nextTheme: computed(() => ThemeCycle[theme()]),
     })),
 
     withMethods((store) => ({
       /**
-       * Cycles `theme` to the next value defined in `ThemeCycle`.
+       * Cycles `theme` to next value defined in {@link ThemeCycle}.
        */
       toggleTheme(): void {
         patchState(store, { theme: store.nextTheme() });
       },
 
       /**
-       * Sets an explicit `theme` mode.
+       * Sets explicit `theme` mode.
        *
        * @param theme Target theme mode.
        */
@@ -123,7 +123,7 @@ export function withStyling() {
       },
 
       /**
-       * Updates the active color `palette`.
+       * Updates active color `palette`.
        *
        * @param palette Target palette identifier.
        */
@@ -132,7 +132,7 @@ export function withStyling() {
       },
 
       /**
-       * Updates the last-activity color range configuration.
+       * Updates last-activity color range configuration.
        *
        * @param lastActivityColorConfig New color range configuration.
        */

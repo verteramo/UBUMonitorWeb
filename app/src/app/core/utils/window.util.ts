@@ -1,11 +1,11 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 /**
- * Tipo de fichero para el dataset.
+ * File System Access API accept type descriptor for `.umw` dataset files.
  */
 export const UmwDatasetType: FilePickerAcceptType = {
   description: 'UBUMonitorWeb Dataset',
@@ -13,10 +13,11 @@ export const UmwDatasetType: FilePickerAcceptType = {
 };
 
 /**
- * Abre una ventana de selección de fichero y escribe la información en él.
+ * Opens native save file dialog and writes provided payload to selected file handle.
  *
- * @param options Opciones de la ventana.
- * @param data Información a escribir en el fichero.
+ * @param options Save file picker dialog configuration options.
+ * @param data Binary or string content chunk to write to file.
+ * @returns Promise resolving once writable stream has been flushed and closed.
  */
 export async function saveFilePicker(
   options: SaveFilePickerOptions,
@@ -29,10 +30,10 @@ export async function saveFilePicker(
 }
 
 /**
- * Abre una ventana de selección de fichero y lee su información para retornarla.
+ * Opens single-file native open dialog and reads selected file contents as UTF-8 text.
  *
- * @param options Opciones de la ventana.
- * @returns Contenido del fichero.
+ * @param options Open file picker dialog configuration options (`multiple` is forced to `false`).
+ * @returns Promise resolving to text contents of selected file.
  */
 export async function openFilePicker(options: OpenFilePickerOptions): Promise<string> {
   const [handle] = await window.showOpenFilePicker({ ...options, multiple: false });

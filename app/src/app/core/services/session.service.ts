@@ -17,18 +17,20 @@ export class SessionService {
   private http = inject(HttpClient);
 
   /**
-   * Retrieves the stored preferences for the currently authenticated user.
+   * Retrieves stored preferences for currently authenticated user.
    *
-   * @returns Observable emitting the user's preferences.
+   * @template T Type of user preferences object.
+   * @returns Observable emitting user preferences.
    */
   getPreferences<T>(): Observable<T> {
     return this.http.get<T>(env.endpoints.session.preferences);
   }
 
   /**
-   * Synchronizes the active user's preferences with the backend.
+   * Synchronizes active user preferences with backend.
    *
-   * @param preferences Key-value object containing the current preferences.
+   * @template T Type of user preferences object.
+   * @param preferences Key-value object containing current preferences.
    * @returns Observable that completes once persistence finishes.
    */
   setPreferences<T>(preferences: T): Observable<void> {

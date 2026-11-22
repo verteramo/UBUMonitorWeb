@@ -1,9 +1,8 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
-
 
 export type LoginStatus = 'DISABLED' | 'MAINTENANCE' | 'CREDENTIALS' | 'SSO' | 'ALL';
 

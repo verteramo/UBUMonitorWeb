@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -7,12 +7,12 @@
 import { SchemaPath, validate, ValidationError } from '@angular/forms/signals';
 
 /**
- * Validador del URLs.
+ * Signal Forms validator ensuring string field value conforms to valid URL syntax via {@link URL}.
  *
  * @see https://angular.dev/guide/forms/signals/validation#reusable-validation-rules
  *
- * @param path Campo del formulario a validar
- * @param config Configuración de la validación (por ejemplo el mensaje `message`)
+ * @param path Signal Forms schema path to validate.
+ * @param config Optional validation error overrides (such as custom `message` or `kind`).
  */
 export function url(path: SchemaPath<string>, config?: Partial<ValidationError>) {
   validate(path, ({ value }) => {

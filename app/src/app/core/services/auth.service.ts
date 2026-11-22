@@ -37,7 +37,7 @@ export type SsoTokenLoginRequest = {
 };
 
 /**
- * HTTP context token used to attach the target Moodle site URL to outgoing authentication requests.
+ * HTTP context token used to attach target Moodle site URL to outgoing authentication requests.
  */
 export const AuthToken = new HttpContextToken<string | null>(() => null);
 
@@ -49,10 +49,10 @@ export class AuthService {
   private http = inject(HttpClient);
 
   /**
-   * Queries the site discovery endpoint to retrieve the site configuration.
+   * Queries site discovery endpoint to retrieve site configuration.
    *
-   * @param site Base URL of the target Moodle site.
-   * @returns Observable emitting the available login options.
+   * @param site Base URL of target Moodle site.
+   * @returns Observable emitting available login options.
    */
   discover(site: string): Observable<SiteConfig> {
     return this.http.get<SiteConfig>(env.endpoints.auth.discover, {
@@ -61,10 +61,10 @@ export class AuthService {
   }
 
   /**
-   * Authenticates a user using credentials.
+   * Authenticates user using credentials.
    *
-   * @param request Object containing the target Moodle site URL and credentials.
-   * @returns Observable emitting the authenticated user profile.
+   * @param request Object containing target Moodle site URL and credentials.
+   * @returns Observable emitting authenticated user profile.
    */
   login({ site, payload }: CredentialsLoginRequest): Observable<User> {
     return this.http.post<User>(env.endpoints.auth.login, payload, {
@@ -73,10 +73,10 @@ export class AuthService {
   }
 
   /**
-   * Authenticates a user using an SSO token.
+   * Authenticates user using SSO token.
    *
-   * @param request Object containing the target Moodle site URL and SSO token payload.
-   * @returns Observable emitting the authenticated user profile.
+   * @param request Object containing target Moodle site URL and SSO token payload.
+   * @returns Observable emitting authenticated user profile.
    */
   loginSso({ site, payload }: SsoTokenLoginRequest): Observable<User> {
     return this.http.post<User>(env.endpoints.auth.loginSso, payload, {
@@ -85,9 +85,9 @@ export class AuthService {
   }
 
   /**
-   * Terminates the active session in the backend.
+   * Terminates active session in backend.
    *
-   * @returns Observable that completes once the session has been terminated.
+   * @returns Observable that completes once session has been terminated.
    */
   logout(): Observable<void> {
     return this.http.get<void>(env.endpoints.auth.logout);

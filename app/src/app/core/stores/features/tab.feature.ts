@@ -1,3 +1,9 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
 import { computed } from '@angular/core';
 import {
   patchState,
@@ -9,26 +15,24 @@ import {
 } from '@ngrx/signals';
 
 /**
- * Feature que añade la funcionalidad para administrar pestañas.
+ * Signal store feature adding tab navigation state, active index tracking, and tab selection methods.
  *
- * @template T Tipo de los identificadores de las pestañas.
- * @param tabs Array de pestañas disponibles.
- * @returns Feature del store con el estado de la pestaña activa, el índice computado y el método para cambiarla.
+ * @template T Union type of tab identifiers.
+ * @param tabs Ordered list of available tab identifiers (defaults active tab to first element).
+ * @returns Signal store feature with `tab` state, `tabIndex` computed signal, and `setTabIndex` method.
  */
 export function withTabs<T extends string>(...tabs: readonly T[]) {
   return signalStoreFeature(
     withState<{ tab: T }>({ tab: tabs[0] }),
     withComputed(({ tab }) => ({
-      /**
-       * Índice numérico correspondiente a la pestaña activa actual.
-       */
+      /** Zero-based numeric index corresponding to currently active tab. */
       tabIndex: computed(() => tabs.indexOf(tab())),
     })),
     withMethods((store) => ({
       /**
-       * Establece la pestaña activa en función de su índice numérico.
+       * Sets active tab from zero-based numeric index.
        *
-       * @param index Índice de la pestaña que se desea seleccionar.
+       * @param index Index of target tab within `tabs` array.
        */
       setTabIndex(index: number): void {
         patchState(store, { tab: tabs[index] });
@@ -37,26 +41,29 @@ export function withTabs<T extends string>(...tabs: readonly T[]) {
   );
 }
 
+/**
+ * Signal store feature managing visibility and expansion state of collapsible panels
+ * bound to active `tab` state (typically provided by {@link withTabs}).
+ *
+ * @template Config Mapping of panel identifiers to lists of tab identifiers where each panel is visible.
+ * @template Panel Union type of panel identifiers derived from `Config` keys.
+ * @param config Configuration object associating each panel with visible tabs.
+ * @returns Signal store feature with `panelsExpanded` state, `panelsVisibility` computed map,
+ *   and panel query/mutation methods.
+ */
 export function withPanels<
   const Config extends Record<string, readonly string[]>,
   Panel extends keyof Config & string,
 >(config: Config) {
-  /**
-   * Paneles extraídos de las keys de la configuración.
-   */
   const panels = Object.keys(config) as Panel[];
 
   return signalStoreFeature(
-    /*
-     * Requiere la existencia previa de la propiedad 'tab',
-     * lo más habitual sería debido a la utilización de la feature 'withTabs'.
-     */
+    // Require `tab` property in host store state (commonly supplied by `withTabs`).
     { state: type<{ tab: string }>() },
 
     withState({
       /**
-       * Configuración del estado de expansión de los paneles,
-       * en primera instancia solo está expandido el primero.
+       * Expansion state map keyed by panel identifier (only first panel starts expanded).
        */
       panelsExpanded: panels.reduce(
         (acc, panel, index) => ({ ...acc, [panel]: index === 0 }),
@@ -66,7 +73,7 @@ export function withPanels<
 
     withComputed(({ tab }) => ({
       /**
-       * Configuración de visibilidad de los paneles de acuerdo con la pestaña activa.
+       * Visibility state map keyed by panel identifier, derived from active `tab`.
        */
       panelsVisibility: computed(
         () =>
@@ -79,28 +86,30 @@ export function withPanels<
 
     withMethods((store) => ({
       /**
-       * Determina si un panel es visible.
+       * Checks whether specified panel is visible under active tab.
        *
-       * @param panel Panel.
+       * @param panel Panel identifier to check.
+       * @returns `true` if panel is visible; otherwise `false`.
        */
       isPanelVisible(panel: Panel): boolean {
         return store.panelsVisibility()[panel];
       },
 
       /**
-       * Determina si un panel está expandido.
+       * Checks whether specified panel is currently expanded.
        *
-       * @param panel Panel.
+       * @param panel Panel identifier to check.
+       * @returns `true` if panel is expanded; otherwise `false`.
        */
       isPanelExpanded(panel: Panel): boolean {
         return store.panelsExpanded()[panel];
       },
 
       /**
-       * Establece el estado de expansión de un panel.
+       * Updates expansion state of specified panel.
        *
-       * @param panel Panel.
-       * @param expanded Nuevo estado de expansión.
+       * @param panel Panel identifier to update.
+       * @param expanded Target expansion state.
        */
       setPanelExpanded(panel: Panel, expanded: boolean): void {
         patchState(store, ({ panelsExpanded }) => ({
@@ -112,9 +121,9 @@ export function withPanels<
       },
 
       /**
-       * Intercambia el estado de expansión de un panel.
+       * Toggles expansion state of specified panel.
        *
-       * @param panel Panel.
+       * @param panel Panel identifier to toggle.
        */
       togglePanel(panel: Panel): void {
         patchState(store, ({ panelsExpanded }) => ({

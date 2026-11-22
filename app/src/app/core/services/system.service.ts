@@ -17,19 +17,19 @@ export class SystemService {
   private readonly http = inject(HttpClient);
 
   /**
-   * Retrieves the current system preferences.
+   * Retrieves current system preferences.
    *
-   * @template T Expected type of the deserialized preferences object.
-   * @returns Observable emitting the deserialized preferences object.
+   * @template T Expected type of deserialized preferences object.
+   * @returns Observable emitting deserialized preferences object.
    */
   getPreferences<T>(): Observable<T> {
     return this.http.get<T>(env.endpoints.system.preferences);
   }
 
   /**
-   * Overwrites and persists the complete state of system preferences.
+   * Overwrites and persists complete state of system preferences.
    *
-   * @template T Type of the preferences object to persist.
+   * @template T Type of preferences object to persist.
    * @param preferences Complete preferences object to store.
    * @returns Observable that completes once persistence finishes.
    */
