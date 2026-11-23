@@ -13,32 +13,32 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * REST controller for managing system-level operations and persistent storage.
+ * REST controller for managing system-level operations and application settings.
  *
- * @param storageService service for reading and writing system storage entries.
+ * @param settingsService domain service for managing persisted settings.
  *
- * @see StorageService
+ * @see SettingsService
  */
 @RestController
 @RequestMapping("/api/system")
 class SystemController(
-  private val storageService: StorageService,
+  private val settingsService: SettingsService,
 ) {
   /**
-   * Retrieves current global system key-value storage.
+   * Retrieves current application settings.
    *
-   * @return map of system storage entries.
+   * @return map of persisted setting entries.
    */
-  @GetMapping("/storage")
-  fun getStorage(): Map<String, Any> = storageService.read()
+  @GetMapping("/settings")
+  fun getSettings(): Map<String, Any> = settingsService.getSettings()
 
   /**
-   * Updates and persists global system key-value storage.
+   * Updates and persists application settings.
    *
-   * @param storage key-value map of system storage entries from JSON request body.
+   * @param settings key-value map of setting entries from JSON request body.
    */
-  @PutMapping("/storage")
-  fun putStorage(
-    @RequestBody storage: Map<String, Any>,
-  ) = storageService.write(storage)
+  @PutMapping("/settings")
+  fun putSettings(
+    @RequestBody settings: Map<String, Any>,
+  ) = settingsService.saveSettings(settings)
 }

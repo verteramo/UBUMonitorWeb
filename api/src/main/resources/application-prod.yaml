@@ -2,7 +2,7 @@ umw:
   system:
     public-routes:
       - /
-      - /api/system/storage
+      - /api/system/settings
       - /api/auth/discover
       - /api/auth/login-sso
       - /api/auth/login

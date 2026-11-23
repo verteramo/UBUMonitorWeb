@@ -14,13 +14,15 @@ import java.io.File
  *
  * @property publicRoutes set of route patterns accessible without authentication.
  * @property baseDirectory base directory used by application to store local data.
- * @property storageFile YAML file where system storage entries are persisted.
- * @property databaseFile file path for embedded application database.
+ * @property settingsFile file path for persisted application settings.
  */
 @ConfigurationProperties("umw.system")
 data class SystemProperties(
   val publicRoutes: Set<String> = emptySet(),
   val baseDirectory: File = File(System.getProperty("user.home"), ".umw"),
-  val storageFile: File = baseDirectory.resolve("storage.yaml"),
-  val databaseFile: File = baseDirectory.resolve("database"),
-)
+  val settingsFile: File = baseDirectory.resolve("settings.yaml"),
+) {
+  /** Resolved settings file anchored to [baseDirectory] when relative. */
+  val resolvedSettingsFile: File
+    get() = if (settingsFile.isAbsolute) settingsFile else baseDirectory.resolve(settingsFile)
+}
