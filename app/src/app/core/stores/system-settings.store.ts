@@ -23,14 +23,14 @@ import {
 import { withRemoteStorage } from './features/remote-storage.feature';
 
 /**
- * Storage key used to cache system storage state in `sessionStorage`.
+ * Storage key used to cache system settings state in `sessionStorage`.
  */
-const KEY = 'system-storage';
+const KEY = 'system-settings';
 
 /**
- * State slice specific to system storage beyond shared {@link StylingState}.
+ * State slice specific to system settings beyond shared {@link StylingState}.
  */
-type SystemSpecificState = {
+type SystemSettingsSpecificState = {
   sites: string[];
   usernames: string[];
   rememberSite: boolean;
@@ -38,14 +38,14 @@ type SystemSpecificState = {
 };
 
 /**
- * Complete persisted system storage state combining styling and login history settings.
+ * Complete persisted system settings state combining styling and login history preferences.
  */
-export type SystemStorageState = StylingState & SystemSpecificState;
+export type SystemSettingsState = StylingState & SystemSettingsSpecificState;
 
 /**
- * Default state slice specific to system storage.
+ * Default state slice specific to system settings.
  */
-const specificInitialState: SystemSpecificState = {
+const specificInitialState: SystemSettingsSpecificState = {
   sites: [],
   usernames: [],
   rememberSite: false,
@@ -53,15 +53,15 @@ const specificInitialState: SystemSpecificState = {
 };
 
 /**
- * Root signal store for application-wide persistent storage loaded from
- * and synchronized with backend system storage.
+ * Root signal store for application-wide persistent system settings loaded from
+ * and synchronized with backend settings storage.
  */
-export const SystemStorageStore = signalStore(
+export const SystemSettingsStore = signalStore(
   { providedIn: 'root' },
 
   withStyling(),
 
-  withState<SystemSpecificState>(specificInitialState),
+  withState<SystemSettingsSpecificState>(specificInitialState),
 
   withFeature(() => {
     const systemService = inject(SystemService);
@@ -70,8 +70,8 @@ export const SystemStorageStore = signalStore(
       initialState: { ...stylingInitialState, ...specificInitialState },
       storage: sessionStorage,
       key: KEY,
-      load: () => systemService.getStorage<SystemStorageState>(),
-      save: (state) => systemService.setStorage(state).subscribe(),
+      load: () => systemService.getSettings<SystemSettingsState>(),
+      save: (state) => systemService.setSettings(state).subscribe(),
     });
   }),
 

@@ -19,6 +19,7 @@ import { GradesMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/gra
 import { ModulesMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/modules-metric.component';
 import { SectionsMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/sections-metric.component';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel.component';
+import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.component';
 
 /**
  * Side panel orchestrating category navigation and rendering the active metric collection tab.
@@ -27,6 +28,7 @@ import { ExpansionPanelComponent } from '@shared/components/expansion-panel.comp
   selector: 'app-metrics-panel',
   imports: [
     ExpansionPanelComponent,
+    PanelCountBadgeComponent,
     MatIconModule,
     ComponentsMetricComponent,
     EventsMetricComponent,
@@ -46,51 +48,6 @@ import { ExpansionPanelComponent } from '@shared/components/expansion-panel.comp
       flex: 1;
       min-height: 0;
       overflow: hidden;
-    }
-
-    .panel-count-badge {
-      box-sizing: border-box;
-      display: grid;
-      grid-template-columns: 44px 1px 44px;
-      align-items: center;
-      height: 22px;
-      border-radius: var(--app-radius-sm);
-      border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
-      background-color: color-mix(
-        in srgb,
-        var(--mat-sys-surface-container-lowest) 65%,
-        transparent
-      );
-      font-size: 11px;
-      font-weight: 500;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-      user-select: none;
-      flex-shrink: 0;
-    }
-
-    .badge-divider {
-      width: 1px;
-      height: 12px;
-      background-color: color-mix(in srgb, var(--mat-sys-on-surface-variant) 18%, transparent);
-    }
-
-    .badge-segment {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 4px;
-      height: 100%;
-      padding: 0 6px;
-      color: var(--mat-sys-on-surface-variant);
-
-      mat-icon {
-        width: 13px;
-        height: 13px;
-        font-size: 13px;
-        line-height: 13px;
-        flex-shrink: 0;
-      }
     }
 
     .category-tabs {
@@ -176,17 +133,12 @@ import { ExpansionPanelComponent } from '@shared/components/expansion-panel.comp
       [(expanded)]="expanded"
       [loading]="dataset.isLoading()"
     >
-      <div headerExtra class="panel-count-badge" [attr.aria-label]="countsLabel()">
-        <span class="badge-segment">
-          <span>{{ visibleCount() }}</span>
-          <mat-icon aria-hidden="true">visibility</mat-icon>
-        </span>
-        <span class="badge-divider" aria-hidden="true"></span>
-        <span class="badge-segment">
-          <span>{{ selectedCount() }}</span>
-          <mat-icon aria-hidden="true">check_box</mat-icon>
-        </span>
-      </div>
+      <app-panel-count-badge
+        headerExtra
+        [filteredCount]="activeCollection().filteredIdsSet().size"
+        [selectedCount]="activeCollection().intersectedIdsSet().size"
+        [isIntersected]="activeCollection().isIntersected()"
+      />
 
       <main>
         @if (visibleCategories().length > 0) {
@@ -204,7 +156,7 @@ import { ExpansionPanelComponent } from '@shared/components/expansion-panel.comp
                 class="category-tab"
                 [class.active]="metricsStore.category() === cat.id"
                 [attr.aria-selected]="metricsStore.category() === cat.id"
-                (click)="selectCategory(cat.id)"
+                (click)="onSelectCategory(cat.id)"
               >
                 <mat-icon aria-hidden="true">{{ cat.icon }}</mat-icon>
                 <span class="tab-label">{{ cat.label }}</span>
@@ -250,20 +202,14 @@ export class MetricsPanelComponent {
 
   protected readonly collections = this.metricsStore.collections;
 
-  /** Only categories with non-empty collections are rendered as tabs. */
+  /** Only categories with non-empty source datasets are rendered as tabs. */
   protected readonly visibleCategories = computed(() =>
-    METRICS_CATEGORIES.filter((cat) => this.collections[cat.id].filteredIds().length > 0),
+    METRICS_CATEGORIES.filter((cat) => this.collections[cat.id].items().length > 0),
   );
 
   /** Collection store corresponding to the currently active metrics category. */
   protected readonly activeCollection = computed(
     () => this.collections[this.metricsStore.category()],
-  );
-
-  protected readonly visibleCount = computed(() => this.activeCollection().filteredIds().length);
-  protected readonly selectedCount = computed(() => this.activeCollection().selectedIds().length);
-  protected readonly countsLabel = computed(
-    () => $localize`Visible: ${this.visibleCount()} · Selected: ${this.selectedCount()}`,
   );
 
   constructor() {
@@ -282,7 +228,7 @@ export class MetricsPanelComponent {
    *
    * @param category Target metrics category identifier.
    */
-  protected selectCategory(category: MetricsCategory): void {
+  protected onSelectCategory(category: MetricsCategory): void {
     this.metricsStore.setCategory(category);
   }
 }

@@ -59,6 +59,10 @@ $palette-variants: (
   ),
 );
 
+/*******************************************************************************
+ * One Dark surface & palette application mixins
+ ******************************************************************************/
+
 /// Overrides base Material surface and outline tokens with One Dark colors.
 @mixin one-dark-surfaces {
   --mat-sys-background: #282c34;
@@ -89,7 +93,7 @@ $palette-variants: (
 }
 
 /*******************************************************************************
- * Neutral surface containers, panel header hierarchy & theme application
+ * Neutral surface containers & theme application
  ******************************************************************************/
 
 /// Computes stepped neutral surface containers and panel header tokens.

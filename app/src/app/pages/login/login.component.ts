@@ -6,20 +6,19 @@
 
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
+  TemplateRef,
   computed,
   effect,
   inject,
   isDevMode,
   signal,
-  TemplateRef,
   untracked,
   viewChild,
-  WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { form, FormField, required } from '@angular/forms/signals';
-import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
+import { FormField, form, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -27,14 +26,16 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { useSnack } from '@core/composables/snack';
 import { AppError } from '@core/interceptors/app-error';
 import { SiteConfig } from '@core/models/site-config';
-import { getURIParam, resolveRelativeLinks } from '@core/utils/string.utils';
+import { cleanUrl, getURIParam, resolveRelativeLinks } from '@core/utils/string.util';
 import { url } from '@core/validators/url-validator';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import { StylingComponent } from '@shared/components/styling.component';
+import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
 import { Observable } from 'rxjs';
 import { LoginStore } from './login.store';
 
@@ -57,7 +58,7 @@ type CardHeaderContext = {
   logo?: string | null;
   alt: string;
   title: string;
-  showInfo: boolean;
+  isShowInfo: boolean;
 };
 
 /**
@@ -71,18 +72,20 @@ type CardHeaderContext = {
     FormField,
     MatFormFieldModule,
     MatInputModule,
-    MatAutocompleteModule,
     MatButtonModule,
     MatCheckboxModule,
     MatDialogModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    MatTooltipModule,
     StylingComponent,
     ModalWindowComponent,
+    AutocompleteDirective,
   ],
   providers: [LoginStore],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoginComponent {
   private readonly snack = useSnack();
@@ -96,16 +99,20 @@ export class LoginComponent {
   private readonly externalNoticeDialog =
     viewChild.required<TemplateRef<ExternalNoticeContext>>('externalNoticeDialog');
 
-  protected readonly passwordVisible = signal(false);
-  protected readonly showAllSites = signal(false);
-  protected readonly showAllUsernames = signal(false);
+  protected readonly isPasswordVisible = signal(false);
   protected readonly isConflict = signal(false);
+
+  /**
+   * Normalizes a site input string by trimming whitespace, lowercasing, and stripping protocol/trailing slashes.
+   */
+  protected readonly normalizeSiteQuery = (raw: string): string =>
+    cleanUrl(raw.trim().toLowerCase());
 
   /**
    * Localized accessible label and tooltip for toggling password visibility.
    */
   protected readonly passwordToggleLabel = computed(() =>
-    this.passwordVisible() ? $localize`Hide` : $localize`Show`,
+    this.isPasswordVisible() ? $localize`Hide` : $localize`Show`,
   );
 
   private conflictSiteUrl = '';
@@ -143,18 +150,18 @@ export class LoginComponent {
    * Builds a typed context object for the shared card header template.
    *
    * @param title Heading displayed below the logo.
-   * @param showInfo Whether to display the corner login instructions button.
+   * @param isShowInfo Whether to display the corner login instructions button.
    * @param logo Optional remote site logo URL.
    * @param alt Alternative text for the logo image.
    * @returns Typed {@link CardHeaderContext} object.
    */
   protected buildHeaderContext(
     title: string,
-    showInfo: boolean,
+    isShowInfo: boolean,
     logo?: string | null,
     alt = title,
   ): CardHeaderContext {
-    return { logo, alt, title, showInfo };
+    return { logo, alt, title, isShowInfo };
   }
 
   /**
@@ -183,7 +190,7 @@ export class LoginComponent {
   /**
    * Queries the entered Moodle site without advancing steps and previews its maintenance modal.
    */
-  protected previewSiteMaintenance(): void {
+  protected onPreviewSiteMaintenance(): void {
     this.store.discover(false).subscribe({
       next: (siteConfig) => {
         const rawMessage = siteConfig.maintenanceMessage;
@@ -212,7 +219,7 @@ export class LoginComponent {
   /**
    * Redirects the browser to the Moodle logout endpoint to clear conflicting web sessions.
    */
-  protected redirectToLogout(): void {
+  protected onRedirectToLogout(): void {
     window.location.href = `${this.conflictSiteUrl}/login/logout.php`;
   }
 
@@ -227,7 +234,7 @@ export class LoginComponent {
   /**
    * Opens the modal displaying the Moodle site's login instructions.
    */
-  protected openLoginInstructions(): void {
+  protected onOpenLoginInstructions(): void {
     const siteConfig = this.store.siteConfig();
     const htmlContent = this.store.parsedLoginInstructions();
     if (!siteConfig || !htmlContent) return;
@@ -239,6 +246,41 @@ export class LoginComponent {
       htmlContent,
       isExternal: true,
     });
+  }
+
+  /**
+   * Toggles the visibility state of the password input field.
+   */
+  protected onTogglePasswordVisibility(): void {
+    this.isPasswordVisible.update((visible) => !visible);
+  }
+
+  /**
+   * Restores the site URL from saved preferences.
+   */
+  protected onRestoreSite(): void {
+    this.store.restoreSite();
+  }
+
+  /**
+   * Resets the site URL field to its initial empty state.
+   */
+  protected onCleanSite(): void {
+    this.store.cleanSite();
+  }
+
+  /**
+   * Restores the username from saved preferences.
+   */
+  protected onRestoreUsername(): void {
+    this.store.restoreUsername();
+  }
+
+  /**
+   * Resets the username field to its initial empty state.
+   */
+  protected onCleanUsername(): void {
+    this.store.cleanUsername();
   }
 
   /**
@@ -254,29 +296,6 @@ export class LoginComponent {
       maxHeight: '82vh',
       data,
     });
-  }
-
-  /**
-   * Toggles an autocomplete dropdown panel, showing all saved entries when opened via its button.
-   *
-   * @param event Click event to stop from propagating to the input field.
-   * @param trigger Material autocomplete trigger associated with the input.
-   * @param showAll Signal controlling whether unfiltered saved items are displayed.
-   */
-  protected toggleDropdown(
-    event: Event,
-    trigger: MatAutocompleteTrigger,
-    showAll: WritableSignal<boolean>,
-  ): void {
-    event.stopPropagation();
-
-    if (trigger.panelOpen) {
-      trigger.closePanel();
-      return;
-    }
-
-    showAll.set(true);
-    trigger.openPanel();
   }
 
   /**
@@ -304,7 +323,7 @@ export class LoginComponent {
    */
   protected onSsoLogin(event: Event): void {
     event.preventDefault();
-    if (this.store.loading()) return;
+    if (this.store.isLoading()) return;
     this.store.startSsoLogin();
   }
 
@@ -316,7 +335,7 @@ export class LoginComponent {
    */
   private submitAction(event: Event, action: () => Observable<unknown>): void {
     event.preventDefault();
-    if (this.store.loading()) return;
+    if (this.store.isLoading()) return;
     action().subscribe({ error: (err: AppError) => this.snack(err.message) });
   }
 

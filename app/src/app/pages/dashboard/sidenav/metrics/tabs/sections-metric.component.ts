@@ -4,18 +4,28 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { DatasetStore } from '@core/stores/dataset.store';
 import { withCollection } from '@core/stores/features/collection.feature';
-import { signalStore, withMethods, withProps } from '@ngrx/signals';
+import { signalStore } from '@ngrx/signals';
 import {
   FilterableActionsDirective,
   FilterableCollectionComponent,
   FilterableItemDirective,
-} from '@shared/components/filterable-collection.component';
+} from '@shared/components/filterable-collection/filterable-collection.component';
 
-const includeHidden = signal(false);
+/**
+ * Serializable domain filter state for course sections.
+ */
+type SectionsFilters = {
+  includeHidden: boolean;
+};
+
+const initialSectionsFilters: SectionsFilters = {
+  includeHidden: false,
+};
 
 /**
  * Collection store managing course section selection and visibility filtering.
@@ -27,16 +37,10 @@ export const SectionsStore = signalStore(
     itemsFn: (dataset) => dataset.sections,
     idFn: (section) => section.id,
     searchFn: (section) => section.name ?? $localize`Section ${section.id}`,
-    predicateFn: (section) => includeHidden() || section.isVisible,
+    filters: initialSectionsFilters,
+    menuFilterKeys: [],
+    predicateFn: (section, { includeHidden }) => includeHidden() || section.isVisible,
   }),
-  withProps(() => ({
-    includeHidden: includeHidden.asReadonly(),
-  })),
-  withMethods(() => ({
-    setIncludeHidden(value: boolean): void {
-      includeHidden.set(value);
-    },
-  })),
 );
 
 /**
@@ -46,21 +50,25 @@ export const SectionsStore = signalStore(
   selector: 'app-sections-metric',
   imports: [
     MatIconModule,
+    MatTooltipModule,
     FilterableCollectionComponent,
     FilterableItemDirective,
     FilterableActionsDirective,
   ],
   styleUrl: '../metric-tab.scss',
   template: `
-    <app-filterable-collection [store]="store" i18n-placeholder placeholder="Filter sections...">
+    <app-filterable-collection [store]="store">
       <ng-template filterableActions>
         @let showHidden = store.includeHidden();
+        @let hiddenLabel = showHidden ? hideHiddenLabel : showHiddenLabel;
         <button
           type="button"
+          #hiddenTooltip="matTooltip"
           [class.active]="showHidden"
           [attr.aria-pressed]="showHidden"
-          [attr.aria-label]="showHidden ? hideHiddenLabel : showHiddenLabel"
-          (click)="store.setIncludeHidden(!showHidden)"
+          [attr.aria-label]="hiddenLabel"
+          [matTooltip]="hiddenLabel"
+          (click)="onToggleIncludeHidden(hiddenTooltip)"
         >
           <mat-icon aria-hidden="true">{{ showHidden ? 'visibility' : 'visibility_off' }}</mat-icon>
         </button>
@@ -86,4 +94,14 @@ export class SectionsMetricComponent {
 
   protected readonly showHiddenLabel = $localize`Show hidden sections`;
   protected readonly hideHiddenLabel = $localize`Hide hidden sections`;
+
+  /**
+   * Toggles visibility of hidden course sections and updates the tooltip text.
+   *
+   * @param tooltip Material tooltip instance attached to the visibility button.
+   */
+  protected onToggleIncludeHidden(tooltip: MatTooltip): void {
+    this.store.setIncludeHidden(!this.store.includeHidden());
+    queueMicrotask(() => tooltip.show(0));
+  }
 }

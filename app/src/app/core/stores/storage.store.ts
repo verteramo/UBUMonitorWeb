@@ -6,7 +6,7 @@
 
 import { computed, inject, Injector } from '@angular/core';
 import { SessionStore } from '@core/stores/session.store';
-import { SystemStorageStore } from '@core/stores/system-storage.store';
+import { SystemSettingsStore } from '@core/stores/system-settings.store';
 import { UserStorageStore } from '@core/stores/user-storage.store';
 import { signalStore, withProps } from '@ngrx/signals';
 
@@ -25,7 +25,7 @@ export const StorageStore = signalStore(
       activeStore: computed(() =>
         sessionStore.user() != null
           ? injector.get(UserStorageStore)
-          : injector.get(SystemStorageStore),
+          : injector.get(SystemSettingsStore),
       ),
     };
   }),

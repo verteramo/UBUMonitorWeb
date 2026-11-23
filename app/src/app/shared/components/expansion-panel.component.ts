@@ -16,7 +16,7 @@ import { ProgressSpinnerComponent } from '@shared/components/progress-spinner.co
   selector: 'app-expansion-panel',
   imports: [MatExpansionModule, ProgressSpinnerComponent],
   host: {
-    '[class.is-expanded]': 'expanded()',
+    '[class.is-expanded]': 'isExpanded()',
   },
   styles: `
     :host {
@@ -174,11 +174,7 @@ import { ProgressSpinnerComponent } from '@shared/components/progress-spinner.co
     }
   `,
   template: `
-    <mat-expansion-panel
-      [expanded]="expanded()"
-      (opened)="expanded.set(true)"
-      (closed)="expanded.set(false)"
-    >
+    <mat-expansion-panel [expanded]="isExpanded()" (opened)="onOpened()" (closed)="onClosed()">
       <mat-expansion-panel-header>
         <mat-panel-title>
           <span class="panel-heading">{{ heading() }}</span>
@@ -194,7 +190,7 @@ import { ProgressSpinnerComponent } from '@shared/components/progress-spinner.co
       <ng-content select="header" />
 
       <div class="scroll-area">
-        @if (loading()) {
+        @if (isLoading()) {
           <app-progress-spinner i18n>Loading...</app-progress-spinner>
         } @else {
           <ng-content select="main" />
@@ -220,10 +216,24 @@ export class ExpansionPanelComponent {
   /**
    * Indicates whether the panel is expanded or collapsed.
    */
-  readonly expanded = model.required<boolean>();
+  readonly isExpanded = model.required<boolean>({ alias: 'expanded' });
 
   /**
    * Indicates whether the panel content is currently loading.
    */
-  readonly loading = input.required<boolean>();
+  readonly isLoading = input.required<boolean>({ alias: 'loading' });
+
+  /**
+   * Handles expansion state change when panel opens.
+   */
+  protected onOpened(): void {
+    this.isExpanded.set(true);
+  }
+
+  /**
+   * Handles expansion state change when panel closes.
+   */
+  protected onClosed(): void {
+    this.isExpanded.set(false);
+  }
 }

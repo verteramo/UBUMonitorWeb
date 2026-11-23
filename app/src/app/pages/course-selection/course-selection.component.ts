@@ -16,7 +16,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSortModule } from '@angular/material/sort';
+import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
@@ -124,6 +124,81 @@ export class CourseSelectionComponent {
    */
   protected getStatus(course: Course): CourseStatus {
     return getCourseStatus(course);
+  }
+
+  /**
+   * Toggles a classification filter pill in the store.
+   *
+   * @param classification Classification key to toggle.
+   */
+  protected onToggleClassification(classification: CourseClassification): void {
+    this.store.toggleClassification(classification);
+  }
+
+  /**
+   * Updates the start date filter in the store.
+   *
+   * @param startDate Selected start date or `null`.
+   */
+  protected onStartDateChange(startDate: Date | null): void {
+    this.store.setStartDate(startDate);
+  }
+
+  /**
+   * Updates the end date filter in the store.
+   *
+   * @param endDate Selected end date or `null`.
+   */
+  protected onEndDateChange(endDate: Date | null): void {
+    this.store.setEndDate(endDate);
+  }
+
+  /**
+   * Updates the active table column sort state.
+   *
+   * @param sort Material sort state.
+   */
+  protected onSortChange(sort: Sort): void {
+    this.store.setSort(sort);
+  }
+
+  /**
+   * Clears the active course search filter term.
+   */
+  protected onClearTerm(): void {
+    this.store.clearTerm();
+  }
+
+  /**
+   * Selects an enrolled course by its identifier.
+   *
+   * @param courseId Identifier of the selected course.
+   */
+  protected onSelectCourse(courseId: number): void {
+    this.store.setCourseId(courseId);
+  }
+
+  /**
+   * Reloads the enrolled courses list from the backend service.
+   */
+  protected onRefresh(): void {
+    this.store.refresh();
+  }
+
+  /**
+   * Logs out the current user session.
+   */
+  protected onLogout(): void {
+    this.session.logout();
+  }
+
+  /**
+   * Updates the selected saved snapshot identifier.
+   *
+   * @param snapshotId Identifier of the snapshot, or `null`.
+   */
+  protected onSnapshotChange(snapshotId: string | null): void {
+    this.selectedSnapshotId.set(snapshotId);
   }
 
   /**

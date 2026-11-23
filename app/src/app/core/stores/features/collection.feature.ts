@@ -112,6 +112,14 @@ export function withCollection<
   filters?: Filters;
 
   /**
+   * Optional subset of filter keys managed inside the filter dropdown menu.
+   * Governs both `activeFiltersCount` (badge) and `cleanFilters()` reset scope,
+   * leaving standalone toolbar quick-filters (e.g. visibility toggle) untouched.
+   * Defaults to all keys in `filters`.
+   */
+  menuFilterKeys?: readonly (keyof Filters & string)[];
+
+  /**
    * Optional memoized computation function deriving helper structures while keeping
    * raw serializable values in store state (e.g., converting arrays into `Set` instances
    * for $O(1)$ lookups).
@@ -125,7 +133,11 @@ export function withCollection<
   predicateFn?: (item: Item, filters: StateSignals<Filters> & ComputedFilters) => boolean;
 }) {
   const initialFilters = (config.filters ?? {}) as Filters;
-  const filterKeys = Object.keys(initialFilters) as (keyof Filters & string)[];
+  const allFilterKeys = Object.keys(initialFilters) as (keyof Filters & string)[];
+  const menuKeys = config.menuFilterKeys ?? allFilterKeys;
+  const menuInitialFilters = Object.fromEntries(
+    menuKeys.map((key) => [key, initialFilters[key]]),
+  ) as Partial<Filters>;
   const getLabel = config.labelFn ?? config.searchFn;
 
   return signalStoreFeature(
@@ -260,7 +272,7 @@ export function withCollection<
         isPartialSelection,
         hasSelection: computed(() => baseSignals.selectedIds().length > 0),
         activeFiltersCount: computed(() =>
-          filterKeys.reduce(
+          menuKeys.reduce(
             (count, key) =>
               count + Number(isFilterActive(filterSignals[key](), initialFilters[key])),
             0,
@@ -363,9 +375,9 @@ export function withCollection<
           patchState(stateSource, filters);
         },
 
-        /** Resets all domain filters and search term back to initial values. */
+        /** Resets filters managed inside the dropdown menu back to their initial values. */
         cleanFilters(): void {
-          patchState(stateSource, { ...initialFilters, term: '' });
+          patchState(stateSource, menuInitialFilters);
         },
       };
     }),
@@ -378,7 +390,7 @@ export function withCollection<
         const stateSource = store as unknown as WritableStateSource<Record<string, unknown>>;
         let previousCourseId: number | undefined = sessionStore.currentCourse()?.id;
 
-        // Reset collection state whenever active course changes in SessionStore.
+        // Reset full collection state whenever active course changes in SessionStore.
         watchState(sessionStore, ({ course }) => {
           if (course?.id !== previousCourseId) {
             previousCourseId = course?.id;

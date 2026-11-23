@@ -20,8 +20,12 @@ import { Course } from '@core/models/course';
 import { User } from '@core/models/user';
 import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
 
+/** Interval in milliseconds for refreshing the relative "last update" timestamp. */
+const LAST_UPDATE_TICK_MS = 60_000;
+
 /**
- * Dashboard statusbar component.
+ * Dashboard statusbar component displaying site/course context, refresh action,
+ * relative update time, and external documentation links.
  */
 @Component({
   selector: 'app-statusbar',
@@ -78,12 +82,6 @@ import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-
-    .separator {
-      flex-shrink: 0;
-      user-select: none;
-      color: var(--app-chrome-divider);
     }
 
     a[matButton],
@@ -157,9 +155,9 @@ import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
           {{ user().siteName }}
         </a>
       </span>
-      <span class="separator" aria-hidden="true">|</span>
+      <span class="app-bar-divider" aria-hidden="true"></span>
       <span class="status-text" [attr.aria-label]="course().category">{{ course().category }}</span>
-      <span class="separator" aria-hidden="true">|</span>
+      <span class="app-bar-divider" aria-hidden="true"></span>
       <span class="status-text" [attr.aria-label]="course().name">{{ course().name }}</span>
     </div>
 
@@ -169,7 +167,7 @@ import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
       <button
         matIconButton
         type="button"
-        (click)="refresh.emit()"
+        (click)="onRefresh()"
         i18n-matTooltip
         matTooltip="Refresh"
         i18n-aria-label
@@ -178,7 +176,7 @@ import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
         <mat-icon aria-hidden="true">sync</mat-icon>
       </button>
 
-      <span class="separator" aria-hidden="true">|</span>
+      <span class="app-bar-divider" aria-hidden="true"></span>
 
       <a
         matIconButton
@@ -221,16 +219,23 @@ export class StatusbarComponent {
   /** Dataset refresh event. */
   readonly refresh = output<void>();
 
-  /** Last update timestamp. */
-  protected readonly lastUpdate = signal(Date.now());
+  /** Last update timestamp in milliseconds. */
+  protected readonly lastUpdate = signal<number>(Date.now());
 
   constructor() {
     const timer = setInterval(() => {
       this.lastUpdate.set(Date.now());
-    }, 60000);
+    }, LAST_UPDATE_TICK_MS);
 
     this.destroyRef.onDestroy(() => {
       clearInterval(timer);
     });
+  }
+
+  /**
+   * Emits the dataset refresh event.
+   */
+  protected onRefresh(): void {
+    this.refresh.emit();
   }
 }

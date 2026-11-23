@@ -9,8 +9,8 @@ import { SiteConfig } from '@core/models/site-config';
 import { User } from '@core/models/user';
 import { AuthService } from '@core/services/auth.service';
 import { SessionStore } from '@core/stores/session.store';
-import { SystemPreferencesStore } from '@core/stores/system-preferences.store';
-import { cleanUrl, resolveRelativeLinks } from '@core/utils/string.utils';
+import { SystemSettingsStore } from '@core/stores/system-settings.store';
+import { cleanUrl, resolveRelativeLinks } from '@core/utils/string.util';
 import { environment as env } from '@env/environment';
 import {
   patchState,
@@ -20,11 +20,11 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import { defer, finalize, Observable, tap } from 'rxjs';
+import { Observable, defer, finalize, tap } from 'rxjs';
 
-// =============================================================================
-// Domain Types & Initial State
-// =============================================================================
+/******************************************************************************
+ * Domain Types & Initial State
+ ******************************************************************************/
 
 /**
  * Form fields model for the multi-step login workflow.
@@ -53,7 +53,7 @@ const initialModelState: LoginModelState = {
  */
 type LoginState = {
   siteConfig: SiteConfig | null;
-  loading: boolean;
+  isLoading: boolean;
 };
 
 /**
@@ -61,22 +61,12 @@ type LoginState = {
  */
 const initialState: LoginState = {
   siteConfig: null,
-  loading: false,
+  isLoading: false,
 };
 
-// =============================================================================
-// Pure Helpers
-// =============================================================================
-
-/**
- * Filters a list of candidate strings by a normalized lowercase prefix.
- *
- * @param items Candidate entries to filter.
- * @param prefix Normalized lowercase prefix.
- * @returns Entries starting with the given prefix.
- */
-const filterByPrefix = (items: readonly string[], prefix: string): string[] =>
-  items.filter((item) => item.toLowerCase().startsWith(prefix));
+/******************************************************************************
+ * Pure Helpers
+ ******************************************************************************/
 
 /**
  * Resolves relative URLs within an external Moodle HTML notice against the site base URL.
@@ -88,9 +78,9 @@ const filterByPrefix = (items: readonly string[], prefix: string): string[] =>
 const resolveNoticeHtml = (html: string | null | undefined, baseUrl: string): string | undefined =>
   html ? resolveRelativeLinks(html, baseUrl) : undefined;
 
-// =============================================================================
-// Login Store
-// =============================================================================
+/******************************************************************************
+ * Login Store
+ ******************************************************************************/
 
 /**
  * SignalStore managing Moodle site discovery, persisted form preferences,
@@ -99,25 +89,31 @@ const resolveNoticeHtml = (html: string | null | undefined, baseUrl: string): st
 export const LoginStore = signalStore(
   withState(initialState),
 
-  // ---------------------------------------------------------------------------
-  // Model Hydration & Binding
-  // ---------------------------------------------------------------------------
-  withComputed(() => {
-    const prefs = inject(SystemPreferencesStore);
+  /****************************************************************************
+   * Dependencies
+   ****************************************************************************/
+  withProps(() => ({
+    _authService: inject(AuthService),
+    _sessionStore: inject(SessionStore),
+    _systemSettings: inject(SystemSettingsStore),
+  })),
 
-    return {
-      /**
-       * Initial form model state hydrated with saved user preferences.
-       */
-      loadedState: computed<LoginModelState>(() => ({
-        ...initialModelState,
-        site: prefs.site(),
-        rememberSite: prefs.rememberSite(),
-        username: prefs.username(),
-        rememberUsername: prefs.rememberUsername(),
-      })),
-    };
-  }),
+  /****************************************************************************
+   * Model Hydration & Binding
+   ****************************************************************************/
+  withComputed(({ _systemSettings }) => ({
+    /**
+     * Initial form model state hydrated with saved user preferences.
+     */
+    loadedState: computed<LoginModelState>(() => ({
+      ...initialModelState,
+      site: _systemSettings.site(),
+      rememberSite: _systemSettings.rememberSite(),
+      username: _systemSettings.username(),
+      rememberUsername: _systemSettings.rememberUsername(),
+    })),
+  })),
+
   withProps(({ loadedState }) => ({
     /**
      * WritableSignal backing the Signal Forms model for the login form.
@@ -125,40 +121,28 @@ export const LoginStore = signalStore(
     model: linkedSignal(() => loadedState()),
   })),
 
-  // ---------------------------------------------------------------------------
-  // Derived State (Validation, Autocomplete & Site Configuration)
-  // ---------------------------------------------------------------------------
-  withComputed(({ model, siteConfig }) => {
-    const prefs = inject(SystemPreferencesStore);
+  /****************************************************************************
+   * Derived State (Validation, Saved Candidates & Site Configuration)
+   ****************************************************************************/
+  withComputed(({ model, siteConfig, _systemSettings }) => {
     const trimmedSite = computed(() => model().site.trim());
     const cleanSite = computed(() => cleanUrl(trimmedSite().toLowerCase()));
-    const cleanUsername = computed(() => model().username.trim().toLowerCase());
 
     return {
       /**
        * Whether the entered site URL uses an insecure HTTP protocol.
        */
-      insecure: computed(() => cleanSite().startsWith('http:')),
+      isInsecure: computed(() => cleanSite().startsWith('http:')),
 
       /**
        * All persisted site URLs.
        */
-      savedSites: prefs.sites,
-
-      /**
-       * Saved site URLs matching the current site input prefix.
-       */
-      filteredSites: computed(() => filterByPrefix(prefs.sites(), cleanSite())),
+      savedSites: _systemSettings.sites,
 
       /**
        * All persisted usernames.
        */
-      savedUsernames: prefs.usernames,
-
-      /**
-       * Saved usernames matching the current username input prefix.
-       */
-      filteredUsernames: computed(() => filterByPrefix(prefs.usernames(), cleanUsername())),
+      savedUsernames: _systemSettings.usernames,
 
       /**
        * Login instructions HTML with relative links resolved against the site URL.
@@ -176,13 +160,11 @@ export const LoginStore = signalStore(
     };
   }),
 
-  // ---------------------------------------------------------------------------
-  // Store Operations
-  // ---------------------------------------------------------------------------
+  /****************************************************************************
+   * Store Operations
+   ****************************************************************************/
   withMethods((store) => {
-    const authService = inject(AuthService);
-    const sessionStore = inject(SessionStore);
-    const prefs = inject(SystemPreferencesStore);
+    const { _authService, _sessionStore, _systemSettings } = store;
 
     /**
      * Wraps an asynchronous request with loading state tracking, success handling,
@@ -198,13 +180,13 @@ export const LoginStore = signalStore(
       onSuccess: (value: T) => void,
     ): Observable<T> =>
       defer(() => {
-        patchState(store, { loading: true });
+        patchState(store, { isLoading: true });
         return request$.pipe(
           tap({
             next: onSuccess,
             error: (err) => console.error(err),
           }),
-          finalize(() => patchState(store, { loading: false })),
+          finalize(() => patchState(store, { isLoading: false })),
         );
       });
 
@@ -282,8 +264,8 @@ export const LoginStore = signalStore(
       discover(updateState = true): Observable<SiteConfig> {
         const { site, rememberSite } = store.model();
 
-        return executeRequest(authService.discover(site), (siteConfig) => {
-          prefs.setSitePreferences(site, rememberSite);
+        return executeRequest(_authService.discover(site), (siteConfig) => {
+          _systemSettings.setSitePreferences(site, rememberSite);
           if (updateState) {
             patchState(store, { siteConfig });
           }
@@ -299,10 +281,10 @@ export const LoginStore = signalStore(
         const { site, username, password, rememberUsername } = store.model();
 
         return executeRequest(
-          authService.login({ site, payload: { username, password } }),
+          _authService.login({ site, payload: { username, password } }),
           (user) => {
-            sessionStore.setUser(user);
-            prefs.setUsernamePreferences(username, rememberUsername);
+            _sessionStore.setUser(user);
+            _systemSettings.setUsernamePreferences(username, rememberUsername);
           },
         );
       },
@@ -328,8 +310,8 @@ export const LoginStore = signalStore(
       loginSso(token: string): Observable<User> {
         const { site } = store.model();
 
-        return executeRequest(authService.loginSso({ site, payload: { token } }), (user) => {
-          sessionStore.setUser(user);
+        return executeRequest(_authService.loginSso({ site, payload: { token } }), (user) => {
+          _sessionStore.setUser(user);
         });
       },
     };

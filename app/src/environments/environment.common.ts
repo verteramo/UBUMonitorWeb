@@ -19,10 +19,10 @@ export const environment = {
     },
     session: {
       user: '/api/session/user',
-      preferences: '/api/session/preferences',
+      storage: '/api/session/storage',
     },
     system: {
-      preferences: '/api/system/preferences',
+      settings: '/api/system/settings',
     },
     courses: '/api/courses',
   },

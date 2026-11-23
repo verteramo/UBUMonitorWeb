@@ -98,7 +98,7 @@ import { MatIconModule } from '@angular/material/icon';
   template: `
     <span
       class="badge"
-      [class.accent]="accent()"
+      [class.accent]="isAccent()"
       [style.min-width.px]="width() || null"
       [style.height.px]="height() || null"
       [style.font-size.px]="fontSize()"
@@ -128,7 +128,7 @@ export class BadgeComponent {
   readonly icon = input<string>();
 
   /** Applies primary accent styling when present or `true`. */
-  readonly accent = input(false, { transform: booleanAttribute });
+  readonly isAccent = input(false, { alias: 'accent', transform: booleanAttribute });
 
   /** Optional minimum width in pixels applied to the inner badge element. */
   readonly width = input<number>();

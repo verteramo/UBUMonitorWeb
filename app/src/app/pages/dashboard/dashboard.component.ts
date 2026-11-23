@@ -4,11 +4,12 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatTabsModule } from '@angular/material/tabs';
+import { ShortcutsService } from '@core/services/shortcuts.service';
 import { DatasetStore } from '@core/stores/dataset.store';
 import { SessionStore } from '@core/stores/session.store';
 import { DashboardStore } from './dashboard.store';
@@ -46,11 +47,34 @@ export class DashboardComponent {
   readonly dataset = inject(DatasetStore);
 
   private readonly dialog = inject(MatDialog);
+  private readonly shortcutsService = inject(ShortcutsService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  onOpenPreferences(): void {
+  constructor() {
+    const unregisterSidenav = this.shortcutsService.register('toggleSidenav', () => {
+      this.onToggleSidebar();
+    });
+
+    const unregisterPreferences = this.shortcutsService.register('openPreferences', () => {
+      this.onOpenPreferences();
+    });
+
+    this.destroyRef.onDestroy(() => {
+      unregisterSidenav();
+      unregisterPreferences();
+    });
+  }
+
+  protected onKeyDown(event: KeyboardEvent): void {
+    this.shortcutsService.handleKeyDown(event);
+  }
+
+  protected onOpenPreferences(): void {
     this.dialog.open(PreferencesComponent, {
-      width: '460px',
+      width: '900px',
       maxWidth: '95vw',
+      height: '85vh',
+      maxHeight: '85vh',
       panelClass: 'window-dialog',
     });
   }
@@ -58,5 +82,21 @@ export class DashboardComponent {
   /**
    * Sincroniza y guarda el estado actual del dataset en el servidor.
    */
-  save(): void {}
+  protected onSave(): void {}
+
+  protected onChangeCourse(): void {
+    this.session.clearCourse();
+  }
+
+  protected onLogout(): void {
+    this.session.logout();
+  }
+
+  protected onToggleSidebar(): void {
+    this.store.setIsSidenavOpened(!this.store.isSidenavOpened());
+  }
+
+  protected onSidenavOpenedChange(isOpened: boolean): void {
+    this.store.setIsSidenavOpened(isOpened);
+  }
 }

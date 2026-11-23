@@ -24,7 +24,7 @@ import {
 // Domain Types & Constants
 // =============================================================================
 
-const STORAGE_KEY = 'ubumonitor.course-selection.v2';
+const STORAGE_KEY = 'course-selection';
 
 /**
  * Available toggleable course classification filter keys.
@@ -58,13 +58,13 @@ export type CourseStatus = 'current' | 'future' | 'past';
 
 /**
  * JSON-serializable persisted state managed by `withState` and synced via `withStorage`.
- * Dates are stored as local midnight timestamps in milliseconds (`number | null`).
+ * Dates are stored as Unix timestamps in seconds (`number | null`), matching Moodle's native format.
  */
 export type CourseSelectionPersistedState = {
   term: string;
-  startDateMs: number | null;
-  endDateMs: number | null;
-  favouritesOnly: boolean;
+  startDateTs: number | null;
+  endDateTs: number | null;
+  isFavouritesOnly: boolean;
   courseId: number | null;
 };
 
@@ -85,9 +85,9 @@ export type CourseSelectionModel = {
  */
 const initialPersistedState: CourseSelectionPersistedState = {
   term: '',
-  startDateMs: null,
-  endDateMs: null,
-  favouritesOnly: false,
+  startDateTs: null,
+  endDateTs: null,
+  isFavouritesOnly: false,
   courseId: null,
 };
 
@@ -108,74 +108,92 @@ const columnComparators: Readonly<Record<string, (a: Course, b: Course) => numbe
 
 /**
  * Determines the temporal status (`past`, `future`, or `current`) of a course.
+ *
+ * @param course Course entity to evaluate.
+ * @param nowTs Reference Unix timestamp in seconds (defaults to current time).
+ * @returns Derived temporal status.
  */
 export function getCourseStatus(
   course: Course,
-  now: number = Math.floor(Date.now() / 1000),
+  nowTs: number = Math.floor(Date.now() / 1000),
 ): CourseStatus {
-  if (course.isCompleted || (course.endDateTs != null && course.endDateTs < now)) {
+  if (course.isCompleted || (course.endDateTs != null && course.endDateTs < nowTs)) {
     return 'past';
   }
-  if (course.startDateTs != null && course.startDateTs > now) {
+  if (course.startDateTs != null && course.startDateTs > nowTs) {
     return 'future';
   }
   return 'current';
 }
 
 /**
- * Normalizes a `Date` to local midnight (`00:00:00.000`) and returns its epoch timestamp in ms.
+ * Normalizes a `Date` to local start of day (`00:00:00`) and returns its Unix timestamp in seconds.
+ *
+ * @param date Source date instance.
+ * @returns Unix timestamp in seconds, or `null` if invalid.
  */
-const toStartOfDayMs = (date: Date | null): number | null => {
+const toStartOfDayTs = (date: Date | null): number | null => {
   if (!date || Number.isNaN(date.getTime())) return null;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0).getTime();
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
+  return Math.floor(start.getTime() / 1000);
 };
 
 /**
- * Converts a local midnight timestamp in milliseconds to a `Date` instance.
+ * Normalizes a `Date` to local end of day (`23:59:59`) and returns its Unix timestamp in seconds.
+ *
+ * @param date Source date instance.
+ * @returns Unix timestamp in seconds, or `null` if invalid.
  */
-const fromStartOfDayMs = (ms: number | null): Date | null => {
-  if (ms == null || Number.isNaN(ms)) return null;
-  return new Date(ms);
+const toEndOfDayTs = (date: Date | null): number | null => {
+  if (!date || Number.isNaN(date.getTime())) return null;
+  const end = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 0);
+  return Math.floor(end.getTime() / 1000);
 };
 
 /**
- * Converts a local midnight timestamp in milliseconds to Unix seconds (start or end of day).
+ * Converts a Unix timestamp in seconds to a local `Date` instance.
+ *
+ * @param ts Unix timestamp in seconds.
+ * @returns Local `Date` instance, or `null` if unset.
  */
-const toUnixSeconds = (ms: number | null, endOfDay = false): number | undefined => {
-  if (ms == null) return undefined;
-  const date = new Date(ms);
-  if (Number.isNaN(date.getTime())) return undefined;
-  if (endOfDay) {
-    date.setHours(23, 59, 59, 999);
-  }
-  return Math.floor(date.getTime() / 1000);
+const fromUnixTs = (ts: number | null): Date | null => {
+  if (ts == null || Number.isNaN(ts)) return null;
+  return new Date(ts * 1000);
 };
 
 /**
- * Derives active classifications from `favouritesOnly`, `startDateMs`, and `endDateMs`.
+ * Derives active classifications from `isFavouritesOnly`, `startDateTs`, and `endDateTs`.
+ *
+ * @param isFavouritesOnly Whether only favourite courses are filtered.
+ * @param startDateTs Inclusive lower bound Unix timestamp in seconds.
+ * @param endDateTs Inclusive upper bound Unix timestamp in seconds.
+ * @param referenceDate Reference date used to compute today's start/end Unix timestamps.
+ * @returns Active classification keys.
  */
 const deriveClassifications = (
-  favouritesOnly: boolean,
-  startDateMs: number | null,
-  endDateMs: number | null,
-  todayMs: number = toStartOfDayMs(new Date())!,
+  isFavouritesOnly: boolean,
+  startDateTs: number | null,
+  endDateTs: number | null,
+  referenceDate: Date = new Date(),
 ): CourseClassification[] => {
+  const todayStartTs = toStartOfDayTs(referenceDate)!;
+  const todayEndTs = toEndOfDayTs(referenceDate)!;
   let derivedTemporal: CourseClassification | null = null;
 
-  if (startDateMs === todayMs && endDateMs === todayMs) {
+  if (startDateTs === todayStartTs && endDateTs === todayEndTs) {
     derivedTemporal = 'current';
-  } else if (startDateMs === todayMs && endDateMs == null) {
+  } else if (startDateTs === todayStartTs && endDateTs == null) {
     derivedTemporal = 'future';
-  } else if (startDateMs == null && endDateMs === todayMs) {
+  } else if (startDateTs == null && endDateTs === todayEndTs) {
     derivedTemporal = 'past';
-  } else if (startDateMs != null && endDateMs == null) {
-    derivedTemporal = startDateMs > todayMs ? 'future' : 'current';
-  } else if (startDateMs == null && endDateMs != null) {
-    derivedTemporal = endDateMs <= todayMs ? 'past' : 'current';
-  } else if (startDateMs != null && endDateMs != null) {
-    if (startDateMs > todayMs) {
+  } else if (startDateTs != null && endDateTs == null) {
+    derivedTemporal = startDateTs > todayEndTs ? 'future' : 'current';
+  } else if (startDateTs == null && endDateTs != null) {
+    derivedTemporal = endDateTs <= todayEndTs ? 'past' : 'current';
+  } else if (startDateTs != null && endDateTs != null) {
+    if (startDateTs > todayEndTs) {
       derivedTemporal = 'future';
-    } else if (endDateMs < todayMs) {
+    } else if (endDateTs < todayStartTs) {
       derivedTemporal = 'past';
     } else {
       derivedTemporal = 'current';
@@ -183,72 +201,100 @@ const deriveClassifications = (
   }
 
   const next: CourseClassification[] = [];
-  if (favouritesOnly) next.push('favourites');
+  if (isFavouritesOnly) next.push('favourites');
   if (derivedTemporal) next.push(derivedTemporal);
   return next;
 };
 
+/**
+ * Builds the Unix timestamp range corresponding to a temporal classification preset.
+ *
+ * @param temporal Target temporal classification, or `null` to clear dates.
+ * @param referenceDate Reference date used to compute today's start/end Unix timestamps.
+ * @returns Persisted `startDateTs` and `endDateTs` values in Unix seconds.
+ */
 const getDateRangeForTemporal = (
   temporal: Exclude<CourseClassification, 'favourites'> | null,
-  todayMs: number = toStartOfDayMs(new Date())!,
-): Pick<CourseSelectionPersistedState, 'startDateMs' | 'endDateMs'> => {
+  referenceDate: Date = new Date(),
+): Pick<CourseSelectionPersistedState, 'startDateTs' | 'endDateTs'> => {
   switch (temporal) {
     case 'current':
-      return { startDateMs: todayMs, endDateMs: todayMs };
+      return {
+        startDateTs: toStartOfDayTs(referenceDate),
+        endDateTs: toEndOfDayTs(referenceDate),
+      };
     case 'future':
-      return { startDateMs: todayMs, endDateMs: null };
+      return {
+        startDateTs: toStartOfDayTs(referenceDate),
+        endDateTs: null,
+      };
     case 'past':
-      return { startDateMs: null, endDateMs: todayMs };
+      return {
+        startDateTs: null,
+        endDateTs: toEndOfDayTs(referenceDate),
+      };
     default:
-      return { startDateMs: null, endDateMs: null };
+      return {
+        startDateTs: null,
+        endDateTs: null,
+      };
   }
 };
 
+/**
+ * Evaluates whether a course satisfies the active Unix timestamp bounds and temporal classifications.
+ *
+ * @param course Course entity to evaluate.
+ * @param startDateTs Inclusive start bound in Unix seconds, or `null`.
+ * @param endDateTs Inclusive end bound in Unix seconds, or `null`.
+ * @param activeClassifications Active classification filters.
+ * @returns `true` if the course matches the active date criteria.
+ */
 const matchesDateRange = (
   course: Course,
-  rangeStart: number | undefined,
-  rangeEnd: number | undefined,
+  startDateTs: number | null,
+  endDateTs: number | null,
   activeClassifications: CourseClassification[],
 ): boolean => {
-  if (rangeStart == null && rangeEnd == null) return true;
+  if (startDateTs == null && endDateTs == null) return true;
 
   const courseStart = course.startDateTs;
   const courseEnd = course.endDateTs;
 
   if (activeClassifications.includes('current')) {
     if (course.isCompleted) return false;
-    if (rangeStart != null && courseStart != null && courseStart > rangeStart) return false;
-    if (rangeEnd != null && courseEnd != null && courseEnd < rangeEnd) return false;
+    if (startDateTs != null && courseStart != null && courseStart > startDateTs) return false;
+    if (endDateTs != null && courseEnd != null && courseEnd < endDateTs) return false;
     return true;
   }
 
   if (activeClassifications.includes('future')) {
     if (course.isCompleted) return false;
-    if (rangeStart != null && (courseStart == null || courseStart < rangeStart)) return false;
-    if (rangeEnd != null && (courseStart == null || courseStart > rangeEnd)) return false;
+    if (startDateTs != null && (courseStart == null || courseStart < startDateTs)) return false;
+    if (endDateTs != null && (courseStart == null || courseStart > endDateTs)) return false;
     return true;
   }
 
   if (activeClassifications.includes('past')) {
-    if (rangeEnd != null) {
-      const isPastByEnd = courseEnd != null && courseEnd <= rangeEnd;
+    if (endDateTs != null) {
+      const isPastByEnd = courseEnd != null && courseEnd <= endDateTs;
       if (!course.isCompleted && !isPastByEnd) return false;
     }
-    if (rangeStart != null) {
+    if (startDateTs != null) {
       const effectiveDate = courseEnd ?? courseStart;
-      if (effectiveDate == null || effectiveDate < rangeStart) return false;
+      if (effectiveDate == null || effectiveDate < startDateTs) return false;
     }
     return true;
   }
 
-  if (rangeStart != null) {
+  if (startDateTs != null) {
     const effectiveEnd = courseEnd ?? Number.MAX_SAFE_INTEGER;
-    if (effectiveEnd < rangeStart) return false;
+    if (effectiveEnd < startDateTs) return false;
   }
 
-  if (rangeEnd != null) {
+  if (endDateTs != null) {
     const effectiveStart = courseStart ?? 0;
-    if (effectiveStart > rangeEnd) return false;
+    if (effectiveStart > endDateTs) return false;
   }
 
   return true;
@@ -276,12 +322,12 @@ export const CourseSelectionStore = signalStore(
     const model = linkedSignal<CourseSelectionModel>(() => ({
       term: store.term(),
       classifications: deriveClassifications(
-        store.favouritesOnly(),
-        store.startDateMs(),
-        store.endDateMs(),
+        store.isFavouritesOnly(),
+        store.startDateTs(),
+        store.endDateTs(),
       ),
-      startDate: fromStartOfDayMs(store.startDateMs()),
-      endDate: fromStartOfDayMs(store.endDateMs()),
+      startDate: fromUnixTs(store.startDateTs()),
+      endDate: fromUnixTs(store.endDateTs()),
       sort: sort(),
       courseId: store.courseId(),
     }));
@@ -296,8 +342,8 @@ export const CourseSelectionStore = signalStore(
     const filteredCourses = computed(() => {
       const { term, classifications: activeClassifications, sort } = store.model();
       const search = term.trim().toLowerCase();
-      const rangeStart = toUnixSeconds(store.startDateMs(), false);
-      const rangeEnd = toUnixSeconds(store.endDateMs(), true);
+      const startDateTs = store.startDateTs();
+      const endDateTs = store.endDateTs();
 
       let result = store.courses.value().filter((course) => {
         if (search) {
@@ -310,7 +356,7 @@ export const CourseSelectionStore = signalStore(
           return false;
         }
 
-        return matchesDateRange(course, rangeStart, rangeEnd, activeClassifications);
+        return matchesDateRange(course, startDateTs, endDateTs, activeClassifications);
       });
 
       const comparator = sort.direction ? columnComparators[sort.active] : undefined;
@@ -336,8 +382,8 @@ export const CourseSelectionStore = signalStore(
         return Boolean(
           term.trim() ||
           activeClassifications.length > 0 ||
-          store.startDateMs() != null ||
-          store.endDateMs() != null,
+          store.startDateTs() != null ||
+          store.endDateTs() != null,
         );
       }),
 
@@ -347,13 +393,19 @@ export const CourseSelectionStore = signalStore(
     };
   }),
   withMethods((store) => ({
+    /** Clears the active search term. */
     clearTerm(): void {
       patchState(store, { term: '' });
     },
 
+    /**
+     * Toggles a classification filter (`favourites`, `current`, `future`, or `past`).
+     *
+     * @param classification Target classification key.
+     */
     toggleClassification(classification: CourseClassification): void {
       if (classification === 'favourites') {
-        patchState(store, { favouritesOnly: !store.favouritesOnly() });
+        patchState(store, { isFavouritesOnly: !store.isFavouritesOnly() });
         return;
       }
 
@@ -364,22 +416,43 @@ export const CourseSelectionStore = signalStore(
       patchState(store, getDateRangeForTemporal(nextTemporal));
     },
 
+    /**
+     * Updates the inclusive lower date bound as a start-of-day Unix timestamp in seconds.
+     *
+     * @param startDate Selected start date or `null`.
+     */
     setStartDate(startDate: Date | null): void {
-      patchState(store, { startDateMs: toStartOfDayMs(startDate) });
+      patchState(store, { startDateTs: toStartOfDayTs(startDate) });
     },
 
+    /**
+     * Updates the inclusive upper date bound as an end-of-day Unix timestamp in seconds.
+     *
+     * @param endDate Selected end date or `null`.
+     */
     setEndDate(endDate: Date | null): void {
-      patchState(store, { endDateMs: toStartOfDayMs(endDate) });
+      patchState(store, { endDateTs: toEndOfDayTs(endDate) });
     },
 
+    /**
+     * Updates the active table sort configuration.
+     *
+     * @param sort Material sort state.
+     */
     setSort(sort: Sort): void {
       store.sort.set(sort);
     },
 
+    /**
+     * Updates the selected course identifier.
+     *
+     * @param courseId Selected course ID or `null`.
+     */
     setCourseId(courseId: number | null): void {
       patchState(store, { courseId });
     },
 
+    /** Reloads the enrolled courses list from the backend service. */
     refresh(): void {
       store.courses.reload();
     },

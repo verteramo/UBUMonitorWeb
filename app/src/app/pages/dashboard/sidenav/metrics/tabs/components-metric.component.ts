@@ -10,7 +10,7 @@ import { signalStore } from '@ngrx/signals';
 import {
   FilterableCollectionComponent,
   FilterableItemDirective,
-} from '@shared/components/filterable-collection.component';
+} from '@shared/components/filterable-collection/filterable-collection.component';
 
 /**
  * Collection store managing Moodle log component selection and search state.
@@ -33,7 +33,7 @@ export const ComponentsStore = signalStore(
   imports: [FilterableCollectionComponent, FilterableItemDirective],
   styleUrl: '../metric-tab.scss',
   template: `
-    <app-filterable-collection [store]="store" i18n-placeholder placeholder="Filter components...">
+    <app-filterable-collection [store]="store">
       <ng-template filterableItem let-id>
         <div class="item-row">
           <span class="item-title">{{ id }}</span>

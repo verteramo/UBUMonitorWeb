@@ -1,0 +1,174 @@
+<!--
+  This file is part of UBUMonitorWeb.
+
+  @author Marcelo Verteramo Pérsico
+-->
+
+@if (displayedColumns().length > 0) {
+  <div #tableContainer class="table-container" (scroll)="onTableScroll()">
+    <table
+      #tableEl
+      mat-table
+      matSort
+      [style.width.px]="totalTableWidth()"
+      [dataSource]="pagedData()"
+      (matSortChange)="onSortChange($event)"
+    >
+      <colgroup>
+        @for (column of columns(); track column.key) {
+          <col [style.width.px]="resolvedColumnWidths()[column.key]" />
+        }
+      </colgroup>
+
+      @for (column of columns(); track column.key) {
+        <!-- Sortable & resizable header definition -->
+        <ng-container [matColumnDef]="column.key">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="column-header-cell">
+            {{ column.label }}
+            <span
+              class="column-resize-handle"
+              [class.active]="resizingColumnKey() === column.key"
+              role="separator"
+              aria-orientation="vertical"
+              i18n-aria-label
+              aria-label="Resize column"
+              (click)="$event.stopPropagation()"
+              (dblclick)="onResizeReset($event, column)"
+              (pointerdown)="onResizeStart($event, column)"
+            ></span>
+          </th>
+          <td mat-cell *matCellDef="let row" [title]="formatCell(row[column.key])">
+            {{ formatCell(row[column.key]) }}
+          </td>
+        </ng-container>
+
+        <!-- Per-column text filter header definition -->
+        <ng-container [matColumnDef]="column.key + '__filter'">
+          <th mat-header-cell *matHeaderCellDef class="filter-header-cell">
+            @if (column.filterable !== false) {
+              @let filterValue = columnFilters()[column.key] ?? '';
+              <div class="column-filter-wrapper">
+                <input
+                  #filterAuto="appAutocomplete"
+                  type="text"
+                  size="1"
+                  class="column-filter-input"
+                  i18n-placeholder
+                  placeholder="Filter..."
+                  [attr.aria-label]="column.label"
+                  [value]="filterValue"
+                  [appAutocomplete]="columnDistinctValues()[column.key] ?? []"
+                  autocompletePanelClass="table-filter-autocomplete-panel"
+                  autocompleteMatchMode="contains"
+                  [autocompleteMaxSuggestions]="20"
+                  (input)="onColumnFilterInput(column.key, $any($event.target).value)"
+                />
+                @if (filterValue) {
+                  <button
+                    type="button"
+                    class="column-filter-clear"
+                    i18n-aria-label
+                    aria-label="Clear filter"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="onClearColumnFilter(column.key); filterAuto.close()"
+                  >
+                    <mat-icon aria-hidden="true">close</mat-icon>
+                  </button>
+                }
+              </div>
+            }
+          </th>
+        </ng-container>
+      }
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns(); sticky: true"></tr>
+      <tr
+        mat-header-row
+        *matHeaderRowDef="filterColumnIds(); sticky: true"
+        class="filter-header-row"
+      ></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns()"></tr>
+    </table>
+
+    @if (pagedData().length === 0) {
+      <div class="empty-state">
+        <mat-icon class="empty-icon" aria-hidden="true">{{ emptyIcon() }}</mat-icon>
+        <p class="empty-message">{{ emptyMessage() }}</p>
+      </div>
+    }
+  </div>
+
+  <div class="table-paginator" role="navigation" i18n-aria-label aria-label="Pagination">
+    <div class="page-size-group">
+      <span i18n>Items per page:</span>
+      <button
+        type="button"
+        class="page-size-trigger"
+        [matMenuTriggerFor]="pageSizeMenu.menu()"
+        i18n-aria-label
+        aria-label="Items per page"
+      >
+        <span>{{ pageSize() }}</span>
+        <mat-icon aria-hidden="true">arrow_drop_down</mat-icon>
+      </button>
+
+      <app-menu #pageSizeMenu i18n-title title="Items per page" yPosition="above">
+        @for (option of pageSizeOptions(); track option) {
+          <button mat-menu-item type="button" (click)="onSelectPageSize(option)">
+            <span class="page-size-option" [class.active]="pageSize() === option">
+              <span>{{ option }}</span>
+              @if (pageSize() === option) {
+                <mat-icon aria-hidden="true">check</mat-icon>
+              }
+            </span>
+          </button>
+        }
+      </app-menu>
+    </div>
+
+    <span class="page-range">{{ rangeLabel() }}</span>
+
+    <div class="page-nav-buttons">
+      <button
+        type="button"
+        class="page-nav-btn"
+        [disabled]="!canGoPrevious()"
+        i18n-aria-label
+        aria-label="First page"
+        (click)="onFirstPage()"
+      >
+        <mat-icon aria-hidden="true">first_page</mat-icon>
+      </button>
+      <button
+        type="button"
+        class="page-nav-btn"
+        [disabled]="!canGoPrevious()"
+        i18n-aria-label
+        aria-label="Previous page"
+        (click)="onPreviousPage()"
+      >
+        <mat-icon aria-hidden="true">chevron_left</mat-icon>
+      </button>
+      <button
+        type="button"
+        class="page-nav-btn"
+        [disabled]="!canGoNext()"
+        i18n-aria-label
+        aria-label="Next page"
+        (click)="onNextPage()"
+      >
+        <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      </button>
+      <button
+        type="button"
+        class="page-nav-btn"
+        [disabled]="!canGoNext()"
+        i18n-aria-label
+        aria-label="Last page"
+        (click)="onLastPage()"
+      >
+        <mat-icon aria-hidden="true">last_page</mat-icon>
+      </button>
+    </div>
+  </div>
+}

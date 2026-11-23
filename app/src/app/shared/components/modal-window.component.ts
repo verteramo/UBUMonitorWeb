@@ -4,10 +4,11 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogClose, MatDialogContent } from '@angular/material/dialog';
+import { MatDialogClose, MatDialogContent, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 /**
  * Reusable desktop-style dialog shell with brand chrome header, scrollable body, and action footer.
@@ -15,7 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 @Component({
   selector: 'app-modal-window',
   standalone: true,
-  imports: [MatButtonModule, MatDialogClose, MatDialogContent, MatIconModule],
+  imports: [MatButtonModule, MatDialogClose, MatDialogContent, MatIconModule, MatTooltipModule],
   styles: `
     :host {
       display: flex;
@@ -122,7 +123,7 @@ import { MatIconModule } from '@angular/material/icon';
       min-width: 0;
       padding: 18px 20px 20px !important;
       margin: 0 !important;
-      max-height: 78vh;
+      max-height: calc(85vh - 56px);
       overflow-x: hidden !important;
       overflow-y: auto;
       box-sizing: border-box;
@@ -160,7 +161,15 @@ import { MatIconModule } from '@angular/material/icon';
         <ng-content select="[modalHeader]" />
       </div>
 
-      <button matDialogClose type="button" class="close-btn" i18n-title title="Close">
+      <button
+        matDialogClose
+        type="button"
+        class="close-btn"
+        matTooltip="Close"
+        i18n-matTooltip
+        i18n-aria-label
+        aria-label="Close"
+      >
         <mat-icon>close</mat-icon>
       </button>
     </header>
@@ -181,4 +190,13 @@ export class ModalWindowComponent {
 
   /** Optional Material icon displayed before the header title. */
   readonly icon = input<string>();
+
+  private readonly dialogRef = inject(MatDialogRef<ModalWindowComponent>);
+
+  @HostListener('window:keydown', ['$event'])
+  protected onKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      this.dialogRef.close();
+    }
+  }
 }

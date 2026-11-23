@@ -144,7 +144,7 @@ function resolveAccessColor(
       aria-label="Open participant profile"
       i18n-matTooltip
       matTooltip="Open profile"
-      (click)="$event.stopPropagation(); openProfile.emit(participant())"
+      (click)="onOpenProfile($event)"
     >
       <app-avatar [data]="participant()" [size]="32" />
     </button>
@@ -188,13 +188,23 @@ export class ParticipantItemComponent {
   readonly participant = input.required<Participant>();
 
   /** Whether the participant row is currently selected. */
-  readonly selected = input(false);
+  readonly isSelected = input(false, { alias: 'selected' });
 
   /** Optional color range configuration for course and platform access times. */
   readonly colorConfig = input<LastActivityColorConfig | null>(null);
 
   /** Emitted when the user clicks the avatar to open the participant profile dialog. */
   readonly openProfile = output<Participant>();
+
+  /**
+   * Handles avatar click to open participant profile dialog.
+   *
+   * @param event Mouse click event.
+   */
+  protected onOpenProfile(event: MouseEvent): void {
+    event.stopPropagation();
+    this.openProfile.emit(this.participant());
+  }
 
   /** Resolved CSS color for the participant's last course access timestamp. */
   protected readonly courseAccessColor = computed(() => {

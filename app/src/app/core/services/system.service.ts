@@ -5,35 +5,35 @@
  */
 
 import { HttpClient } from '@angular/common/http';
-import { inject, Service } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { environment as env } from '@env/environment';
 import { Observable } from 'rxjs';
 
 /**
- * System persistent storage service.
+ * System persistent settings service.
  */
-@Service()
+@Injectable({ providedIn: 'root' })
 export class SystemService {
   private readonly http = inject(HttpClient);
 
   /**
-   * Retrieves current global system storage state.
+   * Retrieves current persisted application settings.
    *
-   * @template T Expected type of deserialized storage object.
-   * @returns Observable emitting deserialized storage object.
+   * @template T Expected type of deserialized settings object.
+   * @returns Observable emitting deserialized settings object.
    */
-  getStorage<T>(): Observable<T> {
-    return this.http.get<T>(env.endpoints.system.storage);
+  getSettings<T>(): Observable<T> {
+    return this.http.get<T>(env.endpoints.system.settings);
   }
 
   /**
-   * Overwrites and persists complete state of global system storage.
+   * Overwrites and persists complete application settings state.
    *
-   * @template T Type of storage object to persist.
-   * @param storage Complete storage object to store.
+   * @template T Type of settings object to persist.
+   * @param settings Complete settings object to store.
    * @returns Observable that completes once persistence finishes.
    */
-  setStorage<T>(storage: T): Observable<void> {
-    return this.http.put<void>(env.endpoints.system.storage, storage);
+  setSettings<T>(settings: T): Observable<void> {
+    return this.http.put<void>(env.endpoints.system.settings, settings);
   }
 }

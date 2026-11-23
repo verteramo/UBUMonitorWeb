@@ -14,7 +14,7 @@ import {
   FilterableCollectionComponent,
   FilterableFiltersDirective,
   FilterableItemDirective,
-} from '@shared/components/filterable-collection.component';
+} from '@shared/components/filterable-collection/filterable-collection.component';
 
 type GradesFilters = {
   type: string | null;
@@ -53,7 +53,7 @@ export const GradesStore = signalStore(
   ],
   styleUrl: '../metric-tab.scss',
   template: `
-    <app-filterable-collection [store]="store" i18n-placeholder placeholder="Filter grades...">
+    <app-filterable-collection [store]="store">
       <ng-template filterableFilters>
         @if (dataset.moduleTypes().length > 0) {
           <div class="filter-field">
@@ -62,7 +62,7 @@ export const GradesStore = signalStore(
               i18n-placeholder
               placeholder="All types"
               [value]="store.type()"
-              (selectionChange)="store.setType($event.value)"
+              (selectionChange)="onTypeChange($event.value)"
             >
               <mat-option [value]="null" i18n>All</mat-option>
               @for (modType of dataset.moduleTypes(); track modType.type) {
@@ -77,7 +77,7 @@ export const GradesStore = signalStore(
           type="button"
           class="clear-filters-btn"
           [disabled]="store.activeFiltersCount() === 0 && !store.term()"
-          (click)="store.cleanFilters()"
+          (click)="onCleanFilters()"
           i18n
         >
           Clear filters
@@ -96,4 +96,20 @@ export const GradesStore = signalStore(
 export class GradesMetricComponent {
   protected readonly store = inject(GradesStore);
   protected readonly dataset = inject(DatasetStore);
+
+  /**
+   * Updates the selected grade item type filter.
+   *
+   * @param type Grade item type or `null`.
+   */
+  protected onTypeChange(type: string | null): void {
+    this.store.setType(type);
+  }
+
+  /**
+   * Resets active grade filters.
+   */
+  protected onCleanFilters(): void {
+    this.store.cleanFilters();
+  }
 }

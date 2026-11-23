@@ -1,0 +1,129 @@
+<div class="filter-row">
+  <mat-checkbox
+    class="row-checkbox"
+    [attr.aria-label]="selectAllLabel()"
+    [checked]="store().isCompleteSelection()"
+    [indeterminate]="store().isPartialSelection()"
+    (change)="onToggleItems()"
+  />
+
+  <div #searchBox class="search-box">
+    <input
+      #searchAuto="appAutocomplete"
+      type="text"
+      [placeholder]="placeholder()"
+      [value]="store().term()"
+      [appAutocomplete]="autocompleteOptions()"
+      [autocompleteAnchor]="searchBox"
+      autocompleteMatchMode="contains"
+      [autocompleteMaxSuggestions]="20"
+      (input)="onSearchInput($any($event.target).value)"
+    />
+    @if (store().term()) {
+      <button
+        type="button"
+        class="clear-btn"
+        i18n-aria-label
+        aria-label="Clear"
+        (click)="onClearSearch(); searchAuto.close()"
+      >
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    } @else {
+      <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
+    }
+  </div>
+
+  <div class="app-icon-group toolbar-actions">
+    @if (actionsTemplate(); as actionsTpl) {
+      <ng-container *ngTemplateOutlet="actionsTpl" />
+    }
+
+    @if (filtersTemplate(); as filtersTpl) {
+      @let activeCount = activeFiltersBadge();
+      <button
+        type="button"
+        class="filter-menu-btn"
+        [class.has-filters]="activeCount > 0"
+        [matMenuTriggerFor]="filterMenu"
+        i18n-aria-label
+        aria-label="Filters"
+      >
+        <mat-icon aria-hidden="true">filter_alt</mat-icon>
+        @if (activeCount > 0) {
+          <span class="filter-badge" aria-hidden="true">{{ activeCount }}</span>
+        }
+      </button>
+
+      <mat-menu
+        #filterMenu="matMenu"
+        class="app-window-menu"
+        xPosition="before"
+        [overlapTrigger]="false"
+      >
+        <div class="menu-header" i18n>Filters</div>
+        <mat-divider />
+        <div class="filters-menu-content" (click)="onMenuContentClick($event)">
+          <ng-container *ngTemplateOutlet="filtersTpl" />
+        </div>
+      </mat-menu>
+    }
+
+    <button
+      type="button"
+      class="toolbar-btn"
+      #scopeTooltip="matTooltip"
+      [class.active]="store().isIntersected()"
+      [attr.aria-pressed]="store().isIntersected()"
+      [attr.aria-label]="intersectionTooltip()"
+      [matTooltip]="intersectionTooltip()"
+      (click)="onToggleIntersection(scopeTooltip)"
+    >
+      <mat-icon aria-hidden="true">join_inner</mat-icon>
+    </button>
+
+    <button
+      type="button"
+      class="toolbar-btn"
+      #sortTooltip="matTooltip"
+      [class.active]="store().sortDirection() !== null"
+      [attr.aria-label]="sortLabel()"
+      [matTooltip]="sortLabel()"
+      (click)="onToggleSort(sortTooltip)"
+    >
+      <mat-icon [svgIcon]="sortIcon()" aria-hidden="true" />
+    </button>
+  </div>
+</div>
+
+<cdk-virtual-scroll-viewport
+  [itemSize]="itemSize()"
+  [minBufferPx]="itemSize() * 5"
+  [maxBufferPx]="itemSize() * 10"
+  class="app-virtual-viewport"
+>
+  @let ctx = itemContext();
+  <div
+    *cdkVirtualFor="let id of store().filteredIds(); trackBy: trackBy()"
+    class="collection-row"
+    [style.height.px]="itemSize()"
+    [class.selected]="store().isSelected(id)"
+    (click)="onToggleItem(id)"
+  >
+    @let selected = store().isSelected(id);
+    <mat-checkbox
+      class="row-checkbox"
+      [checked]="selected"
+      (click)="onCheckboxClick($event)"
+      (change)="onToggleItem(id)"
+    />
+    <div class="row-content">
+      <ng-container
+        *ngTemplateOutlet="
+          itemTemplate();
+          context: { $implicit: id, selected: selected, toggle: ctx.toggle(id) }
+        "
+      />
+    </div>
+  </div>
+</cdk-virtual-scroll-viewport>

@@ -83,55 +83,6 @@ a:not(.mat-mdc-button-base):visited {
 }
 
 /*******************************************************************************
- * Compact datepicker popup overlay styling
- ******************************************************************************/
-
-.cdk-overlay-pane:has(.compact-datepicker-panel) {
-  .compact-datepicker-panel .mat-datepicker-content {
-    width: 248px;
-    height: auto;
-  }
-
-  .compact-datepicker-panel .mat-calendar {
-    width: 248px;
-    height: auto;
-  }
-
-  .compact-datepicker-panel .mat-calendar-header {
-    padding: 4px 8px 2px;
-  }
-
-  .compact-datepicker-panel .mat-calendar-controls {
-    margin: 0;
-  }
-
-  .compact-datepicker-panel .mat-calendar-table-header th {
-    padding: 0 0 4px;
-    font-size: 11px;
-  }
-
-  .compact-datepicker-panel .mat-calendar-table-header-divider {
-    display: none;
-  }
-
-  .compact-datepicker-panel .mat-calendar-body-label {
-    padding: 4px 0 2px;
-    font-size: 11px;
-  }
-
-  .compact-datepicker-panel .mat-calendar-body-cell-content {
-    width: 28px;
-    height: 28px;
-    font-size: 12px;
-    line-height: 28px;
-  }
-
-  .compact-datepicker-panel .mat-calendar-body-cell {
-    height: 30px;
-  }
-}
-
-/*******************************************************************************
  * Global scrollbar styling
  ******************************************************************************/
 
@@ -151,4 +102,422 @@ a:not(.mat-mdc-button-base):visited {
 
 ::-webkit-scrollbar-thumb:hover {
   background-color: var(--mat-sys-outline);
+}
+
+/*******************************************************************************
+ * Brand chrome surface & contrast (top navbar, bottom statusbar, modal headers)
+ ******************************************************************************/
+
+.primary-container-surface {
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+
+  --mat-sys-primary: var(--mat-sys-on-primary-container);
+  --mat-sys-secondary: var(--mat-sys-on-primary-container);
+  --mat-sys-tertiary: var(--mat-sys-on-primary-container);
+  --mat-sys-outline: color-mix(in srgb, var(--mat-sys-on-primary-container) 78%, transparent);
+  --mat-sys-on-surface: var(--mat-sys-on-primary-container);
+  --mat-sys-on-surface-variant: color-mix(
+    in srgb,
+    var(--mat-sys-on-primary-container) 84%,
+    transparent
+  );
+
+  --app-link-color: color-mix(in srgb, var(--mat-sys-on-primary-container) 88%, transparent);
+  --app-link-color-hover: var(--mat-sys-on-primary-container);
+
+  --mdc-text-button-label-text-color: var(--mat-sys-on-primary-container);
+  --mdc-icon-button-icon-color: var(--mat-sys-on-primary-container);
+  --mat-text-button-label-text-color: var(--mat-sys-on-primary-container);
+  --mat-icon-button-icon-color: var(--mat-sys-on-primary-container);
+  --mat-text-button-state-layer-color: var(--mat-sys-on-primary-container);
+  --mat-icon-button-state-layer-color: var(--mat-sys-on-primary-container);
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--mat-sys-on-primary-container);
+  }
+
+  a,
+  a:visited,
+  a:active {
+    color: var(--app-link-color);
+
+    &:hover {
+      color: var(--app-link-color-hover);
+      text-decoration: underline;
+    }
+  }
+
+  .mat-mdc-button,
+  .mat-mdc-icon-button {
+    color: var(--mat-sys-on-primary-container) !important;
+
+    .mdc-button__label,
+    mat-icon {
+      color: inherit !important;
+    }
+  }
+}
+
+/*******************************************************************************
+ * Shared bar chrome, headings, typography & layout utilities
+ ******************************************************************************/
+
+.app-bar-spacer {
+  flex: 1 1 auto;
+}
+
+.app-bar-divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background-color: var(--app-chrome-divider);
+  user-select: none;
+}
+
+.app-icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--app-icon-group-gap, 2px);
+  flex-shrink: 0;
+}
+
+.app-display-title {
+  margin: 0;
+  font-family:
+    'Bahnschrift', 'DIN Alternate', 'Outfit', 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 1.2;
+  user-select: none;
+
+  .title-suffix {
+    font-weight: 400;
+    opacity: 0.82;
+    margin-left: 1px;
+  }
+}
+
+.app-eyebrow-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--mat-sys-on-surface-variant);
+  opacity: 0.85;
+  line-height: 1.1;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.app-section-label {
+  margin: 0 0 6px 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.app-top-shadow {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--app-top-shadow-height, 6px);
+    background: var(
+      --app-top-shadow-gradient,
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.06), transparent)
+    );
+    pointer-events: none;
+    z-index: 3;
+  }
+}
+
+/*******************************************************************************
+ * Cards, headers, chips & header pills/counters
+ ******************************************************************************/
+
+.app-card {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--app-card-border);
+  border-radius: var(--app-radius);
+  overflow: hidden;
+}
+
+.app-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 12px;
+  box-sizing: border-box;
+  background-color: var(--app-panel-header-bg);
+  color: var(--mat-sys-on-surface);
+  border-bottom: 1px solid var(--app-panel-header-border);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.app-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.app-chip {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-card-border);
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+
+  mat-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+    color: var(--app-selection-accent);
+  }
+}
+
+.app-header-pill,
+.app-header-counter {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  flex-shrink: 0;
+  height: 22px;
+  border-radius: var(--app-radius-sm);
+  border: 1px solid var(--app-panel-header-border);
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface-variant);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.app-header-pill {
+  padding: 0 4px 0 6px;
+  color: var(--mat-sys-on-surface);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+
+  &:hover {
+    background-color: var(--mat-sys-surface-container-low);
+    border-color: var(--mat-sys-outline);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--app-selection-accent);
+    outline-offset: 1px;
+  }
+}
+
+.app-header-counter {
+  width: 42px;
+  padding: 0 5px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+
+  mat-icon {
+    flex-shrink: 0;
+    width: 13px;
+    height: 13px;
+    font-size: 13px;
+    line-height: 13px;
+    opacity: 0.85;
+  }
+
+  .counter-value {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/*******************************************************************************
+ * Shared lists, virtual viewports, menu rows & async image frames
+ ******************************************************************************/
+
+.app-selectable-row {
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+
+  &:hover {
+    background-color: var(--mat-sys-surface-container-low);
+  }
+
+  &.selected {
+    background-color: var(--app-selection-bg);
+    color: var(--app-selection-fg);
+
+    &:hover {
+      background-color: var(--app-selection-bg-hover);
+    }
+  }
+}
+
+.app-virtual-viewport {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+
+  .cdk-virtual-scroll-content-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+.app-menu-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.app-menu-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-menu-check {
+  font-size: 16px !important;
+  width: 16px !important;
+  height: 16px !important;
+  margin: 0 !important;
+  flex-shrink: 0;
+}
+
+.active-menu-item {
+  background-color: var(--app-selection-bg);
+  color: var(--app-selection-fg);
+  font-weight: 600;
+
+  mat-icon {
+    color: var(--app-selection-accent);
+  }
+}
+
+.btn-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.btn-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &.is-loading {
+    opacity: 0;
+  }
+}
+
+.app-image-frame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  overflow: hidden;
+
+  .frame-img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 180ms ease;
+
+    &.loaded {
+      opacity: 1;
+    }
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      var(--app-skeleton-base, var(--mat-sys-surface-container-high)) 25%,
+      var(--app-skeleton-highlight, var(--mat-sys-surface-container-highest)) 50%,
+      var(--app-skeleton-base, var(--mat-sys-surface-container-high)) 75%
+    );
+    background-size: 200% 100%;
+    animation: app-skeleton-shimmer 1.3s ease-in-out infinite;
+    transition: opacity 180ms ease;
+    pointer-events: none;
+  }
+
+  &:has(img.loaded)::after {
+    opacity: 0;
+    animation: none;
+  }
+}
+
+@keyframes app-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }

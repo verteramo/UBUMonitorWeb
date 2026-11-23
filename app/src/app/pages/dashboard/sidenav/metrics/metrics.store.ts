@@ -7,12 +7,12 @@
 import { computed, inject } from '@angular/core';
 import { withStorage } from '@core/stores/features/storage.feature';
 import {
-  patchState,
-  signalStore,
-  withComputed,
-  withMethods,
-  withProps,
-  withState,
+    patchState,
+    signalStore,
+    withComputed,
+    withMethods,
+    withProps,
+    withState,
 } from '@ngrx/signals';
 import { ActivitiesStore } from '@pages/dashboard/sidenav/metrics/tabs/activities-metric.component';
 import { ComponentsStore } from '@pages/dashboard/sidenav/metrics/tabs/components-metric.component';
@@ -61,12 +61,12 @@ export const MetricsStore = signalStore(
       () => METRICS_CATEGORIES.find((cat) => cat.id === category()) ?? METRICS_CATEGORIES[0],
     ),
     selectionSets: computed<Record<MetricsCategory, Set<MetricId>>>(() => ({
-      components: collections.components.selectionIdsSet(),
-      events: collections.events.selectionIdsSet(),
-      sections: collections.sections.selectionIdsSet(),
-      modules: collections.modules.selectionIdsSet(),
-      grades: collections.grades.selectionIdsSet(),
-      activities: collections.activities.selectionIdsSet(),
+      components: collections.components.selectedIdsSet(),
+      events: collections.events.selectedIdsSet(),
+      sections: collections.sections.selectedIdsSet(),
+      modules: collections.modules.selectedIdsSet(),
+      grades: collections.grades.selectedIdsSet(),
+      activities: collections.activities.selectedIdsSet(),
     })),
     hasAnySelection: computed(() =>
       Object.values(collections).some((col) => col.selectedIds().length > 0),

@@ -21,7 +21,7 @@
         matIconButton
         type="button"
         [disabled]="store.courses.isLoading()"
-        (click)="store.refresh()"
+        (click)="onRefresh()"
         matTooltip="Refresh"
         i18n-matTooltip
         i18n-aria-label
@@ -32,7 +32,7 @@
       <button
         matIconButton
         type="button"
-        (click)="session.logout()"
+        (click)="onLogout()"
         matTooltip="Logout"
         i18n-matTooltip
         i18n-aria-label
@@ -68,15 +68,15 @@
           aria-label="Filter by"
         >
           @for (option of classificationOptions; track option) {
-            @let active = isClassificationActive(option);
+            @let isActive = isClassificationActive(option);
             <button
               type="button"
               class="classification-toggle"
-              [class.active]="active"
-              [attr.aria-pressed]="active"
+              [class.active]="isActive"
+              [attr.aria-pressed]="isActive"
               [matTooltip]="classifications.get(option) ?? ''"
               [attr.aria-label]="classifications.get(option) ?? ''"
-              (click)="store.toggleClassification(option)"
+              (click)="onToggleClassification(option)"
             >
               <mat-icon aria-hidden="true">{{ classificationIcons[option] }}</mat-icon>
             </button>
@@ -104,7 +104,7 @@
               i18n-matTooltip
               i18n-aria-label
               aria-label="Clear search"
-              (click)="store.clearTerm()"
+              (click)="onClearTerm()"
             >
               <mat-icon aria-hidden="true">close</mat-icon>
             </button>
@@ -126,7 +126,7 @@
             [matDatepicker]="startPicker"
             [max]="store.model().endDate"
             [value]="store.model().startDate"
-            (dateChange)="store.setStartDate($event.value)"
+            (dateChange)="onStartDateChange($event.value)"
           />
           <mat-datepicker-toggle matIconSuffix [for]="startPicker" />
           <mat-datepicker #startPicker panelClass="compact-datepicker-panel" />
@@ -143,7 +143,7 @@
             [matDatepicker]="endPicker"
             [min]="store.model().startDate"
             [value]="store.model().endDate"
-            (dateChange)="store.setEndDate($event.value)"
+            (dateChange)="onEndDateChange($event.value)"
           />
           <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
           <mat-datepicker #endPicker panelClass="compact-datepicker-panel" />
@@ -177,7 +177,7 @@
           [matSortActive]="store.model().sort.active"
           [matSortDirection]="store.model().sort.direction"
           [dataSource]="isLoading ? [] : store.filteredCourses()"
-          (matSortChange)="store.setSort($event)"
+          (matSortChange)="onSortChange($event)"
         >
           <!-- Radio selection column -->
           <ng-container matColumnDef="select">
@@ -187,7 +187,7 @@
                 [value]="course.id"
                 [checked]="store.model().courseId === course.id"
                 (click)="$event.stopPropagation()"
-                (change)="store.setCourseId(course.id)"
+                (change)="onSelectCourse(course.id)"
               />
             </td>
           </ng-container>
@@ -292,7 +292,7 @@
             *matRowDef="let row; columns: columns"
             class="clickable-row"
             [class.selected-row]="store.model().courseId === row.id"
-            (click)="store.setCourseId(row.id)"
+            (click)="onSelectCourse(row.id)"
           ></tr>
         </table>
 
@@ -341,7 +341,7 @@
           <mat-label i18n>Saved state</mat-label>
           <mat-select
             [value]="selectedSnapshotId()"
-            (selectionChange)="selectedSnapshotId.set($event.value)"
+            (selectionChange)="onSnapshotChange($event.value)"
             disabled
           >
             <mat-option [value]="null" i18n>Live (Moodle)</mat-option>

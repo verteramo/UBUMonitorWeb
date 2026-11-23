@@ -14,7 +14,7 @@ import {
   FilterableCollectionComponent,
   FilterableFiltersDirective,
   FilterableItemDirective,
-} from '@shared/components/filterable-collection.component';
+} from '@shared/components/filterable-collection/filterable-collection.component';
 
 type EventsFilters = {
   components: string[];
@@ -56,12 +56,7 @@ export const EventsStore = signalStore(
   ],
   styleUrl: '../metric-tab.scss',
   template: `
-    <app-filterable-collection
-      [store]="store"
-      [itemSize]="44"
-      i18n-placeholder
-      placeholder="Filter events..."
-    >
+    <app-filterable-collection [store]="store" [itemSize]="44">
       <ng-template filterableFilters>
         @if (dataset.components().length > 0) {
           <div class="filter-field">
@@ -71,7 +66,7 @@ export const EventsStore = signalStore(
               i18n-placeholder
               placeholder="All components"
               [value]="store.components()"
-              (selectionChange)="store.setComponents($event.value)"
+              (selectionChange)="onComponentsChange($event.value)"
             >
               @for (component of dataset.components(); track component) {
                 <mat-option [value]="component">{{ component }}</mat-option>
@@ -85,7 +80,7 @@ export const EventsStore = signalStore(
           type="button"
           class="clear-filters-btn"
           [disabled]="store.activeFiltersCount() === 0 && !store.term()"
-          (click)="store.cleanFilters()"
+          (click)="onCleanFilters()"
           i18n
         >
           Clear filters
@@ -110,4 +105,20 @@ export const EventsStore = signalStore(
 export class EventsMetricComponent {
   protected readonly store = inject(EventsStore);
   protected readonly dataset = inject(DatasetStore);
+
+  /**
+   * Updates the selected component filter criteria.
+   *
+   * @param components Selected component identifiers.
+   */
+  protected onComponentsChange(components: string[]): void {
+    this.store.setComponents(components);
+  }
+
+  /**
+   * Resets active component and search filters.
+   */
+  protected onCleanFilters(): void {
+    this.store.cleanFilters();
+  }
 }

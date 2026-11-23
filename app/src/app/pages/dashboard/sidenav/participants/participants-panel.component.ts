@@ -4,20 +4,20 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, computed, inject, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, model } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { Participant } from '@core/models/participant';
 import { DatasetStore } from '@core/stores/dataset.store';
-import { PreferencesStore } from '@core/stores/preferences.store';
+import { StorageStore } from '@core/stores/storage.store';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel.component';
 import {
   FilterableCollectionComponent,
   FilterableFiltersDirective,
   FilterableItemDirective,
-} from '@shared/components/filterable-collection.component';
+} from '@shared/components/filterable-collection/filterable-collection.component';
+import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.component';
 import { ParticipantItemComponent } from './participant-item.component';
 import { ParticipantProfileComponent } from './participant-profile.component';
 import { ParticipantsStore } from './participants.store';
@@ -29,9 +29,9 @@ import { ParticipantsStore } from './participants.store';
   selector: 'app-participants-panel',
   imports: [
     ExpansionPanelComponent,
+    PanelCountBadgeComponent,
     MatSelectModule,
     MatButtonModule,
-    MatIconModule,
     ParticipantItemComponent,
     FilterableCollectionComponent,
     FilterableItemDirective,
@@ -48,51 +48,6 @@ import { ParticipantsStore } from './participants.store';
       flex: 1;
       min-height: 0;
       overflow: hidden;
-    }
-
-    .panel-count-badge {
-      box-sizing: border-box;
-      display: grid;
-      grid-template-columns: 44px 1px 44px;
-      align-items: center;
-      height: 22px;
-      border-radius: var(--app-radius-sm);
-      border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
-      background-color: color-mix(
-        in srgb,
-        var(--mat-sys-surface-container-lowest) 65%,
-        transparent
-      );
-      font-size: 11px;
-      font-weight: 500;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-      user-select: none;
-      flex-shrink: 0;
-    }
-
-    .badge-divider {
-      width: 1px;
-      height: 12px;
-      background-color: color-mix(in srgb, var(--mat-sys-on-surface-variant) 18%, transparent);
-    }
-
-    .badge-segment {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 4px;
-      height: 100%;
-      padding: 0 6px;
-      color: var(--mat-sys-on-surface-variant);
-
-      mat-icon {
-        width: 13px;
-        height: 13px;
-        font-size: 13px;
-        line-height: 13px;
-        flex-shrink: 0;
-      }
     }
 
     .filter-field {
@@ -158,17 +113,12 @@ import { ParticipantsStore } from './participants.store';
       [(expanded)]="expanded"
       [loading]="dataset.isLoading()"
     >
-      <div headerExtra class="panel-count-badge" [attr.aria-label]="countsLabel()">
-        <span class="badge-segment">
-          <span>{{ visibleCount() }}</span>
-          <mat-icon aria-hidden="true">visibility</mat-icon>
-        </span>
-        <span class="badge-divider" aria-hidden="true"></span>
-        <span class="badge-segment">
-          <span>{{ selectedCount() }}</span>
-          <mat-icon aria-hidden="true">check_box</mat-icon>
-        </span>
-      </div>
+      <app-panel-count-badge
+        headerExtra
+        [filteredCount]="participantsStore.filteredIdsSet().size"
+        [selectedCount]="participantsStore.intersectedIdsSet().size"
+        [isIntersected]="participantsStore.isIntersected()"
+      />
 
       <main>
         <app-filterable-collection [store]="participantsStore" [itemSize]="52">
@@ -181,7 +131,7 @@ import { ParticipantsStore } from './participants.store';
                   i18n-placeholder
                   placeholder="All roles"
                   [value]="participantsStore.roles()"
-                  (selectionChange)="participantsStore.setRoles($event.value)"
+                  (selectionChange)="onRolesChange($event.value)"
                 >
                   @for (role of dataset.roles(); track role) {
                     <mat-option [value]="role">{{ role }}</mat-option>
@@ -198,7 +148,7 @@ import { ParticipantsStore } from './participants.store';
                   i18n-placeholder
                   placeholder="All groups"
                   [value]="participantsStore.groups()"
-                  (selectionChange)="participantsStore.setGroups($event.value)"
+                  (selectionChange)="onGroupsChange($event.value)"
                 >
                   @for (group of dataset.groups(); track group) {
                     <mat-option [value]="group">{{ group }}</mat-option>
@@ -212,7 +162,7 @@ import { ParticipantsStore } from './participants.store';
               type="button"
               class="clear-filters-btn"
               [disabled]="participantsStore.activeFiltersCount() === 0 && !participantsStore.term()"
-              (click)="participantsStore.cleanFilters()"
+              (click)="onCleanFilters()"
               i18n
             >
               Clear filters
@@ -224,8 +174,8 @@ import { ParticipantsStore } from './participants.store';
               <app-participant-item
                 [participant]="participant"
                 [selected]="selected"
-                [colorConfig]="preferencesStore.activeStore().lastActivityColorConfig()"
-                (openProfile)="openProfile($event)"
+                [colorConfig]="storageStore.activeStore().lastActivityColorConfig()"
+                (openProfile)="onOpenProfile($event)"
               />
             }
           </ng-template>
@@ -239,23 +189,42 @@ export class ParticipantsPanelComponent {
   private readonly dialog = inject(MatDialog);
   protected readonly dataset = inject(DatasetStore);
   protected readonly participantsStore = inject(ParticipantsStore);
-  protected readonly preferencesStore = inject(PreferencesStore);
+  protected readonly storageStore = inject(StorageStore);
 
   /** Indicates whether the side panel is expanded or collapsed. */
   readonly expanded = model.required<boolean>();
 
-  protected readonly visibleCount = computed(() => this.participantsStore.filteredIds().length);
-  protected readonly selectedCount = computed(() => this.participantsStore.selectedIds().length);
-  protected readonly countsLabel = computed(
-    () => $localize`Visible: ${this.visibleCount()} · Selected: ${this.selectedCount()}`,
-  );
+  /**
+   * Updates the active role filter values.
+   *
+   * @param roles Selected role identifiers.
+   */
+  protected onRolesChange(roles: string[]): void {
+    this.participantsStore.setRoles(roles);
+  }
+
+  /**
+   * Updates the active group filter values.
+   *
+   * @param groups Selected group identifiers.
+   */
+  protected onGroupsChange(groups: string[]): void {
+    this.participantsStore.setGroups(groups);
+  }
+
+  /**
+   * Resets all participant domain filters and search term.
+   */
+  protected onCleanFilters(): void {
+    this.participantsStore.cleanFilters();
+  }
 
   /**
    * Opens the detailed profile dialog for the selected participant.
    *
    * @param participant Target participant record.
    */
-  protected openProfile(participant: Participant): void {
+  protected onOpenProfile(participant: Participant): void {
     this.dialog.open(ParticipantProfileComponent, {
       data: participant,
       width: '700px',

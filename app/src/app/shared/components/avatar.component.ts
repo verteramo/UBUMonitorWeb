@@ -35,7 +35,7 @@ export type AvatarData = {
   selector: 'app-avatar',
   host: {
     class: 'app-image-frame',
-    '[class.square]': 'square()',
+    '[class.square]': 'isSquare()',
     '[style.width.px]': 'size()',
     '[style.height.px]': 'size()',
   },
@@ -62,10 +62,10 @@ export type AvatarData = {
   template: `
     <img
       class="frame-img"
-      [class.loaded]="loaded()"
+      [class.loaded]="isLoaded()"
       [src]="resolvedSrc()"
       [alt]="data().fullName"
-      (load)="loaded.set(true)"
+      (load)="onLoad()"
       (error)="onError()"
     />
   `,
@@ -85,7 +85,7 @@ export class AvatarComponent {
   /**
    * Renders the avatar with a rounded-square frame instead of a circle when `true`.
    */
-  readonly square = input(false, { transform: booleanAttribute });
+  readonly isSquare = input(false, { alias: 'square', transform: booleanAttribute });
 
   /**
    * Resolved initial image URL from {@link data}, defaulting to {@link DEFAULT_USER_AVATAR}.
@@ -103,10 +103,17 @@ export class AvatarComponent {
   /**
    * Tracks whether the current {@link resolvedSrc} has finished loading.
    */
-  protected readonly loaded = linkedSignal({
+  protected readonly isLoaded = linkedSignal({
     source: () => this.resolvedSrc(),
     computation: () => false,
   });
+
+  /**
+   * Handles successful image load.
+   */
+  protected onLoad(): void {
+    this.isLoaded.set(true);
+  }
 
   /**
    * Switches to {@link DEFAULT_USER_AVATAR} when the remote profile picture fails to load.
@@ -115,7 +122,7 @@ export class AvatarComponent {
     if (this.resolvedSrc() !== DEFAULT_USER_AVATAR) {
       this.resolvedSrc.set(DEFAULT_USER_AVATAR);
     } else {
-      this.loaded.set(true);
+      this.isLoaded.set(true);
     }
   }
 }

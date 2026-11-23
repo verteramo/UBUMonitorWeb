@@ -6,12 +6,13 @@
 
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { PaletteOptions, Theme } from '@core/stores/features/styling.feature';
-import { PreferencesStore } from '@core/stores/preferences.store';
-import { MenuComponent } from '@shared/components/menu.component';
+import { StorageStore } from '@core/stores/storage.store';
+import { Palette } from '@core/utils/styling.util';
 
 /**
  * Combined component to toggle application visual theme and select color palette
@@ -19,7 +20,7 @@ import { MenuComponent } from '@shared/components/menu.component';
  */
 @Component({
   selector: 'app-appearance-toggle',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, MenuComponent],
+  imports: [MatButtonModule, MatDividerModule, MatIconModule, MatMenuModule, MatTooltipModule],
   styles: `
     :host {
       display: flex;
@@ -41,14 +42,14 @@ import { MenuComponent } from '@shared/components/menu.component';
     }
   `,
   template: `
-    @let activePrefs = preferencesStore.activeStore();
+    @let activePrefs = storageStore.activeStore();
 
     <!-- Palette selector -->
     <button
       #paletteTrigger="matMenuTrigger"
       mat-icon-button
       type="button"
-      [matMenuTriggerFor]="paletteMenu.menu()"
+      [matMenuTriggerFor]="paletteMenu"
       i18n-matTooltip
       matTooltip="Color palette"
       [matTooltipDisabled]="paletteTrigger.menuOpen"
@@ -58,14 +59,17 @@ import { MenuComponent } from '@shared/components/menu.component';
       <mat-icon aria-hidden="true">palette</mat-icon>
     </button>
 
-    <app-menu #paletteMenu i18n-title title="Color palette">
+    <mat-menu #paletteMenu="matMenu" class="app-window-menu" [overlapTrigger]="false">
+      <div class="menu-header" i18n>Color palette</div>
+      <mat-divider />
+
       @for (option of paletteOptions; track option.id) {
         <button
           mat-menu-item
           role="menuitemradio"
           [attr.aria-checked]="activePrefs.palette() === option.id"
           [class.active-menu-item]="activePrefs.palette() === option.id"
-          (click)="activePrefs.setPalette(option.id)"
+          (click)="onSelectPalette(option.id)"
         >
           <span class="app-menu-item-row">
             <span class="app-menu-item-left">
@@ -82,7 +86,7 @@ import { MenuComponent } from '@shared/components/menu.component';
           </span>
         </button>
       }
-    </app-menu>
+    </mat-menu>
 
     <!-- Theme cycle trigger (system / light / dark) -->
     <button
@@ -99,7 +103,7 @@ import { MenuComponent } from '@shared/components/menu.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StylingComponent {
-  protected readonly preferencesStore = inject(PreferencesStore);
+  protected readonly storageStore = inject(StorageStore);
   protected readonly paletteOptions = PaletteOptions;
 
   protected readonly themeIcons: Record<Theme, string> = {
@@ -112,7 +116,7 @@ export class StylingComponent {
    * Localized accessible label and tooltip describing the next theme in the cycle.
    */
   protected readonly nextThemeLabel = computed(() => {
-    switch (this.preferencesStore.activeStore().nextTheme()) {
+    switch (this.storageStore.activeStore().nextTheme()) {
       case 'light':
         return $localize`Switch to light mode`;
       case 'dark':
@@ -128,7 +132,16 @@ export class StylingComponent {
    * @param tooltip Reference to the button's Material tooltip directive.
    */
   protected onToggleTheme(tooltip: MatTooltip): void {
-    this.preferencesStore.activeStore().toggleTheme();
+    this.storageStore.activeStore().toggleTheme();
     queueMicrotask(() => tooltip.show(0));
+  }
+
+  /**
+   * Updates the selected application color palette.
+   *
+   * @param paletteId Selected color palette identifier.
+   */
+  protected onSelectPalette(paletteId: Palette): void {
+    this.storageStore.activeStore().setPalette(paletteId);
   }
 }

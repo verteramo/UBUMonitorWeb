@@ -7,6 +7,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Participant } from '@core/models/participant';
 import { AvatarComponent } from '@shared/components/avatar.component';
 import { BadgeComponent } from '@shared/components/badge.component';
@@ -21,6 +22,7 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
   imports: [
     ModalWindowComponent,
     MatIconModule,
+    MatTooltipModule,
     TimestampComponent,
     AvatarComponent,
     BadgeComponent,
@@ -306,7 +308,7 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
           @for (course of participant.courses; track $index) {
             <div class="course-row">
               <mat-icon>book</mat-icon>
-              <span [title]="course">{{ course }}</span>
+              <span [matTooltip]="course">{{ course }}</span>
             </div>
           } @empty {
             <div class="courses-empty" i18n>No enrollments</div>

@@ -13,7 +13,7 @@ import {
   Renderer2,
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { PreferencesStore } from '@core/stores/preferences.store';
+import { StorageStore } from '@core/stores/storage.store';
 
 /**
  * Root application component managing the router outlet and active theme and palette attributes.
@@ -29,7 +29,7 @@ import { PreferencesStore } from '@core/stores/preferences.store';
 export class App {
   private readonly document = inject(DOCUMENT);
   private readonly renderer = inject(Renderer2);
-  private readonly preferencesStore = inject(PreferencesStore);
+  private readonly storageStore = inject(StorageStore);
 
   constructor() {
     effect(() => {
@@ -37,7 +37,7 @@ export class App {
       this.renderer.removeClass(element, 'light');
       this.renderer.removeClass(element, 'dark');
 
-      const theme = this.preferencesStore.activeStore().theme();
+      const theme = this.storageStore.activeStore().theme();
       if (theme !== 'system') {
         this.renderer.addClass(element, theme);
       }
@@ -48,7 +48,7 @@ export class App {
       this.renderer.setAttribute(
         element,
         'data-palette',
-        this.preferencesStore.activeStore().palette(),
+        this.storageStore.activeStore().palette(),
       );
     });
   }

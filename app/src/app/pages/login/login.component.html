@@ -45,17 +45,17 @@
 </ng-template>
 
 <!-- Reusable card header keeping logo position identical across all steps -->
-<ng-template #cardHeader let-logo="logo" let-alt="alt" let-title="title" let-showInfo="showInfo">
-  @if (showInfo) {
+<ng-template #cardHeader let-logo="logo" let-alt="alt" let-title="title" let-isShowInfo="isShowInfo">
+  @if (isShowInfo) {
     <button
       matIconButton
       type="button"
       class="instructions-corner-btn"
-      i18n-title
-      title="Login instructions"
+      matTooltip="Login instructions"
+      i18n-matTooltip
       i18n-aria-label
       aria-label="Login instructions"
-      (click)="openLoginInstructions()"
+      (click)="onOpenLoginInstructions()"
     >
       <mat-icon>info</mat-icon>
     </button>
@@ -89,19 +89,30 @@
     />
 
     <div class="form-content">
-      <mat-form-field>
+      <mat-form-field #siteField>
         <mat-label i18n>Site</mat-label>
         <input
-          #siteTrigger="matAutocompleteTrigger"
+          #siteAuto="appAutocomplete"
           matInput
           type="text"
           autocomplete="url"
-          [matAutocomplete]="siteAuto"
           [formField]="loginForm.site"
-          (input)="showAllSites.set(false)"
+          [appAutocomplete]="store.savedSites()"
+          [autocompleteAnchor]="
+            siteField._elementRef.nativeElement.querySelector('.mat-mdc-text-field-wrapper')
+          "
+          [autocompleteOffsetY]="0"
+          autocompletePanelClass="mat-field-autocomplete-panel"
+          autocompleteMatchMode="prefix"
+          [autocompleteNormalize]="normalizeSiteQuery"
         />
-        @if (store.insecure()) {
-          <mat-icon matIconSuffix class="warning-icon" i18n-title title="Insecure connection">
+        @if (store.isInsecure()) {
+          <mat-icon
+            matIconSuffix
+            class="warning-icon"
+            matTooltip="Insecure connection"
+            i18n-matTooltip
+          >
             warning
           </mat-icon>
         }
@@ -113,18 +124,14 @@
             tabindex="-1"
             i18n-aria-label
             aria-label="Show saved sites"
-            (click)="toggleDropdown($event, siteTrigger, showAllSites)"
+            (mousedown)="$event.preventDefault()"
+            (click)="siteAuto.toggleAll($event)"
           >
-            <mat-icon class="dropdown-arrow" [class.open]="siteTrigger.panelOpen">
+            <mat-icon class="dropdown-arrow" [class.open]="siteAuto.isPanelOpen()">
               arrow_drop_down
             </mat-icon>
           </button>
         }
-        <mat-autocomplete #siteAuto="matAutocomplete" (closed)="showAllSites.set(false)">
-          @for (site of showAllSites() ? store.savedSites() : store.filteredSites(); track site) {
-            <mat-option [value]="site">{{ site }}</mat-option>
-          }
-        </mat-autocomplete>
         @if (loginForm.site().invalid() && loginForm.site().touched()) {
           <mat-error>{{ loginForm.site().errors()[0]?.message }}</mat-error>
         }
@@ -136,13 +143,23 @@
           <button
             matIconButton
             type="button"
-            (click)="store.restoreSite()"
-            i18n-title
-            title="Restore"
+            (click)="onRestoreSite()"
+            matTooltip="Restore"
+            i18n-matTooltip
+            i18n-aria-label
+            aria-label="Restore"
           >
             <mat-icon>settings_backup_restore</mat-icon>
           </button>
-          <button matIconButton type="button" (click)="store.cleanSite()" i18n-title title="Clean">
+          <button
+            matIconButton
+            type="button"
+            (click)="onCleanSite()"
+            matTooltip="Clean"
+            i18n-matTooltip
+            i18n-aria-label
+            aria-label="Clean"
+          >
             <mat-icon>cleaning_services</mat-icon>
           </button>
         </div>
@@ -154,8 +171,8 @@
         <button
           mat-button
           type="button"
-          [disabled]="!loginForm.site().valid() || store.loading()"
-          (click)="previewSiteMaintenance()"
+          [disabled]="!loginForm.site().valid() || store.isLoading()"
+          (click)="onPreviewSiteMaintenance()"
         >
           Preview maintenance
         </button>
@@ -165,11 +182,11 @@
         color="primary"
         type="submit"
         class="primary-submit-btn"
-        [disabled]="!loginForm.site().valid() || store.loading()"
+        [disabled]="!loginForm.site().valid() || store.isLoading()"
       >
         <span class="btn-inner">
-          <span class="btn-label" [class.is-loading]="store.loading()" i18n>Continue</span>
-          @if (store.loading()) {
+          <span class="btn-label" [class.is-loading]="store.isLoading()" i18n>Continue</span>
+          @if (store.isLoading()) {
             <mat-progress-spinner class="btn-spinner" diameter="18" mode="indeterminate" />
           }
         </span>
@@ -191,16 +208,21 @@
     />
 
     <div class="form-content">
-      <mat-form-field>
+      <mat-form-field #userField>
         <mat-label i18n>User</mat-label>
         <input
-          #userTrigger="matAutocompleteTrigger"
+          #userAuto="appAutocomplete"
           matInput
           type="text"
           autocomplete="username"
-          [matAutocomplete]="userAuto"
           [formField]="loginForm.username"
-          (input)="showAllUsernames.set(false)"
+          [appAutocomplete]="store.savedUsernames()"
+          [autocompleteAnchor]="
+            userField._elementRef.nativeElement.querySelector('.mat-mdc-text-field-wrapper')
+          "
+          [autocompleteOffsetY]="0"
+          autocompletePanelClass="mat-field-autocomplete-panel"
+          autocompleteMatchMode="prefix"
         />
         @if (store.savedUsernames().length > 0) {
           <button
@@ -210,21 +232,14 @@
             tabindex="-1"
             i18n-aria-label
             aria-label="Show saved users"
-            (click)="toggleDropdown($event, userTrigger, showAllUsernames)"
+            (mousedown)="$event.preventDefault()"
+            (click)="userAuto.toggleAll($event)"
           >
-            <mat-icon class="dropdown-arrow" [class.open]="userTrigger.panelOpen">
+            <mat-icon class="dropdown-arrow" [class.open]="userAuto.isPanelOpen()">
               arrow_drop_down
             </mat-icon>
           </button>
         }
-        <mat-autocomplete #userAuto="matAutocomplete" (closed)="showAllUsernames.set(false)">
-          @for (
-            username of showAllUsernames() ? store.savedUsernames() : store.filteredUsernames();
-            track username
-          ) {
-            <mat-option [value]="username">{{ username }}</mat-option>
-          }
-        </mat-autocomplete>
         @if (loginForm.username().invalid() && loginForm.username().touched()) {
           <mat-error>{{ loginForm.username().errors()[0]?.message }}</mat-error>
         }
@@ -235,19 +250,20 @@
         <input
           matInput
           autocomplete="current-password"
-          [type]="passwordVisible() ? 'text' : 'password'"
+          [type]="isPasswordVisible() ? 'text' : 'password'"
           [formField]="loginForm.password"
         />
         <button
           matSuffix
           matIconButton
           type="button"
-          (click)="passwordVisible.update((visible) => !visible)"
+          (click)="onTogglePasswordVisibility()"
+          [matTooltip]="passwordToggleLabel()"
           [attr.aria-label]="passwordToggleLabel()"
-          [attr.aria-pressed]="passwordVisible()"
+          [attr.aria-pressed]="isPasswordVisible()"
         >
-          <mat-icon [attr.title]="passwordToggleLabel()">
-            {{ passwordVisible() ? 'visibility_off' : 'visibility' }}
+          <mat-icon>
+            {{ isPasswordVisible() ? 'visibility_off' : 'visibility' }}
           </mat-icon>
         </button>
         @if (loginForm.password().invalid() && loginForm.password().touched()) {
@@ -261,18 +277,22 @@
           <button
             matIconButton
             type="button"
-            (click)="store.restoreUsername()"
-            i18n-title
-            title="Restore"
+            (click)="onRestoreUsername()"
+            matTooltip="Restore"
+            i18n-matTooltip
+            i18n-aria-label
+            aria-label="Restore"
           >
             <mat-icon>settings_backup_restore</mat-icon>
           </button>
           <button
             matIconButton
             type="button"
-            (click)="store.cleanUsername()"
-            i18n-title
-            title="Clean"
+            (click)="onCleanUsername()"
+            matTooltip="Clean"
+            i18n-matTooltip
+            i18n-aria-label
+            aria-label="Clean"
           >
             <mat-icon>cleaning_services</mat-icon>
           </button>
@@ -281,7 +301,7 @@
     </div>
 
     <nav class="form-actions">
-      <button mat-button type="button" [disabled]="store.loading()" (click)="onStepBack()" i18n>
+      <button mat-button type="button" [disabled]="store.isLoading()" (click)="onStepBack()" i18n>
         Back
       </button>
       <button
@@ -290,12 +310,12 @@
         type="submit"
         class="primary-submit-btn"
         [disabled]="
-          !loginForm.username().valid() || !loginForm.password().valid() || store.loading()
+          !loginForm.username().valid() || !loginForm.password().valid() || store.isLoading()
         "
       >
         <span class="btn-inner">
-          <span class="btn-label" [class.is-loading]="store.loading()" i18n>Connect</span>
-          @if (store.loading()) {
+          <span class="btn-label" [class.is-loading]="store.isLoading()" i18n>Connect</span>
+          @if (store.isLoading()) {
             <mat-progress-spinner class="btn-spinner" diameter="18" mode="indeterminate" />
           }
         </span>
@@ -320,7 +340,7 @@
       <div class="form-content">
         <div class="conflict-alert">
           <p i18n>Logging out of the Moodle website is required to regenerate the token.</p>
-          <button mat-stroked-button color="warn" type="button" (click)="redirectToLogout()">
+          <button mat-stroked-button color="warn" type="button" (click)="onRedirectToLogout()">
             Log out of Moodle <mat-icon>logout</mat-icon>
           </button>
         </div>
@@ -328,7 +348,7 @@
     }
 
     <nav class="form-actions">
-      <button mat-button type="button" [disabled]="store.loading()" (click)="onStepBack()" i18n>
+      <button mat-button type="button" [disabled]="store.isLoading()" (click)="onStepBack()" i18n>
         Back
       </button>
       <button
@@ -336,14 +356,14 @@
         color="primary"
         type="submit"
         class="primary-submit-btn"
-        [disabled]="store.loading()"
+        [disabled]="store.isLoading()"
       >
         <span class="btn-inner">
-          <span class="btn-label" [class.is-loading]="store.loading()">
+          <span class="btn-label" [class.is-loading]="store.isLoading()">
             <span i18n>SSO Access</span>
             <mat-icon>open_in_new</mat-icon>
           </span>
-          @if (store.loading()) {
+          @if (store.isLoading()) {
             <mat-progress-spinner class="btn-spinner" diameter="18" mode="indeterminate" />
           }
         </span>

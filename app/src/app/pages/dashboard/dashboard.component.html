@@ -7,22 +7,23 @@
 <header>
   <app-navbar
     [user]="session.currentUser()"
-    [sidebarOpen]="store.sidenavOpened()"
-    (changeCourse)="session.clearCourse()"
-    (logout)="session.logout()"
-    (toggleSidebar)="drawer.toggle()"
+    [sidebarOpen]="store.isSidenavOpened()"
+    (changeCourse)="onChangeCourse()"
+    (logout)="onLogout()"
+    (toggleSidebar)="onToggleSidebar()"
     (openPreferences)="onOpenPreferences()"
-    (save)="save()"
+    (save)="onSave()"
   />
 </header>
 
-<main>
+<main (window:keydown)="onKeyDown($event)">
   <mat-sidenav-container autosize>
     <mat-sidenav
       #drawer
       mode="side"
-      [opened]="store.sidenavOpened()"
-      (openedChange)="store.setSidenavOpened($event)"
+      [disableClose]="true"
+      [opened]="store.isSidenavOpened()"
+      (openedChange)="onSidenavOpenedChange($event)"
     >
       <mat-accordion [multi]="true">
         @if (store.isPanelVisible('participants')) {
