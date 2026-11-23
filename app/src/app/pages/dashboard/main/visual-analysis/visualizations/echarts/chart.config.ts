@@ -10,19 +10,6 @@ import { ThemeOption } from 'ngx-echarts';
 /** Public ECharts cartesian axis option type compatible with both `xAxis` and `yAxis`. */
 export type CartesianAxisOption = echarts.XAXisComponentOption & echarts.YAXisComponentOption;
 
-/** Single named data series aligned with a shared category axis. */
-export type ChartSeries = {
-  id: string | number;
-  name: string;
-  data: number[];
-};
-
-/** Two-dimensional dataset (`categories × series`) consumed by categorical charts. */
-export type CategoricalSeriesDataset = {
-  categories: string[];
-  series: ChartSeries[];
-};
-
 export type LegendPosition = 'top' | 'bottom' | 'left' | 'right';
 
 export type ChartColorPalette = {
@@ -283,13 +270,13 @@ export function resolveValueAxis(config: {
   };
 }
 
-export interface ChartGridConfig {
+export type ChartGridConfig = {
   legendPosition: LegendPosition;
   showLegend: boolean;
   showAxisTitles: boolean;
   hasTitle?: boolean;
   extraLegendSpace?: number;
-}
+};
 
 const VERTICAL_LEGEND_SPACE = 200;
 
@@ -307,8 +294,6 @@ export function resolveChartGrid({
 }: ChartGridConfig): echarts.GridComponentOption {
   const top = hasTitle ? 32 : 8;
   const side = 8;
-  // `containLabel: true` accounts for axis labels, while axis names sit ~16px beyond labels
-  // plus ~16px text height, requiring >=38px clearance so titles never clip at the bottom/left.
   const left = showAxisTitles ? 42 : side;
   const bottom = showAxisTitles ? 40 : 8;
 

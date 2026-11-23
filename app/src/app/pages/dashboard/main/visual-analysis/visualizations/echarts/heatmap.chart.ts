@@ -6,9 +6,9 @@
 
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import * as echarts from 'echarts';
+import { CategoricalSeriesDataset } from '../../data/data.types';
 import { ChartCanvasComponent } from './chart-canvas.component';
 import {
-  CategoricalSeriesDataset,
   ChartDisplayOptions,
   DEFAULT_CHART_DISPLAY_OPTIONS,
   resolveCategoryAxis,
@@ -20,6 +20,9 @@ import {
 
 /**
  * Two-dimensional matrix heatmap component backed by Apache ECharts.
+ *
+ * Maps a {@link CategoricalSeriesDataset} onto a discrete X × Y matrix where
+ * `categories` populate the X axis and `series` populate the Y axis top-to-bottom.
  */
 @Component({
   selector: 'app-heatmap-chart',
@@ -33,7 +36,7 @@ import {
       min-height: 0;
     }
   `,
-  template: ` <app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions" /> `,
+  template: `<app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions" />`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HeatmapChartComponent {
@@ -47,15 +50,14 @@ export class HeatmapChartComponent {
     const { categories, series } = this.dataset();
     const options = this.displayOptions();
     const [primaryColor] = resolveChartColors(options, 1);
-    const reversedSeries = [...series].reverse();
-    const yLabels = reversedSeries.map((s) => s.name);
+    const yLabels = series.map((s) => s.name);
     const showLegend = options.showLegend;
     const hasTitle = Boolean(this.title());
 
     let maxValue = 1;
     const cells: [number, number, number][] = [];
 
-    reversedSeries.forEach((row, yIdx) => {
+    series.forEach((row, yIdx) => {
       categories.forEach((_, xIdx) => {
         const val = row.data[xIdx] ?? 0;
         if (val > maxValue) {
@@ -89,13 +91,16 @@ export class HeatmapChartComponent {
         showTitle: options.showAxisTitles,
         isHorizontalAxis: true,
       }),
-      yAxis: resolveCategoryAxis({
-        categories: yLabels,
-        title: this.yAxisTitle(),
-        showTitle: options.showAxisTitles,
-        isHorizontalAxis: false,
-        maxLabelWidth: 100,
-      }),
+      yAxis: {
+        ...resolveCategoryAxis({
+          categories: yLabels,
+          title: this.yAxisTitle(),
+          showTitle: options.showAxisTitles,
+          isHorizontalAxis: false,
+          maxLabelWidth: 100,
+        }),
+        inverse: true,
+      },
       visualMap: {
         show: showLegend,
         min: 0,

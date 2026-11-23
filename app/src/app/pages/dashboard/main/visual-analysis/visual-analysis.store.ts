@@ -23,22 +23,32 @@ import {
 } from '@pages/dashboard/sidenav/metrics/metrics.store';
 import { ParticipantsStore } from '@pages/dashboard/sidenav/participants/participants.store';
 import {
+  aggregateUserMetricMatrix,
+  resolveLogMetricId,
+  UserCohort,
+  UserMetricMatrix,
+} from './data/data.aggregation';
+import {
   LOG_TABLE_COLUMNS,
   LogTableRow,
-  projectLogsToCategoricalDataset,
-  projectLogsToCohortComparisonDataset,
-  projectLogsToTableRows,
-  resolveLogMetricId,
-} from './projectors/logs.projector';
+  projectLogsToTabularDataset,
+  projectMatrixToCohortCategoricalSeries,
+  projectMatrixToDistributionSeries,
+  projectMatrixToUserCategoricalSeries,
+} from './data/data.projection';
 import {
   CategoricalSeriesDataset,
+  DistributionSeriesDataset,
+  TabularDataset,
+} from './data/data.types';
+import {
   ChartDisplayOptions,
   DEFAULT_CHART_DISPLAY_OPTIONS,
 } from './visualizations/echarts/chart.config';
 
 /**
- * SignalStore deriving effective selections, display preferences, and projected datasets
- * from `ParticipantsStore` and `MetricsStore` for the visual analysis workspace.
+ * SignalStore coordinating effective selections, display preferences, single-pass
+ * domain aggregations, and projected datasets for the visual analysis workspace.
  */
 export const VisualAnalysisStore = signalStore(
   { providedIn: 'root' },
@@ -47,7 +57,6 @@ export const VisualAnalysisStore = signalStore(
     datasetStore: inject(DatasetStore),
     metricsStore: inject(MetricsStore),
     participantsStore: inject(ParticipantsStore),
-    tableColumns: LOG_TABLE_COLUMNS,
   })),
   withState<{ displayOptions: ChartDisplayOptions }>(() => ({
     displayOptions: { ...DEFAULT_CHART_DISPLAY_OPTIONS },
@@ -125,47 +134,90 @@ export const VisualAnalysisStore = signalStore(
       getCategoryAxisLabel(metricsStore.category()),
     );
 
-    /** Display-ready table rows projected from {@link filteredLogs}. */
-    const tableRows = computed<readonly LogTableRow[]>(() =>
-      hasData()
-        ? projectLogsToTableRows(filteredLogs(), datasetStore.participantsById(), locale)
-        : [],
-    );
+    /** Active cohorts compared across categorical comparison visualizations (Selected vs. Filtered). */
+    const comparisonCohorts = computed<readonly UserCohort[]>(() => [
+      {
+        id: 'selected-users',
+        name: $localize`Selected users`,
+        userIds: effectiveParticipantIds(),
+      },
+      {
+        id: 'filtered-users',
+        name: $localize`Filtered users`,
+        userIds: participantsStore.filteredIdsSet(),
+      },
+    ]);
 
-    /** Two-dimensional categorical dataset (`metrics × participants`) for participant-level series. */
-    const categoricalDataset = computed<CategoricalSeriesDataset>(() => {
-      if (!hasData()) {
-        return { categories: [], series: [] };
+    /** Union of all participant IDs referenced by any active cohort. */
+    const universeParticipantIds = computed<ReadonlySet<number>>(() => {
+      const ids = new Set<number>();
+      for (const cohort of comparisonCohorts()) {
+        for (const id of cohort.userIds) {
+          ids.add(id);
+        }
       }
-
-      const category = metricsStore.category();
-      return projectLogsToCategoricalDataset({
-        logs: filteredLogs(),
-        category,
-        participantIds: effectiveParticipantIds(),
-        metricIds: effectiveMetricIds(),
-        participantNameById: participantNameById(),
-        metricLabelById: metricsStore.collections[category].labelsById(),
-        eventIdByKey: eventIdByKey(),
-      });
+      return ids;
     });
 
-    /** Two-series dataset comparing `Selected users` vs. `Filtered users` per metric. */
-    const cohortComparisonDataset = computed<CategoricalSeriesDataset>(() => {
+    /** Canonical `Users × Metrics` matrix computed in a single $O(N)$ pass over logs. */
+    const userMetricMatrix = computed<UserMetricMatrix>(() => {
+      const category = metricsStore.category();
+      if (!hasData()) {
+        return { userIds: [], metricIds: [], metricLabels: [], countsByUser: new Map() };
+      }
+
+      return aggregateUserMetricMatrix(
+        {
+          logs: datasetStore.logEntries(),
+          category,
+          metricIds: effectiveMetricIds(),
+          metricLabelById: metricsStore.collections[category].labelsById(),
+          eventIdByKey: eventIdByKey(),
+        },
+        universeParticipantIds(),
+      );
+    });
+
+    /** Self-contained tabular dataset combining localized columns and formatted log rows. */
+    const tabularDataset = computed<TabularDataset<LogTableRow>>(() =>
+      hasData()
+        ? projectLogsToTabularDataset(filteredLogs(), participantNameById(), locale)
+        : { columns: [...LOG_TABLE_COLUMNS], rows: [] },
+    );
+
+    /** Categorical dataset (`metrics × participants`) for user-level stacked bars and heatmaps. */
+    const userCategoricalDataset = computed<CategoricalSeriesDataset>(() =>
+      hasData()
+        ? projectMatrixToUserCategoricalSeries(
+            userMetricMatrix(),
+            effectiveParticipantIds(),
+            participantNameById(),
+          )
+        : { categories: [], series: [] },
+    );
+
+    /** Categorical dataset comparing summed totals across active cohorts. */
+    const cohortCategoricalDataset = computed<CategoricalSeriesDataset>(() =>
+      hasData()
+        ? projectMatrixToCohortCategoricalSeries(userMetricMatrix(), comparisonCohorts())
+        : { categories: [], series: [] },
+    );
+
+    /** Distribution dataset (`metrics × 1`) over effective (selected/intersected) participants. */
+    const distributionDataset = computed<DistributionSeriesDataset>(() => {
       if (!hasData()) {
         return { categories: [], series: [] };
       }
 
-      const category = metricsStore.category();
-      return projectLogsToCohortComparisonDataset({
-        logs: datasetStore.logEntries(),
-        category,
-        selectedParticipantIds: effectiveParticipantIds(),
-        filteredParticipantIds: participantsStore.filteredIdsSet(),
-        metricIds: effectiveMetricIds(),
-        metricLabelById: metricsStore.collections[category].labelsById(),
-        eventIdByKey: eventIdByKey(),
-      });
+      const activeCohorts: readonly UserCohort[] = [
+        {
+          id: 'selected-users',
+          name: $localize`Selected users`,
+          userIds: effectiveParticipantIds(),
+        },
+      ];
+
+      return projectMatrixToDistributionSeries(userMetricMatrix(), activeCohorts);
     });
 
     return {
@@ -174,10 +226,11 @@ export const VisualAnalysisStore = signalStore(
       hasActiveSelection,
       hasData,
       filteredLogs,
-      tableRows,
-      categoricalDataset,
-      cohortComparisonDataset,
       activeCategoryLabel,
+      tabularDataset,
+      userCategoricalDataset,
+      cohortCategoricalDataset,
+      distributionDataset,
     };
   }),
 );

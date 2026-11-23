@@ -104,7 +104,7 @@
       <button
         type="button"
         class="page-size-trigger"
-        [matMenuTriggerFor]="pageSizeMenu.menu()"
+        [matMenuTriggerFor]="pageSizeMenu"
         i18n-aria-label
         aria-label="Items per page"
       >
@@ -112,18 +112,25 @@
         <mat-icon aria-hidden="true">arrow_drop_down</mat-icon>
       </button>
 
-      <app-menu #pageSizeMenu i18n-title title="Items per page" yPosition="above">
+      <mat-menu #pageSizeMenu="matMenu" yPosition="above" class="app-window-menu">
+        <div class="menu-header" i18n>Items per page</div>
+        <mat-divider />
         @for (option of pageSizeOptions(); track option) {
-          <button mat-menu-item type="button" (click)="onSelectPageSize(option)">
-            <span class="page-size-option" [class.active]="pageSize() === option">
+          <button
+            mat-menu-item
+            role="menuitemradio"
+            [attr.aria-checked]="pageSize() === option"
+            (click)="onSelectPageSize(option)"
+          >
+            <span class="app-menu-item-row">
               <span>{{ option }}</span>
               @if (pageSize() === option) {
-                <mat-icon aria-hidden="true">check</mat-icon>
+                <mat-icon class="app-menu-check" aria-hidden="true">check</mat-icon>
               }
             </span>
           </button>
         }
-      </app-menu>
+      </mat-menu>
     </div>
 
     <span class="page-range">{{ rangeLabel() }}</span>

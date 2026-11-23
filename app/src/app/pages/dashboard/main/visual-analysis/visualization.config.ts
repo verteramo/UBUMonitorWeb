@@ -64,23 +64,7 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     loadComponent: () =>
       import('./visualizations/data-table/data-table.component').then((m) => m.DataTableComponent),
     buildInputs: (store) => ({
-      data: store.tableRows(),
-      columns: store.tableColumns,
-    }),
-  },
-  {
-    group: 'data',
-    id: 'heatmap',
-    icon: 'grid_on',
-    label: $localize`Heatmap`,
-    categories: LOG_CATEGORIES,
-    loadComponent: () =>
-      import('./visualizations/echarts/heatmap.chart').then((m) => m.HeatmapChartComponent),
-    buildInputs: (store) => ({
-      dataset: store.categoricalDataset(),
-      xAxisTitle: store.activeCategoryLabel(),
-      yAxisTitle: $localize`Participants`,
-      displayOptions: store.displayOptions(),
+      dataset: store.tabularDataset(),
     }),
   },
 
@@ -96,8 +80,8 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     loadComponent: () =>
       import('./visualizations/echarts/bar.chart').then((m) => m.BarChartComponent),
     buildInputs: (store) => ({
-      dataset: store.cohortComparisonDataset(),
-      stackedDataset: store.categoricalDataset(),
+      dataset: store.cohortCategoricalDataset(),
+      stackedDataset: store.userCategoricalDataset(),
       categoryAxisTitle: store.activeCategoryLabel(),
       seriesAxisTitle: $localize`Cohort`,
       valueAxisTitle: $localize`Records`,
@@ -122,7 +106,14 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     icon: 'candlestick_chart',
     label: $localize`Boxplot`,
     categories: [...LOG_CATEGORIES, ...GRADE_CATEGORIES],
-    loadComponent: () => Promise.resolve(EmptyVisualizationPlaceholderComponent),
+    loadComponent: () =>
+      import('./visualizations/echarts/boxplot.chart').then((m) => m.BoxplotChartComponent),
+    buildInputs: (store) => ({
+      dataset: store.distributionDataset(),
+      categoryAxisTitle: store.activeCategoryLabel(),
+      valueAxisTitle: $localize`Records`,
+      displayOptions: store.displayOptions(),
+    }),
   },
   {
     group: 'distribution',
@@ -164,6 +155,21 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
   /****************************************************************************
    * Correlation
    ****************************************************************************/
+  {
+    group: 'correlation',
+    id: 'heatmap',
+    icon: 'grid_on',
+    label: $localize`Heatmap`,
+    categories: LOG_CATEGORIES,
+    loadComponent: () =>
+      import('./visualizations/echarts/heatmap.chart').then((m) => m.HeatmapChartComponent),
+    buildInputs: (store) => ({
+      dataset: store.userCategoricalDataset(),
+      xAxisTitle: store.activeCategoryLabel(),
+      yAxisTitle: $localize`Participants`,
+      displayOptions: store.displayOptions(),
+    }),
+  },
   {
     group: 'correlation',
     id: 'scatter',

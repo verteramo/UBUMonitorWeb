@@ -15,12 +15,13 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
-import { MenuComponent } from '@shared/components/menu.component';
 import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
+import { TabularColumn, TabularDataset } from '../../data/data.types';
 
 /** Fallback width in pixels before initial data measurement completes. */
 const FALLBACK_COLUMN_WIDTH = 130;
@@ -38,22 +39,14 @@ const CELL_CHROME_WIDTH = 32;
 const MAX_DISTINCT_FOR_SUGGESTIONS = 150;
 
 /**
- * Column definition for {@link DataTableComponent}.
+ * Extended column descriptor supporting table-specific filter and autocomplete flags.
  */
-export interface TableColumn {
-  /** Property key on each row object. */
-  key: string;
-  /** Localized display header label. */
-  label: string;
-  /** Optional explicit fixed width in pixels (skips auto-fit measurement). */
-  width?: number;
-  /** Optional minimum width in pixels when auto-fitted or resized by the user. */
-  minWidth?: number;
+export type TableColumn = TabularColumn & {
   /** Whether a column text filter input is rendered (defaults to `true`). */
   filterable?: boolean;
   /** Whether predictive value suggestions are enabled for this column (defaults to `true`). */
   autocomplete?: boolean;
-}
+};
 
 /**
  * Generic row record accepted by {@link DataTableComponent}.
@@ -61,9 +54,10 @@ export interface TableColumn {
 export type TableRow = Record<string, unknown>;
 
 /**
- * Compact tabular visualization component with one-time content-fitted initial widths,
- * responsive full-width expansion on wide viewports, user drag-resizing, per-column text
- * filtering with predictive suggestions, sorting, and compact pagination.
+ * Compact tabular visualization component consuming a {@link TabularDataset}
+ * with one-time content-fitted initial widths, responsive full-width expansion,
+ * user drag-resizing, per-column text filtering with predictive suggestions,
+ * sorting, and compact pagination.
  */
 @Component({
   selector: 'app-table-chart',
@@ -72,8 +66,8 @@ export type TableRow = Record<string, unknown>;
     MatTableModule,
     MatSortModule,
     MatMenuModule,
+    MatDividerModule,
     MatIconModule,
-    MenuComponent,
     AutocompleteDirective,
   ],
   host: {
@@ -84,11 +78,8 @@ export type TableRow = Record<string, unknown>;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DataTableComponent {
-  /** Projected row items to render. */
-  readonly data = input<readonly TableRow[]>([]);
-
-  /** Ordered column definitions for the table. */
-  readonly columns = input<readonly TableColumn[]>([]);
+  /** Self-contained tabular dataset combining column definitions and formatted rows. */
+  readonly dataset = input<TabularDataset>({ columns: [], rows: [] });
 
   /** Localized message displayed when no rows are available. */
   readonly emptyMessage = input<string>(
@@ -125,6 +116,9 @@ export class DataTableComponent {
   protected readonly sortState = signal<Sort>({ active: '', direction: '' });
   protected readonly pageIndex = signal<number>(0);
   protected readonly pageSize = signal<number>(this.initialPageSize());
+
+  protected readonly columns = computed<readonly TableColumn[]>(() => this.dataset().columns);
+  protected readonly data = computed<readonly TableRow[]>(() => this.dataset().rows);
 
   protected readonly displayedColumns = computed(() => this.columns().map((col) => col.key));
 
@@ -175,8 +169,8 @@ export class DataTableComponent {
   /**
    * Effective pixel width per column.
    *
-   * Resolves base widths in priority order (`customWidths` → `column.width` →
-   * `lockedWidths` → `column.minWidth` → `FALLBACK_COLUMN_WIDTH`) and proportionally
+   * Resolves base widths in priority order (`customWidths` -> `column.width` ->
+   * `lockedWidths` -> `column.minWidth` -> `FALLBACK_COLUMN_WIDTH`) and proportionally
    * distributes any remaining container width so the table fills the full viewport
    * without introducing horizontal overflow.
    */

@@ -15,11 +15,10 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import * as echarts from 'echarts';
+import { CategoricalSeriesDataset, ScalarSeries } from '../../data/data.types';
 import { ChartCanvasComponent, ChartControlsDirective } from './chart-canvas.component';
 import {
-  CategoricalSeriesDataset,
   ChartDisplayOptions,
-  ChartSeries,
   DEFAULT_CHART_DISPLAY_OPTIONS,
   resolveCategoryAxis,
   resolveChartColors,
@@ -33,6 +32,9 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
 
 /**
  * Multi-series bar chart component backed by Apache ECharts.
+ *
+ * Supports grouped/stacked toggle (switching seamlessly between `dataset` and
+ * `stackedDataset`), horizontal/vertical rotation, and axis transposition.
  */
 @Component({
   selector: 'app-bar-chart',
@@ -44,6 +46,10 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
       flex: 1;
       min-width: 0;
       min-height: 0;
+    }
+
+    .horizontal-bar-icon {
+      transform: rotate(90deg);
     }
   `,
   template: `
@@ -60,6 +66,19 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
           (click)="isStacked.set(!isStacked())"
         >
           <mat-icon aria-hidden="true">stacked_bar_chart</mat-icon>
+        </button>
+
+        <button
+          type="button"
+          [class.active]="isHorizontal()"
+          [attr.aria-pressed]="isHorizontal()"
+          i18n-aria-label
+          aria-label="Toggle horizontal bars"
+          i18n-matTooltip
+          matTooltip="Horizontal bars"
+          (click)="toggleOrientation()"
+        >
+          <mat-icon class="horizontal-bar-icon" aria-hidden="true">bar_chart</mat-icon>
         </button>
 
         <button
@@ -93,6 +112,10 @@ export class BarChartComponent {
 
   protected readonly isStacked = linkedSignal(() => this.stacked());
   protected readonly isSwapped = linkedSignal(() => this.swapAxes());
+  protected readonly currentOrientation = linkedSignal<BarChartOrientation>(() =>
+    this.orientation(),
+  );
+  protected readonly isHorizontal = computed(() => this.currentOrientation() === 'horizontal');
 
   private readonly effectiveDataset = computed<CategoricalSeriesDataset>(() => {
     const raw = this.isStacked() ? (this.stackedDataset() ?? this.dataset()) : this.dataset();
@@ -104,7 +127,7 @@ export class BarChartComponent {
     const options = this.displayOptions();
     const colors = resolveChartColors(options, series.length);
     const stacked = this.isStacked();
-    const isHorizontal = this.orientation() === 'horizontal';
+    const isHorizontal = this.isHorizontal();
     const activeCategoryTitle = this.isSwapped()
       ? this.seriesAxisTitle()
       : this.categoryAxisTitle();
@@ -142,7 +165,7 @@ export class BarChartComponent {
         hasTitle,
       }),
       xAxis: isHorizontal ? valueAxis : categoryAxis,
-      yAxis: isHorizontal ? categoryAxis : valueAxis,
+      yAxis: isHorizontal ? { ...categoryAxis, inverse: true } : valueAxis,
       series: series.map((item, index) => ({
         name: item.name,
         type: 'bar',
@@ -163,11 +186,20 @@ export class BarChartComponent {
       })),
     };
   });
+
+  /**
+   * Toggles bar chart orientation between vertical columns and horizontal bars.
+   */
+  protected toggleOrientation(): void {
+    this.currentOrientation.update((current) =>
+      current === 'vertical' ? 'horizontal' : 'vertical',
+    );
+  }
 }
 
 function transposeDataset(dataset: CategoricalSeriesDataset): CategoricalSeriesDataset {
   const { categories, series } = dataset;
-  const transposedSeries: ChartSeries[] = categories.map((label, categoryIdx) => ({
+  const transposedSeries: ScalarSeries[] = categories.map((label, categoryIdx) => ({
     id: label,
     name: label,
     data: series.map((s) => s.data[categoryIdx] ?? 0),
