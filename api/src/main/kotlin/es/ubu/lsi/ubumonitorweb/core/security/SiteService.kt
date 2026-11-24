@@ -6,6 +6,7 @@
 
 package es.ubu.lsi.ubumonitorweb.core.security
 
+import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.resolveRelativeUrls
 import es.ubu.lsi.ubumonitorweb.domain.LoginStatus
 import es.ubu.lsi.ubumonitorweb.domain.Passport
 import es.ubu.lsi.ubumonitorweb.domain.SiteConfig
@@ -79,23 +80,16 @@ class SiteService(
       }
 
   /**
-   * Custom authentication instructions displayed to users when login is enabled, or `null` if absent.
+   * Custom authentication instructions with relative URLs resolved against [siteUrl], or `null` if absent or blank.
    */
   private val MoodlePublicConfig.loginInstructions: String?
-    get() =
-      authinstructions.takeIf {
-        it.isNotBlank() && loginStatus in listOf(LoginStatus.SSO, LoginStatus.CREDENTIALS, LoginStatus.ALL)
-      }
+    get() = authinstructions.takeIf { it.isNotBlank() }?.resolveRelativeUrls(siteUrl)
 
   /**
-   * Site maintenance notice displayed when [loginStatus] is [LoginStatus.MAINTENANCE], or `null` otherwise.
+   * Site maintenance notice with relative URLs resolved against [siteUrl], or `null` if absent or blank.
    */
   private val MoodlePublicConfig.maintenanceMessage: String?
-    get() =
-      maintenancemessage
-//      maintenancemessage.takeIf {
-//        it.isNotBlank() && loginStatus == LoginStatus.MAINTENANCE
-//      }
+    get() = maintenancemessage.takeIf { it.isNotBlank() }?.resolveRelativeUrls(siteUrl)
 
   /**
    * Maps this [MoodlePublicConfig] DTO into a domain [SiteConfig].
@@ -110,6 +104,7 @@ class SiteService(
       loginUrl = loginUrl,
       loginInstructions = loginInstructions,
       maintenanceMessage = maintenanceMessage,
+      logoutUrl = "$siteUrl/login/logout.php",
     )
 
   /**

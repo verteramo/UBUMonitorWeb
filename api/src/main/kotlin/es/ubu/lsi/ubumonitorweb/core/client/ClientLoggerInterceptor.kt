@@ -8,6 +8,8 @@ package es.ubu.lsi.ubumonitorweb.core.client
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Profile
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpRequest
 import org.springframework.http.client.BufferingClientHttpRequestFactory
@@ -25,6 +27,7 @@ import org.springframework.stereotype.Component
  */
 @Profile("dev")
 @Component
+@Order(Ordered.LOWEST_PRECEDENCE)
 class ClientLoggerInterceptor : ClientHttpRequestInterceptor {
   private val logger = KotlinLogging.logger {}
 
@@ -38,14 +41,14 @@ class ClientLoggerInterceptor : ClientHttpRequestInterceptor {
    * Logs HTTP messages at debug level.
    *
    * @param request outgoing HTTP request.
-   * @param body request body bytes.
-   * @param execution execution chain to proceed with the request.
+   * @param requestBody request body bytes.
+   * @param requestExecution execution chain to proceed with the request.
    * @return HTTP response from the server.
    */
   override fun intercept(
     request: HttpRequest,
-    body: ByteArray,
-    execution: ClientHttpRequestExecution,
+    requestBody: ByteArray,
+    requestExecution: ClientHttpRequestExecution,
   ): ClientHttpResponse {
     logger.debug {
       """
@@ -53,11 +56,11 @@ class ClientLoggerInterceptor : ClientHttpRequestInterceptor {
       |>>> ${request.method} ${request.uri}
       |${request.headers.formatted}
       |
-      |${body.decodeToString()}
+      |${requestBody.decodeToString()}
       """.trimMargin()
     }
 
-    val response = execution.execute(request, body)
+    val response = requestExecution.execute(request, requestBody)
 
     logger.debug {
       """

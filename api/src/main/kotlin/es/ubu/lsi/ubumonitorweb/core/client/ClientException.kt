@@ -20,7 +20,7 @@ import org.springframework.web.ErrorResponseException
  *
  * @see ErrorResponseException
  * @see ClientError
- * @see ClientExceptionInterceptor
+ * @see MoodleExceptionInterceptor
  */
 class ClientException(
   status: HttpStatus,

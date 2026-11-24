@@ -27,4 +27,5 @@ data class SiteConfig(
   val loginUrl: String?,
   val loginInstructions: String?,
   val maintenanceMessage: String?,
+  val logoutUrl: String,
 )

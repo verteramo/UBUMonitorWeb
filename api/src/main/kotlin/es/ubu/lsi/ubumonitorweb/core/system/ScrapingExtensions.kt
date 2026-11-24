@@ -8,6 +8,7 @@ package es.ubu.lsi.ubumonitorweb.core.system
 
 import org.intellij.lang.annotations.Language
 import org.jsoup.Jsoup
+import org.jsoup.safety.Safelist
 import org.jsoup.select.Elements
 import org.springframework.http.ResponseEntity
 import java.io.InputStream
@@ -106,4 +107,33 @@ object ScrapingExtensions {
     }
       // Unable to resolve timezone
       ?: ZoneId.of(fallback)
+
+  /**
+   * Resolves relative `href` attributes on anchor elements and `src` attributes on image elements
+   * within this HTML fragment against [baseUrl].
+   *
+   * @receiver HTML fragment string containing links or media sources.
+   * @param baseUrl base URL used to resolve relative URLs.
+   * @return HTML fragment body with resolved URLs where applicable.
+   */
+  fun String.resolveRelativeUrls(baseUrl: String): String =
+    Jsoup.parseBodyFragment(this, baseUrl).let { fragment ->
+      fragment.outputSettings().prettyPrint(false)
+
+      fragment.select("a[href]").forEach { e ->
+        e.absUrl("href").takeIf { it.isNotBlank() }?.let { e.attr("href", it) }
+      }
+
+      fragment.select("img[src]").forEach { e ->
+        e.absUrl("src").takeIf { it.isNotBlank() }?.let { e.attr("src", it) }
+      }
+
+      fragment.body().html()
+    }
+
+  /**
+   * Wraps this string in an HTML `<pre>` block after sanitizing its content with [Jsoup.clean]
+   * and [Safelist.none], escaping HTML characters while preserving plain-text content.
+   */
+  val String.preformatted: String get() = "<pre>${Jsoup.clean(this, Safelist.none())}</pre>"
 }

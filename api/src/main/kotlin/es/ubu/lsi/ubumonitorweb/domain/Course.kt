@@ -14,8 +14,7 @@ package es.ubu.lsi.ubumonitorweb.domain
  * @property lang forced course language code
  * @property picture URL of the course overview image
  * @property category resolved category name
- * @property summary course description summary
- * @property summaryFormat format identifier of the summary
+ * @property summary course description summary rendered as HTML
  * @property enrolledUserCount number of users enrolled in the course
  * @property progress completion progress percentage
  * @property isCompleted whether the user has completed the course
@@ -33,7 +32,6 @@ data class Course(
   val picture: String?,
   val category: String?,
   val summary: String?,
-  val summaryFormat: Int?,
   val enrolledUserCount: Int?,
   val progress: Double?,
   val isCompleted: Boolean,
@@ -43,4 +41,5 @@ data class Course(
   val startDateTs: Long?,
   val endDateTs: Long?,
   val lastAccessTs: Long?,
+  val url: String,
 )

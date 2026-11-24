@@ -47,6 +47,10 @@ dependencies {
 
   implementation(libs.h2)
 
+  implementation(libs.commonmark)
+  implementation(libs.commonmark.ext.gfm.tables)
+  implementation(libs.commonmark.ext.autolink)
+
   providedRuntime(libs.spring.boot.starter.tomcat.runtime)
   testImplementation(libs.kotlin.test.junit5)
   testImplementation(libs.spring.security.test)

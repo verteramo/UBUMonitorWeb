@@ -72,7 +72,7 @@ import tools.jackson.databind.JsonNode
  * @param node nested exception node included in AJAX service errors.
  *
  * @see ClientException
- * @see ClientExceptionInterceptor
+ * @see MoodleExceptionInterceptor
  */
 class ClientError(
   @JsonAlias("errorcode", "ERRORCODE") code: String?,

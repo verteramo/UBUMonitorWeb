@@ -36,10 +36,16 @@ class CourseController(
   private val courseService: CourseService,
   private val logService: LogService,
 ) {
+  /**
+   * Retrieves all courses in which the authenticated user is enrolled.
+   *
+   * @param user authenticated user principal providing the Moodle user ID and site base URL.
+   * @return list of normalized [Course] instances.
+   */
   @GetMapping
   fun getCourses(
     @AuthenticationPrincipal user: User,
-  ): List<Course> = courseService.getUserCourses(user.id)
+  ): List<Course> = courseService.getUserCourses(user.id, user.siteUrl)
 
   /**
    * Retrieves the participants enrolled in the specified course.

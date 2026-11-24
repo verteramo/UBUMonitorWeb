@@ -9,6 +9,7 @@ package es.ubu.lsi.ubumonitorweb.core.client
 import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.select
 import org.springframework.aot.hint.MemberCategory
 import org.springframework.aot.hint.annotation.RegisterReflection
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -37,11 +38,12 @@ import tools.jackson.module.kotlin.treeToValue
  * @see ClientConfiguration
  */
 @Component
+@Order(0)
 @RegisterReflection(
   classes = [ClientError::class],
   memberCategories = [MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS],
 )
-class ClientExceptionInterceptor(
+class MoodleExceptionInterceptor(
   private val properties: ClientProperties,
   private val xmlMapper: XmlMapper,
   private val jsonMapper: ObjectMapper,
