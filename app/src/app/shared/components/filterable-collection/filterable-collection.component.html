@@ -1,3 +1,9 @@
+<!--
+  This file is part of UBUMonitorWeb.
+
+  @author Marcelo Verteramo Pérsico
+-->
+
 <div class="filter-row">
   <mat-checkbox
     class="row-checkbox"
@@ -7,16 +13,11 @@
     (change)="onToggleItems()"
   />
 
-  <div #searchBox class="search-box">
+  <div class="search-box">
     <input
-      #searchAuto="appAutocomplete"
       type="text"
       [placeholder]="placeholder()"
       [value]="store().term()"
-      [appAutocomplete]="autocompleteOptions()"
-      [autocompleteAnchor]="searchBox"
-      autocompleteMatchMode="contains"
-      [autocompleteMaxSuggestions]="20"
       (input)="onSearchInput($any($event.target).value)"
     />
     @if (store().term()) {
@@ -25,7 +26,7 @@
         class="clear-btn"
         i18n-aria-label
         aria-label="Clear"
-        (click)="onClearSearch(); searchAuto.close()"
+        (click)="onClearSearch()"
       >
         <mat-icon aria-hidden="true">close</mat-icon>
       </button>

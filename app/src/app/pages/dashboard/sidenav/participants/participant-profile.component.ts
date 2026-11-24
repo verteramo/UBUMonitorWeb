@@ -221,7 +221,7 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
   template: `
     <app-modal-window>
       <div modalHeader class="participant-header">
-        <app-avatar [data]="participant" [size]="52" square />
+        <app-avatar [data]="participant" [size]="52" />
         <div class="participant-info">
           <span class="name">{{ participant.fullName }}</span>
           <a [href]="'mailto:' + participant.email" class="email">

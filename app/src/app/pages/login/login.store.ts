@@ -10,7 +10,7 @@ import { User } from '@core/models/user';
 import { AuthService } from '@core/services/auth.service';
 import { SessionStore } from '@core/stores/session.store';
 import { SystemSettingsStore } from '@core/stores/system-settings.store';
-import { cleanUrl, resolveRelativeLinks } from '@core/utils/string.util';
+import { cleanUrl } from '@core/utils/string.util';
 import { environment as env } from '@env/environment';
 import {
   patchState,
@@ -65,20 +65,6 @@ const initialState: LoginState = {
 };
 
 /******************************************************************************
- * Pure Helpers
- ******************************************************************************/
-
-/**
- * Resolves relative URLs within an external Moodle HTML notice against the site base URL.
- *
- * @param html Raw HTML fragment provided by Moodle.
- * @param baseUrl Base URL of the Moodle site.
- * @returns Resolved HTML string, or `undefined` when input is empty.
- */
-const resolveNoticeHtml = (html: string | null | undefined, baseUrl: string): string | undefined =>
-  html ? resolveRelativeLinks(html, baseUrl) : undefined;
-
-/******************************************************************************
  * Login Store
  ******************************************************************************/
 
@@ -122,11 +108,10 @@ export const LoginStore = signalStore(
   })),
 
   /****************************************************************************
-   * Derived State (Validation, Saved Candidates & Site Configuration)
+   * Derived State (Validation & Saved Candidates)
    ****************************************************************************/
-  withComputed(({ model, siteConfig, _systemSettings }) => {
-    const trimmedSite = computed(() => model().site.trim());
-    const cleanSite = computed(() => cleanUrl(trimmedSite().toLowerCase()));
+  withComputed(({ model, _systemSettings }) => {
+    const cleanSite = computed(() => cleanUrl(model().site.trim().toLowerCase()));
 
     return {
       /**
@@ -143,20 +128,6 @@ export const LoginStore = signalStore(
        * All persisted usernames.
        */
       savedUsernames: _systemSettings.usernames,
-
-      /**
-       * Login instructions HTML with relative links resolved against the site URL.
-       */
-      parsedLoginInstructions: computed(() =>
-        resolveNoticeHtml(siteConfig()?.loginInstructions, trimmedSite()),
-      ),
-
-      /**
-       * Maintenance message HTML with relative links resolved against the site URL.
-       */
-      parsedMaintenanceMessage: computed(() =>
-        resolveNoticeHtml(siteConfig()?.maintenanceMessage, trimmedSite()),
-      ),
     };
   }),
 

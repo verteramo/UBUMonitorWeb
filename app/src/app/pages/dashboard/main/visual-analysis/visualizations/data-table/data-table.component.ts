@@ -4,70 +4,63 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
+  inject,
   input,
   signal,
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
-import { MatSortModule, Sort } from '@angular/material/sort';
-import { MatTableModule } from '@angular/material/table';
+import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
+import { MatSort, MatSortModule, Sort } from '@angular/material/sort';
+import { MatTable, MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
 import { TabularColumn, TabularDataset } from '../../data/data.types';
 
-/** Fallback width in pixels before initial data measurement completes. */
 const FALLBACK_COLUMN_WIDTH = 130;
-
-/** Minimum allowed column width in pixels during user resizing. */
 const MIN_COLUMN_WIDTH = 76;
-
-/** Horizontal padding + sort arrow + resize handle allowance for header cells (px). */
 const HEADER_CHROME_WIDTH = 56;
-
-/** Horizontal padding + safety margin for data cells (px). */
 const CELL_CHROME_WIDTH = 32;
-
-/** Maximum distinct values allowed before skipping autocomplete suggestions on a column. */
 const MAX_DISTINCT_FOR_SUGGESTIONS = 150;
 
 /**
- * Extended column descriptor supporting table-specific filter and autocomplete flags.
+ * Column metadata extending {@link TabularColumn} with table interaction flags.
  */
 export type TableColumn = TabularColumn & {
-  /** Whether a column text filter input is rendered (defaults to `true`). */
   filterable?: boolean;
-  /** Whether predictive value suggestions are enabled for this column (defaults to `true`). */
   autocomplete?: boolean;
+  sticky?: boolean;
 };
 
 /**
- * Generic row record accepted by {@link DataTableComponent}.
+ * Generic key-value record representing a row in {@link DataTableComponent}.
  */
 export type TableRow = Record<string, unknown>;
 
 /**
- * Compact tabular visualization component consuming a {@link TabularDataset}
- * with one-time content-fitted initial widths, responsive full-width expansion,
- * user drag-resizing, per-column text filtering with predictive suggestions,
- * sorting, and compact pagination.
+ * High-density data table supporting dual sticky headers (sort + per-column filters),
+ * pinned sticky columns, drag-and-drop column reordering, pointer-based resizing,
+ * DOM row recycling (`recycleRows`), and client-side pagination.
  */
 @Component({
   selector: 'app-table-chart',
-  standalone: true,
   imports: [
     MatTableModule,
     MatSortModule,
-    MatMenuModule,
-    MatDividerModule,
+    MatPaginatorModule,
     MatIconModule,
+    CdkDropList,
+    CdkDrag,
     AutocompleteDirective,
   ],
   host: {
@@ -78,58 +71,95 @@ export type TableRow = Record<string, unknown>;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DataTableComponent {
-  /** Self-contained tabular dataset combining column definitions and formatted rows. */
-  readonly dataset = input<TabularDataset>({ columns: [], rows: [] });
+  private readonly injector = inject(Injector);
+  private readonly liveAnnouncer = inject(LiveAnnouncer);
 
-  /** Localized message displayed when no rows are available. */
+  readonly dataset = input<TabularDataset>({ columns: [], rows: [] });
   readonly emptyMessage = input<string>(
     $localize`There are no records available for this selection.`,
   );
-
-  /** Material icon name rendered above the empty message. */
   readonly emptyIcon = input<string>('filter_list_off');
-
-  /** Available page size options in the paginator. */
   readonly pageSizeOptions = input<readonly number[]>([25, 50, 100, 250]);
-
-  /** Initial number of rows per page. */
   readonly initialPageSize = input<number>(50);
 
   private readonly tableContainer = viewChild<ElementRef<HTMLDivElement>>('tableContainer');
   private readonly tableElement = viewChild<ElementRef<HTMLTableElement>>('tableEl');
+  private readonly matTable = viewChild(MatTable);
+  private readonly paginator = viewChild(MatPaginator);
+  private readonly sort = viewChild(MatSort);
   private readonly filterAutocompletes = viewChildren(AutocompleteDirective);
 
-  /** Observed inner width of the scroll container in pixels. */
+  protected readonly dataSource = new MatTableDataSource<TableRow>([]);
   private readonly containerWidth = signal<number>(0);
-
-  /** Whether initial content-fitted column widths have already been computed and locked. */
   private readonly hasLockedInitialWidths = signal<boolean>(false);
-
-  /** One-time initial pixel widths locked for the lifetime of the column set. */
   protected readonly lockedWidths = signal<Record<string, number>>({});
-
-  /** User-adjusted column widths via header drag handles (always take priority). */
   protected readonly customWidths = signal<Record<string, number>>({});
-
   protected readonly resizingColumnKey = signal<string | null>(null);
   protected readonly columnFilters = signal<Record<string, string>>({});
-  protected readonly sortState = signal<Sort>({ active: '', direction: '' });
-  protected readonly pageIndex = signal<number>(0);
-  protected readonly pageSize = signal<number>(this.initialPageSize());
+  protected readonly columnOrder = signal<string[]>([]);
 
-  protected readonly columns = computed<readonly TableColumn[]>(() => this.dataset().columns);
-  protected readonly data = computed<readonly TableRow[]>(() => this.dataset().rows);
+  /**
+   * Resolves the ordered list of columns, keeping pinned sticky columns anchored at the start
+   * so horizontal sticky offsets never overlap draggable columns.
+   */
+  protected readonly orderedColumns = computed<readonly TableColumn[]>(() => {
+    const cols = this.dataset().columns as readonly TableColumn[];
+    const order = this.columnOrder();
 
-  protected readonly displayedColumns = computed(() => this.columns().map((col) => col.key));
+    let resolved: TableColumn[];
+    if (order.length === 0) {
+      resolved = [...cols];
+    } else {
+      const byKey = new Map<string, TableColumn>(cols.map((col) => [col.key, col]));
+      resolved = order
+        .map((key) => byKey.get(key))
+        .filter((col): col is TableColumn => col !== undefined);
 
-  protected readonly filterColumnIds = computed(() =>
-    this.columns().map((col) => `${col.key}__filter`),
+      for (const col of cols) {
+        if (!order.includes(col.key)) {
+          resolved.push(col);
+        }
+      }
+    }
+
+    const stickyCols = resolved.filter((col) => this.isColumnSticky(col));
+    const regularCols = resolved.filter((col) => !this.isColumnSticky(col));
+    return [...stickyCols, ...regularCols];
+  });
+
+  /** Number of leading sticky columns anchored on the left edge. */
+  private readonly stickyColumnCount = computed(
+    () => this.orderedColumns().filter((col) => this.isColumnSticky(col)).length,
   );
 
-  /** Precomputed distinct formatted values per column for fast predictive suggestions. */
+  /** Prevents CDK drag-and-drop from displacing pinned sticky columns during drag hover. */
+  protected readonly canSortColumnAt = (index: number): boolean =>
+    index >= this.stickyColumnCount();
+
+  /** Ordered primary column keys rendered in the main header and data rows. */
+  protected readonly displayedColumns = computed(() => this.orderedColumns().map((col) => col.key));
+
+  /** Ordered secondary column keys rendered in the per-column filter header row. */
+  protected readonly filterColumnIds = computed(() =>
+    this.orderedColumns().map((col) => `${col.key}__filter`),
+  );
+
+  /** Serialized active column filters consumed by `MatTableDataSource.filter`. */
+  private readonly serializedFilters = computed<string>(() => {
+    const activeFilters: Record<string, string> = {};
+    for (const [key, value] of Object.entries(this.columnFilters())) {
+      const trimmed = value.trim().toLowerCase();
+      if (trimmed.length > 0) {
+        activeFilters[key] = trimmed;
+      }
+    }
+    return Object.keys(activeFilters).length > 0 ? JSON.stringify(activeFilters) : '';
+  });
+
+  /** Sorted distinct cell values per column used to populate filter autocomplete suggestions. */
   protected readonly columnDistinctValues = computed<Record<string, readonly string[]>>(() => {
-    const rows = this.data();
-    const cols = this.columns();
+    const rows = this.dataset().rows;
+    const cols = this.orderedColumns();
     const map: Record<string, readonly string[]> = {};
 
     for (const col of cols) {
@@ -153,31 +183,21 @@ export class DataTableComponent {
         }
       }
 
-      if (exceeded) {
-        map[col.key] = [];
-        continue;
-      }
-
-      map[col.key] = [...unique].sort((a, b) =>
-        a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
-      );
+      map[col.key] = exceeded
+        ? []
+        : [...unique].sort((a, b) =>
+            a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
+          );
     }
 
     return map;
   });
 
-  /**
-   * Effective pixel width per column.
-   *
-   * Resolves base widths in priority order (`customWidths` -> `column.width` ->
-   * `lockedWidths` -> `column.minWidth` -> `FALLBACK_COLUMN_WIDTH`) and proportionally
-   * distributes any remaining container width so the table fills the full viewport
-   * without introducing horizontal overflow.
-   */
+  /** Final pixel width per column after applying user overrides and distributing spare container space. */
   protected readonly resolvedColumnWidths = computed<Record<string, number>>(() => {
     const overrides = this.customWidths();
     const locked = this.lockedWidths();
-    const cols = this.columns();
+    const cols = this.orderedColumns();
     const baseWidths: Record<string, number> = {};
 
     for (const col of cols) {
@@ -209,107 +229,79 @@ export class DataTableComponent {
     return expandedWidths;
   });
 
-  /** Exact total table width equal to the sum of all resolved column widths. */
+  /** Total rendered width of the table in pixels. */
   protected readonly totalTableWidth = computed(() => {
     const widths = this.resolvedColumnWidths();
-    return this.columns().reduce((sum, col) => sum + widths[col.key], 0);
-  });
-
-  protected readonly filteredData = computed(() => {
-    const rows = this.data();
-    const activeFilters = Object.entries(this.columnFilters()).filter(
-      ([, value]) => value.trim().length > 0,
-    );
-
-    if (activeFilters.length === 0) {
-      return rows;
-    }
-
-    const normalizedFilters = activeFilters.map(
-      ([key, value]) => [key, value.trim().toLowerCase()] as const,
-    );
-
-    return rows.filter((row) =>
-      normalizedFilters.every(([key, term]) =>
-        this.formatCell(row[key]).toLowerCase().includes(term),
-      ),
-    );
-  });
-
-  protected readonly sortedData = computed(() => {
-    const rows = [...this.filteredData()];
-    const { active, direction } = this.sortState();
-
-    if (!active || !direction) {
-      return rows;
-    }
-
-    const factor = direction === 'asc' ? 1 : -1;
-
-    return rows.sort((a, b) => {
-      const valueA = a[active];
-      const valueB = b[active];
-
-      if (valueA == null && valueB == null) return 0;
-      if (valueA == null) return 1 * factor;
-      if (valueB == null) return -1 * factor;
-
-      if (typeof valueA === 'number' && typeof valueB === 'number') {
-        return (valueA - valueB) * factor;
-      }
-
-      return (
-        String(valueA).localeCompare(String(valueB), undefined, {
-          numeric: true,
-          sensitivity: 'base',
-        }) * factor
-      );
-    });
-  });
-
-  protected readonly totalItems = computed(() => this.sortedData().length);
-
-  protected readonly totalPages = computed(() =>
-    Math.max(1, Math.ceil(this.totalItems() / this.pageSize())),
-  );
-
-  protected readonly canGoPrevious = computed(() => this.pageIndex() > 0);
-
-  protected readonly canGoNext = computed(
-    () => (this.pageIndex() + 1) * this.pageSize() < this.totalItems(),
-  );
-
-  protected readonly rangeLabel = computed(() => {
-    const total = this.totalItems();
-    if (total === 0) {
-      return $localize`0 of 0`;
-    }
-    const start = this.pageIndex() * this.pageSize() + 1;
-    const end = Math.min((this.pageIndex() + 1) * this.pageSize(), total);
-    return $localize`${start} – ${end} of ${total}`;
-  });
-
-  protected readonly pagedData = computed(() => {
-    const rows = this.sortedData();
-    const start = this.pageIndex() * this.pageSize();
-    return rows.slice(start, start + this.pageSize());
+    return this.orderedColumns().reduce((sum, col) => sum + widths[col.key], 0);
   });
 
   constructor() {
+    this.dataSource.filterPredicate = (row: TableRow, filterJson: string): boolean => {
+      const filters = JSON.parse(filterJson) as Record<string, string>;
+      return Object.entries(filters).every(([key, term]) =>
+        this.formatCell(row[key]).toLowerCase().includes(term),
+      );
+    };
+
+    this.dataSource.sortingDataAccessor = (
+      row: TableRow,
+      sortHeaderId: string,
+    ): string | number => {
+      const val = row[sortHeaderId];
+      if (typeof val === 'number') {
+        return val;
+      }
+      return val == null ? '' : String(val).toLowerCase();
+    };
+
     effect(() => {
-      this.pageSize.set(this.initialPageSize());
+      const paginator = this.paginator();
+      if (paginator) {
+        this.dataSource.paginator = paginator;
+      }
     });
 
     effect(() => {
-      this.data();
-      this.pageIndex.set(0);
+      const sort = this.sort();
+      if (sort) {
+        this.dataSource.sort = sort;
+      }
     });
 
     effect(() => {
-      this.columns();
+      this.dataSource.data = [...this.dataset().rows];
+      this.dataSource.paginator?.firstPage();
+    });
+
+    effect(() => {
+      this.dataSource.filter = this.serializedFilters();
+      this.dataSource.paginator?.firstPage();
+    });
+
+    effect(() => {
+      const cols = this.dataset().columns;
+      this.columnOrder.set(cols.map((c) => c.key));
       this.hasLockedInitialWidths.set(false);
       this.lockedWidths.set({});
       this.customWidths.set({});
+    });
+
+    effect(() => {
+      const table = this.matTable();
+      this.orderedColumns();
+      this.resolvedColumnWidths();
+
+      if (!table) {
+        return;
+      }
+
+      afterNextRender(
+        () => {
+          table.updateStickyHeaderRowStyles();
+          table.updateStickyColumnStyles();
+        },
+        { injector: this.injector },
+      );
     });
 
     effect((onCleanup) => {
@@ -319,8 +311,7 @@ export class DataTableComponent {
       }
 
       const observer = new ResizeObserver((entries) => {
-        const width = Math.floor(entries[0]?.contentRect.width ?? 0);
-        this.containerWidth.set(width);
+        this.containerWidth.set(Math.floor(entries[0]?.contentRect.width ?? 0));
       });
 
       observer.observe(container);
@@ -332,8 +323,8 @@ export class DataTableComponent {
         return;
       }
 
-      const rows = this.data();
-      const cols = this.columns();
+      const rows = this.dataset().rows;
+      const cols = this.dataset().columns as readonly TableColumn[];
       const tableEl = this.tableElement()?.nativeElement;
 
       if (rows.length === 0 || cols.length === 0 || !tableEl) {
@@ -341,18 +332,58 @@ export class DataTableComponent {
       }
 
       const visibleSample = rows.slice(0, this.initialPageSize());
-      const measured = this.measureInitialWidths(cols, visibleSample, tableEl);
-
-      this.lockedWidths.set(measured);
+      this.lockedWidths.set(this.measureInitialWidths(cols, visibleSample, tableEl));
       this.hasLockedInitialWidths.set(true);
     });
   }
 
   /**
-   * Starts interactive pointer-based column resizing.
+   * Determines whether a column is pinned horizontally (`sticky: true` or `'participant'` key).
    *
-   * @param event Pointer down event on the resize handle.
-   * @param column Target column definition.
+   * @param column Column definition to evaluate.
+   * @returns `true` when the column should remain sticky on horizontal scroll.
+   */
+  protected isColumnSticky(column: TableColumn): boolean {
+    return column.sticky === true || column.key === 'participant';
+  }
+
+  /**
+   * Announces sort state updates to screen readers.
+   *
+   * @param sortState Current active sort column and direction.
+   */
+  protected onSortChange(sortState: Sort): void {
+    const message = sortState.direction
+      ? $localize`Sorted ${sortState.direction}ending`
+      : $localize`Sorting cleared`;
+    void this.liveAnnouncer.announce(message);
+  }
+
+  /**
+   * Reorders non-sticky columns when dropped via drag and drop.
+   *
+   * @param event CDK horizontal drop event.
+   */
+  protected onColumnDrop(event: CdkDragDrop<string[]>): void {
+    if (event.previousIndex === event.currentIndex) {
+      return;
+    }
+
+    const stickyCount = this.stickyColumnCount();
+    if (event.previousIndex < stickyCount || event.currentIndex < stickyCount) {
+      return;
+    }
+
+    const keys = this.orderedColumns().map((col) => col.key);
+    moveItemInArray(keys, event.previousIndex, event.currentIndex);
+    this.columnOrder.set(keys);
+  }
+
+  /**
+   * Initiates pointer capture to resize a column horizontally.
+   *
+   * @param event Pointer down event on the column resize handle.
+   * @param column Target column being resized.
    */
   protected onResizeStart(event: PointerEvent, column: TableColumn): void {
     event.preventDefault();
@@ -368,8 +399,7 @@ export class DataTableComponent {
     handle?.setPointerCapture(event.pointerId);
 
     const onPointerMove = (moveEvent: PointerEvent): void => {
-      const delta = moveEvent.clientX - startX;
-      const nextWidth = Math.max(minWidth, Math.round(startWidth + delta));
+      const nextWidth = Math.max(minWidth, Math.round(startWidth + (moveEvent.clientX - startX)));
       this.customWidths.update((current) => ({ ...current, [column.key]: nextWidth }));
     };
 
@@ -386,15 +416,14 @@ export class DataTableComponent {
   }
 
   /**
-   * Resets a column's manual width back to its initial locked width.
+   * Resets a column's custom width override back to its measured/default width.
    *
-   * @param event Mouse double-click event.
-   * @param column Target column definition.
+   * @param event Double-click mouse event on the resize handle.
+   * @param column Target column to reset.
    */
   protected onResizeReset(event: MouseEvent, column: TableColumn): void {
     event.preventDefault();
     event.stopPropagation();
-
     this.customWidths.update((current) => {
       const next = { ...current };
       delete next[column.key];
@@ -403,79 +432,36 @@ export class DataTableComponent {
   }
 
   /**
-   * Updates the text filter for a specific column and resets pagination to page 0.
+   * Updates the filter query for a specific column.
    *
-   * @param key Column property key.
-   * @param value Raw text entered by the user.
+   * @param key Column identifier.
+   * @param value Raw filter input text.
    */
   protected onColumnFilterInput(key: string, value: string): void {
     this.columnFilters.update((current) => ({ ...current, [key]: value }));
-    this.pageIndex.set(0);
   }
 
   /**
-   * Clears the active text filter for a specific column.
+   * Clears the active filter input for a specific column.
    *
-   * @param key Column property key.
+   * @param key Column identifier.
    */
   protected onClearColumnFilter(key: string): void {
     this.onColumnFilterInput(key, '');
   }
 
   /**
-   * Closes any open filter autocomplete popup when the table scroll container moves.
+   * Closes any open filter autocomplete panels while scrolling the table viewport.
    */
   protected onTableScroll(): void {
     this.closeAllAutocompletes();
   }
 
   /**
-   * Updates active sort column and direction, resetting pagination to page 0.
-   *
-   * @param sort Sort state emitted by `MatSort`.
-   */
-  protected onSortChange(sort: Sort): void {
-    this.sortState.set(sort);
-    this.pageIndex.set(0);
-  }
-
-  /**
-   * Updates the page size and resets pagination to the first page without altering column widths.
-   *
-   * @param size Selected number of rows per page.
-   */
-  protected onSelectPageSize(size: number): void {
-    if (this.pageSize() !== size) {
-      this.pageSize.set(size);
-      this.pageIndex.set(0);
-    }
-  }
-
-  /** Navigates to the first page. */
-  protected onFirstPage(): void {
-    this.pageIndex.set(0);
-  }
-
-  /** Navigates to the previous page. */
-  protected onPreviousPage(): void {
-    this.pageIndex.update((index) => Math.max(0, index - 1));
-  }
-
-  /** Navigates to the next page. */
-  protected onNextPage(): void {
-    this.pageIndex.update((index) => Math.min(this.totalPages() - 1, index + 1));
-  }
-
-  /** Navigates to the last page. */
-  protected onLastPage(): void {
-    this.pageIndex.set(this.totalPages() - 1);
-  }
-
-  /**
-   * Formats cell values safely for display and tooltip attributes.
+   * Formats a raw cell value for display, falling back to `'-'` for empty values.
    *
    * @param value Raw cell value.
-   * @returns Human-readable string representation.
+   * @returns Formatted display string.
    */
   protected formatCell(value: unknown): string {
     if (value === null || value === undefined || value === '') {
@@ -484,22 +470,12 @@ export class DataTableComponent {
     return String(value);
   }
 
-  /** Closes all active filter autocomplete overlays. */
   private closeAllAutocompletes(): void {
     for (const auto of this.filterAutocompletes()) {
       auto.close();
     }
   }
 
-  /**
-   * Computes minimum pixel widths required to fit header labels and visible row values
-   * without truncation, honoring explicit `column.width` overrides.
-   *
-   * @param cols Column definitions.
-   * @param sampleRows Initially visible row slice.
-   * @param tableEl Rendered table element used to resolve the active font family.
-   * @returns Map of column key to locked pixel width.
-   */
   private measureInitialWidths(
     cols: readonly TableColumn[],
     sampleRows: readonly TableRow[],
@@ -530,8 +506,8 @@ export class DataTableComponent {
 
       let maxCellWidth = 0;
       for (const row of sampleRows) {
-        const text = this.formatCell(row[col.key]);
-        const width = Math.ceil(measureText(text, cellFont)) + CELL_CHROME_WIDTH;
+        const width =
+          Math.ceil(measureText(this.formatCell(row[col.key]), cellFont)) + CELL_CHROME_WIDTH;
         if (width > maxCellWidth) {
           maxCellWidth = width;
         }

@@ -146,7 +146,7 @@ $palette-variants: (
   );
 }
 
-/// Applies an Angular Material color theme along with surface, link, selection, and shape tokens.
+/// Applies an Angular Material color theme along with surface, link, and selection tokens.
 ///
 /// @param {Map} $primary Primary Material palette.
 /// @param {Map} $tertiary Tertiary Material palette.
@@ -171,7 +171,6 @@ $palette-variants: (
 
   @include neutral-surface-containers;
   @include app-selection-tokens($type);
-  @include app-corner-tokens;
 }
 
 /// Emits the default palette and `[data-palette]` attribute selectors for a given color scheme.
@@ -180,10 +179,6 @@ $palette-variants: (
 @mixin apply-palette-variants($type) {
   /* Default palette: dark */
   @include apply-dark-palette($type);
-
-  &[data-palette='dark'] {
-    @include apply-dark-palette($type);
-  }
 
   @each $name, $config in $palette-variants {
     &[data-palette='#{$name}'] {

@@ -15,7 +15,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import * as echarts from 'echarts';
-import { DistributionSeriesDataset, DistributionSummary } from '../../data/data.types';
+import { DistributionSummaryRow, EChartsDistributionDataset } from '../../data/data.types';
 import { ChartCanvasComponent, ChartControlsDirective } from './chart-canvas.component';
 import {
   ChartDisplayOptions,
@@ -23,20 +23,14 @@ import {
   resolveCategoryAxis,
   resolveChartColors,
   resolveChartGrid,
-  resolveChartLegend,
   resolveChartTitle,
   resolveValueAxis,
 } from './chart.config';
 
 export type BoxplotOrientation = 'vertical' | 'horizontal';
 
-/**
- * Multi-series boxplot chart component backed by Apache ECharts.
- *
- * Consumes a {@link DistributionSeriesDataset} and supports horizontal orientation,
- * mean + standard deviation ($\mu \pm \sigma$) overlays, outliers scatter, and
- * McGill–Tukey notched median confidence intervals matching UBUMonitor Desktop.
- */
+type Segment = { x1: number; y1: number; x2: number; y2: number };
+
 @Component({
   selector: 'app-boxplot-chart',
   standalone: true,
@@ -100,7 +94,7 @@ export type BoxplotOrientation = 'vertical' | 'horizontal';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BoxplotChartComponent {
-  readonly dataset = input.required<DistributionSeriesDataset>();
+  readonly dataset = input.required<EChartsDistributionDataset>();
   readonly title = input<string>('');
   readonly categoryAxisTitle = input<string>($localize`Category`);
   readonly valueAxisTitle = input<string>($localize`Records`);
@@ -117,349 +111,129 @@ export class BoxplotChartComponent {
   protected readonly isNotched = linkedSignal(() => this.notched());
 
   protected readonly chartOption = computed<echarts.EChartsOption>(() => {
-    const { categories, series } = this.dataset();
+    const { categories, summaryDimensions, summarySource, samplesSource } = this.dataset();
     const options = this.displayOptions();
-    const colors = resolveChartColors(options, series.length);
-    const isHorizontal = this.isHorizontal();
+    const [color] = resolveChartColors(options, 1);
+    const fillColor = applyHexAlpha(color, 0.28);
+    const horizontal = this.isHorizontal();
     const showStdDev = this.isStdDevVisible();
     const notched = this.isNotched();
-    const showLegend = options.showLegend && series.length > 1;
     const hasTitle = Boolean(this.title());
-    const seriesCount = Math.max(1, series.length);
 
-    const categoryAxis = resolveCategoryAxis({
-      categories,
-      title: this.categoryAxisTitle(),
-      showTitle: options.showAxisTitles,
-      isHorizontalAxis: !isHorizontal,
+    const jitterPoints = samplesSource.map(([catIdx, , value, userId], idx) => {
+      const jitter = (deterministicUnit(catIdx, userId, idx) - 0.5) * 0.42;
+      const catCoord = catIdx + jitter;
+      return horizontal ? [value, catCoord] : [catCoord, value];
     });
 
-    const valueAxis = resolveValueAxis({
-      title: this.valueAxisTitle(),
-      showTitle: options.showAxisTitles,
-      showGridLines: options.showGridLines,
-      isHorizontalAxis: isHorizontal,
-    });
+    const statsCols: [string, string, string, string, string] = [
+      'min',
+      'q1',
+      'median',
+      'q3',
+      'max',
+    ];
 
-    const echartsSeries: echarts.SeriesOption[] = [];
-
-    series.forEach((item, seriesIndex) => {
-      const color = colors[seriesIndex % colors.length];
-      const fillColor = applyHexAlpha(color, 0.28);
-
-      // 1. Custom boxplot renderer supporting standard and notched median confidence intervals
-      echartsSeries.push({
-        name: item.name,
-        type: 'custom',
-        color,
-        itemStyle: { color: fillColor, borderColor: color },
-        data: item.distributions.map((summary, categoryIndex) => ({
-          value: summary
-            ? [
-                categoryIndex,
-                summary.stats[0],
-                summary.stats[1],
-                summary.stats[2],
-                summary.stats[3],
-                summary.stats[4],
-                summary.notchLower,
-                summary.notchUpper,
-              ]
-            : [categoryIndex, NaN, NaN, NaN, NaN, NaN, NaN, NaN],
-          summary,
-        })),
-        renderItem: (_params, api) => {
-          const categoryIndex = api.value(0) as number;
-          const low = api.value(1) as number;
-          const q1 = api.value(2) as number;
-          const median = api.value(3) as number;
-          const q3 = api.value(4) as number;
-          const high = api.value(5) as number;
-          const notchLow = api.value(6) as number;
-          const notchHigh = api.value(7) as number;
-
-          if (!Number.isFinite(q1) || !Number.isFinite(q3)) {
-            return null;
+    const series: echarts.SeriesOption[] = [
+      notched
+        ? {
+            type: 'custom',
+            datasetIndex: 0,
+            color,
+            itemStyle: { color: fillColor, borderColor: color },
+            renderItem: (_params, api) =>
+              renderNotchedBox(api, horizontal, color, fillColor, options.showDataLabels),
+            z: 2,
           }
-
-          const { centerOffset, boxWidth } = computeBoxSlotGeometry(
-            api,
-            seriesIndex,
-            seriesCount,
-            isHorizontal,
-          );
-          const halfWidth = boxWidth / 2;
-          const whiskerCapHalf = Math.max(3, halfWidth * 0.55);
-          const notchInset = notched ? Math.min(halfWidth * 0.38, 7) : 0;
-
-          const toPoint = (catCoord: number, valCoord: number): number[] =>
-            api.coord(isHorizontal ? [valCoord, catCoord] : [catCoord, valCoord]);
-
-          const centerCat = categoryIndex + centerOffset;
-          const pLow = toPoint(centerCat, low);
-          const pQ1 = toPoint(centerCat, q1);
-          const pMedian = toPoint(centerCat, median);
-          const pQ3 = toPoint(centerCat, q3);
-          const pHigh = toPoint(centerCat, high);
-          const pNotchLow = toPoint(centerCat, notchLow);
-          const pNotchHigh = toPoint(centerCat, notchHigh);
-
-          const polygonPoints = isHorizontal
-            ? [
-                [pQ1[0], pQ1[1] - halfWidth],
-                [pNotchLow[0], pNotchLow[1] - halfWidth],
-                [pMedian[0], pMedian[1] - (halfWidth - notchInset)],
-                [pNotchHigh[0], pNotchHigh[1] - halfWidth],
-                [pQ3[0], pQ3[1] - halfWidth],
-                [pQ3[0], pQ3[1] + halfWidth],
-                [pNotchHigh[0], pNotchHigh[1] + halfWidth],
-                [pMedian[0], pMedian[1] + (halfWidth - notchInset)],
-                [pNotchLow[0], pNotchLow[1] + halfWidth],
-                [pQ1[0], pQ1[1] + halfWidth],
-              ]
-            : [
-                [pQ1[0] - halfWidth, pQ1[1]],
-                [pNotchLow[0] - halfWidth, pNotchLow[1]],
-                [pMedian[0] - (halfWidth - notchInset), pMedian[1]],
-                [pNotchHigh[0] - halfWidth, pNotchHigh[1]],
-                [pQ3[0] - halfWidth, pQ3[1]],
-                [pQ3[0] + halfWidth, pQ3[1]],
-                [pNotchHigh[0] + halfWidth, pNotchHigh[1]],
-                [pMedian[0] + (halfWidth - notchInset), pMedian[1]],
-                [pNotchLow[0] + halfWidth, pNotchLow[1]],
-                [pQ1[0] + halfWidth, pQ1[1]],
-              ];
-
-          const whiskerLines = isHorizontal
-            ? [
-                { x1: pLow[0], y1: pLow[1], x2: pQ1[0], y2: pQ1[1] },
-                {
-                  x1: pLow[0],
-                  y1: pLow[1] - whiskerCapHalf,
-                  x2: pLow[0],
-                  y2: pLow[1] + whiskerCapHalf,
-                },
-                { x1: pQ3[0], y1: pQ3[1], x2: pHigh[0], y2: pHigh[1] },
-                {
-                  x1: pHigh[0],
-                  y1: pHigh[1] - whiskerCapHalf,
-                  x2: pHigh[0],
-                  y2: pHigh[1] + whiskerCapHalf,
-                },
-                {
-                  x1: pMedian[0],
-                  y1: pMedian[1] - (halfWidth - notchInset),
-                  x2: pMedian[0],
-                  y2: pMedian[1] + (halfWidth - notchInset),
-                },
-              ]
-            : [
-                { x1: pLow[0], y1: pLow[1], x2: pQ1[0], y2: pQ1[1] },
-                {
-                  x1: pLow[0] - whiskerCapHalf,
-                  y1: pLow[1],
-                  x2: pLow[0] + whiskerCapHalf,
-                  y2: pLow[1],
-                },
-                { x1: pQ3[0], y1: pQ3[1], x2: pHigh[0], y2: pHigh[1] },
-                {
-                  x1: pHigh[0] - whiskerCapHalf,
-                  y1: pHigh[1],
-                  x2: pHigh[0] + whiskerCapHalf,
-                  y2: pHigh[1],
-                },
-                {
-                  x1: pMedian[0] - (halfWidth - notchInset),
-                  y1: pMedian[1],
-                  x2: pMedian[0] + (halfWidth - notchInset),
-                  y2: pMedian[1],
-                },
-              ];
-
-          const children: NonNullable<echarts.CustomSeriesRenderItemReturn>[] = [
-            {
-              type: 'polygon',
-              shape: { points: polygonPoints },
-              style: {
-                fill: fillColor,
-                stroke: color,
-                lineWidth: 1.5,
+        : {
+            type: 'boxplot',
+            datasetIndex: 0,
+            colorBy: 'series',
+            itemStyle: { color: fillColor, borderColor: color, borderWidth: 1.5 },
+            encode: horizontal ? { x: statsCols, y: 'catIdx' } : { x: 'catIdx', y: statsCols },
+            label: {
+              show: options.showDataLabels,
+              position: horizontal ? 'right' : 'top',
+              formatter: (params) => {
+                const row = params.value as DistributionSummaryRow;
+                return Number.isFinite(row?.[5]) ? formatStatValue(row[5]) : '';
               },
+              color,
+              fontSize: 11,
+              fontWeight: 600,
             },
-            ...whiskerLines.map((line, lineIdx) => ({
-              type: 'line' as const,
-              shape: line,
-              style: {
-                stroke: color,
-                lineWidth: lineIdx === 4 ? 2 : 1.5,
-              },
-            })),
-          ];
-
-          if (options.showDataLabels) {
-            children.push({
-              type: 'text',
-              x: isHorizontal ? pHigh[0] + 6 : pHigh[0],
-              y: isHorizontal ? pHigh[1] : pHigh[1] - 6,
-              style: {
-                text: formatStatValue(median),
-                align: isHorizontal ? 'left' : 'center',
-                verticalAlign: isHorizontal ? 'middle' : 'bottom',
-                fill: color,
-                fontSize: 11,
-                fontWeight: 600,
-              },
-            });
-          }
-
-          return {
-            type: 'group',
-            children,
-          };
-        },
-        z: 2,
-      });
-
-      // 2. Outliers scatter overlay
-      const outlierCoords: (number | string)[][] = [];
-      item.distributions.forEach((summary, categoryIndex) => {
-        if (!summary) {
-          return;
-        }
-        const offsetRatio = computeNormalizedSeriesOffset(seriesIndex, seriesCount);
-        for (const outlier of summary.outliers) {
-          outlierCoords.push(
-            isHorizontal
-              ? [outlier, categoryIndex + offsetRatio]
-              : [categoryIndex + offsetRatio, outlier],
-          );
-        }
-      });
-
-      echartsSeries.push({
-        name: item.name,
-        type: 'scatter',
-        silent: true,
-        symbolSize: 5,
-        itemStyle: { color },
-        data: outlierCoords,
-        z: 3,
-      });
-
-      // 3. Optional Mean & Standard Deviation (mean ± SD) overlay
-      if (showStdDev) {
-        echartsSeries.push({
-          name: item.name,
-          type: 'custom',
-          silent: true,
-          data: item.distributions.map((summary, categoryIndex) =>
-            summary
-              ? [
-                  categoryIndex,
-                  summary.mean,
-                  summary.mean - summary.stdDev,
-                  summary.mean + summary.stdDev,
-                ]
-              : [categoryIndex, NaN, NaN, NaN],
-          ),
-          renderItem: (_params, api) => {
-            const categoryIndex = api.value(0) as number;
-            const mean = api.value(1) as number;
-            const sdLow = api.value(2) as number;
-            const sdHigh = api.value(3) as number;
-
-            if (!Number.isFinite(mean)) {
-              return null;
-            }
-
-            const { centerOffset, boxWidth } = computeBoxSlotGeometry(
-              api,
-              seriesIndex,
-              seriesCount,
-              isHorizontal,
-            );
-            const halfWidth = boxWidth * 0.42;
-            const capHalf = Math.max(3, boxWidth * 0.25);
-            const centerCat = categoryIndex + centerOffset;
-
-            const toPoint = (val: number): number[] =>
-              api.coord(isHorizontal ? [val, centerCat] : [centerCat, val]);
-
-            const pMean = toPoint(mean);
-            const pLow = toPoint(sdLow);
-            const pHigh = toPoint(sdHigh);
-
-            const shapes = isHorizontal
-              ? [
-                  {
-                    x1: pMean[0],
-                    y1: pMean[1] - halfWidth,
-                    x2: pMean[0],
-                    y2: pMean[1] + halfWidth,
-                  },
-                  { x1: pLow[0], y1: pLow[1], x2: pHigh[0], y2: pHigh[1] },
-                  { x1: pLow[0], y1: pLow[1] - capHalf, x2: pLow[0], y2: pLow[1] + capHalf },
-                  { x1: pHigh[0], y1: pHigh[1] - capHalf, x2: pHigh[0], y2: pHigh[1] + capHalf },
-                ]
-              : [
-                  {
-                    x1: pMean[0] - halfWidth,
-                    y1: pMean[1],
-                    x2: pMean[0] + halfWidth,
-                    y2: pMean[1],
-                  },
-                  { x1: pLow[0], y1: pLow[1], x2: pHigh[0], y2: pHigh[1] },
-                  { x1: pLow[0] - capHalf, y1: pLow[1], x2: pLow[0] + capHalf, y2: pLow[1] },
-                  { x1: pHigh[0] - capHalf, y1: pHigh[1], x2: pHigh[0] + capHalf, y2: pHigh[1] },
-                ];
-
-            return {
-              type: 'group',
-              children: shapes.map((shape, idx) => ({
-                type: 'line',
-                shape,
-                style: {
-                  stroke: color,
-                  lineWidth: 1.5,
-                  lineDash: idx === 0 ? [3, 2] : undefined,
-                },
-              })),
-            };
+            z: 2,
           },
-          z: 4,
-        });
-      }
-    });
+      {
+        type: 'scatter',
+        datasetIndex: 1,
+        silent: true,
+        symbolSize: 4.5,
+        itemStyle: { color: applyHexAlpha(color, 0.72) },
+        encode: { x: 0, y: 1 },
+        z: 3,
+      },
+    ];
+
+    if (showStdDev) {
+      series.push({
+        type: 'custom',
+        datasetIndex: 0,
+        silent: true,
+        renderItem: (_params, api) => renderStdDevOverlay(api, horizontal, color),
+        z: 4,
+      });
+    }
 
     return {
       animationDurationUpdate: 260,
       animationEasingUpdate: 'cubicOut',
       title: resolveChartTitle(this.title()),
+      dataset: [{ dimensions: summaryDimensions, source: summarySource }, { source: jitterPoints }],
       tooltip: {
         trigger: 'item',
-        formatter: (rawParams) => formatBoxplotTooltip(rawParams, categories, showStdDev),
+        formatter: (rawParams) => formatBoxplotTooltip(rawParams, showStdDev),
       },
-      legend: {
-        show: showLegend,
-        type: 'scroll',
-        data: series.map((s) => s.name),
-        ...resolveChartLegend(options.legendPosition, hasTitle),
-      },
+      legend: { show: false },
       grid: resolveChartGrid({
         legendPosition: options.legendPosition,
-        showLegend,
+        showLegend: false,
         showAxisTitles: options.showAxisTitles,
         hasTitle,
       }),
-      xAxis: isHorizontal ? valueAxis : categoryAxis,
-      yAxis: isHorizontal ? { ...categoryAxis, inverse: true } : valueAxis,
-      series: echartsSeries,
+      xAxis: horizontal
+        ? resolveValueAxis({
+            title: this.valueAxisTitle(),
+            showTitle: options.showAxisTitles,
+            showGridLines: options.showGridLines,
+            isHorizontalAxis: true,
+          })
+        : resolveCategoryAxis({
+            categories,
+            title: this.categoryAxisTitle(),
+            showTitle: options.showAxisTitles,
+            isHorizontalAxis: true,
+          }),
+      yAxis: horizontal
+        ? {
+            ...resolveCategoryAxis({
+              categories,
+              title: this.categoryAxisTitle(),
+              showTitle: options.showAxisTitles,
+              isHorizontalAxis: false,
+            }),
+            inverse: true,
+          }
+        : resolveValueAxis({
+            title: this.valueAxisTitle(),
+            showTitle: options.showAxisTitles,
+            showGridLines: options.showGridLines,
+            isHorizontalAxis: false,
+          }),
+      series,
     };
   });
 
-  /**
-   * Toggles boxplot orientation between vertical and horizontal.
-   */
   protected toggleOrientation(): void {
     this.currentOrientation.update((current) =>
       current === 'vertical' ? 'horizontal' : 'vertical',
@@ -467,30 +241,167 @@ export class BoxplotChartComponent {
   }
 }
 
-function computeNormalizedSeriesOffset(seriesIndex: number, seriesCount: number): number {
-  if (seriesCount <= 1) {
-    return 0;
+type RenderApi = Parameters<NonNullable<echarts.CustomSeriesOption['renderItem']>>[1];
+
+function renderNotchedBox(
+  api: RenderApi,
+  horizontal: boolean,
+  color: string,
+  fillColor: string,
+  showDataLabels: boolean,
+): echarts.CustomSeriesRenderItemReturn {
+  const catIdx = api.value(0) as number;
+  const [low, q1, median, q3, high, notchLow, notchHigh] = [3, 4, 5, 6, 7, 8, 9].map(
+    (i) => api.value(i) as number,
+  );
+  if (!Number.isFinite(q1) || !Number.isFinite(q3)) {
+    return null;
   }
-  const groupSpan = 0.68;
-  const step = groupSpan / seriesCount;
-  return -groupSpan / 2 + step * (seriesIndex + 0.5);
+
+  const boxWidth = computeBoxWidth(api, horizontal);
+  const halfW = boxWidth / 2;
+  const capHalf = Math.max(3, halfW * 0.55);
+  const notchInset = Math.min(halfW * 0.38, 7);
+  const medianSpan = halfW - notchInset;
+
+  const [pLow, pQ1, pMed, pQ3, pHigh, pNL, pNH] = [
+    low,
+    q1,
+    median,
+    q3,
+    high,
+    notchLow,
+    notchHigh,
+  ].map((v) => toScreenPoint(api, horizontal, catIdx, v));
+
+  const rawPoly: [number, number][] = [
+    [pQ1[0] - halfW, pQ1[1]],
+    [pNL[0] - halfW, pNL[1]],
+    [pMed[0] - medianSpan, pMed[1]],
+    [pNH[0] - halfW, pNH[1]],
+    [pQ3[0] - halfW, pQ3[1]],
+    [pQ3[0] + halfW, pQ3[1]],
+    [pNH[0] + halfW, pNH[1]],
+    [pMed[0] + medianSpan, pMed[1]],
+    [pNL[0] + halfW, pNL[1]],
+    [pQ1[0] + halfW, pQ1[1]],
+  ];
+
+  const rawSegments: { seg: Segment; width: number }[] = [
+    { seg: { x1: pLow[0], y1: pLow[1], x2: pQ1[0], y2: pQ1[1] }, width: 1.5 },
+    {
+      seg: { x1: pLow[0] - capHalf, y1: pLow[1], x2: pLow[0] + capHalf, y2: pLow[1] },
+      width: 1.5,
+    },
+    { seg: { x1: pQ3[0], y1: pQ3[1], x2: pHigh[0], y2: pHigh[1] }, width: 1.5 },
+    {
+      seg: { x1: pHigh[0] - capHalf, y1: pHigh[1], x2: pHigh[0] + capHalf, y2: pHigh[1] },
+      width: 1.5,
+    },
+    {
+      seg: { x1: pMed[0] - medianSpan, y1: pMed[1], x2: pMed[0] + medianSpan, y2: pMed[1] },
+      width: 2,
+    },
+  ];
+
+  const children: NonNullable<echarts.CustomSeriesRenderItemReturn>[] = [
+    {
+      type: 'polygon',
+      shape: { points: rawPoly.map(([x, y]) => (horizontal ? rotateAround(x, y, pMed) : [x, y])) },
+      style: { fill: fillColor, stroke: color, lineWidth: 1.5 },
+    },
+    ...rawSegments.map(({ seg, width }) => ({
+      type: 'line' as const,
+      shape: horizontal ? rotateSegmentAround(seg, pMed) : seg,
+      style: { stroke: color, lineWidth: width },
+    })),
+  ];
+
+  if (showDataLabels) {
+    children.push({
+      type: 'text',
+      x: horizontal ? pHigh[0] + 6 : pHigh[0],
+      y: horizontal ? pHigh[1] : pHigh[1] - 6,
+      style: {
+        text: formatStatValue(median),
+        align: horizontal ? 'left' : 'center',
+        verticalAlign: horizontal ? 'middle' : 'bottom',
+        fill: color,
+        fontSize: 11,
+        fontWeight: 600,
+      },
+    });
+  }
+
+  return { type: 'group', children };
 }
 
-function computeBoxSlotGeometry(
-  api: Parameters<NonNullable<echarts.CustomSeriesOption['renderItem']>>[1],
-  seriesIndex: number,
-  seriesCount: number,
-  isHorizontal: boolean,
-): { centerOffset: number; boxWidth: number } {
-  const size = api.size!(isHorizontal ? [0, 1] : [1, 0]);
-  const categoryBandPx = Array.isArray(size) ? size[isHorizontal ? 1 : 0] : size;
-  const groupSpan = 0.68;
-  const slotSpan = groupSpan / seriesCount;
-  const rawWidth = categoryBandPx * slotSpan * 0.78;
-  const boxWidth = Math.max(8, Math.min(44, rawWidth));
-  const centerOffset = computeNormalizedSeriesOffset(seriesIndex, seriesCount);
+function renderStdDevOverlay(
+  api: RenderApi,
+  horizontal: boolean,
+  color: string,
+): echarts.CustomSeriesRenderItemReturn {
+  const catIdx = api.value(0) as number;
+  const mean = api.value(10) as number;
+  const sdLow = api.value(11) as number;
+  const sdHigh = api.value(12) as number;
+  if (!Number.isFinite(mean)) {
+    return null;
+  }
 
-  return { centerOffset, boxWidth };
+  const boxWidth = computeBoxWidth(api, horizontal);
+  const halfW = boxWidth * 0.42;
+  const capHalf = Math.max(3, boxWidth * 0.25);
+  const pMean = toScreenPoint(api, horizontal, catIdx, mean);
+  const pLow = toScreenPoint(api, horizontal, catIdx, sdLow);
+  const pHigh = toScreenPoint(api, horizontal, catIdx, sdHigh);
+
+  const rawShapes: Segment[] = [
+    { x1: pMean[0] - halfW, y1: pMean[1], x2: pMean[0] + halfW, y2: pMean[1] },
+    { x1: pLow[0], y1: pLow[1], x2: pHigh[0], y2: pHigh[1] },
+    { x1: pLow[0] - capHalf, y1: pLow[1], x2: pLow[0] + capHalf, y2: pLow[1] },
+    { x1: pHigh[0] - capHalf, y1: pHigh[1], x2: pHigh[0] + capHalf, y2: pHigh[1] },
+  ];
+
+  return {
+    type: 'group',
+    children: rawShapes.map((shape, idx) => ({
+      type: 'line',
+      shape: horizontal ? rotateSegmentAround(shape, pMean) : shape,
+      style: { stroke: color, lineWidth: 1.5, lineDash: idx === 0 ? [3, 2] : undefined },
+    })),
+  };
+}
+
+function toScreenPoint(
+  api: RenderApi,
+  horizontal: boolean,
+  catCoord: number,
+  valCoord: number,
+): [number, number] {
+  const [px, py] = api.coord(horizontal ? [valCoord, catCoord] : [catCoord, valCoord]);
+  return [px, py];
+}
+
+function rotateAround(x: number, y: number, [cx, cy]: [number, number]): [number, number] {
+  return [cx - (y - cy), cy + (x - cx)];
+}
+
+function rotateSegmentAround(seg: Segment, pivot: [number, number]): Segment {
+  const [x1, y1] = rotateAround(seg.x1, seg.y1, pivot);
+  const [x2, y2] = rotateAround(seg.x2, seg.y2, pivot);
+  return { x1, y1, x2, y2 };
+}
+
+function deterministicUnit(a: number, b: number, c: number): number {
+  const x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+function computeBoxWidth(api: RenderApi, horizontal: boolean): number {
+  const size = api.size!(horizontal ? [0, 1] : [1, 0]);
+  const categoryBandPx = Array.isArray(size) ? size[horizontal ? 1 : 0] : size;
+  return Math.max(8, Math.min(48, categoryBandPx * 0.52));
 }
 
 function applyHexAlpha(color: string, alpha: number): string {
@@ -515,27 +426,18 @@ function formatStatValue(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
-function formatBoxplotTooltip(
-  rawParams: unknown,
-  categories: readonly string[],
-  showStdDev: boolean,
-): string {
-  const params = rawParams as {
-    seriesName?: string;
-    data?: { value?: number[]; summary?: DistributionSummary | null };
-  };
-  const summary = params.data?.summary;
-  const categoryIdx = params.data?.value?.[0];
-  if (!summary || typeof categoryIdx !== 'number') {
+function formatBoxplotTooltip(rawParams: unknown, showStdDev: boolean): string {
+  const params = rawParams as { value?: DistributionSummaryRow };
+  const row = params.value;
+  if (!row || row.length < 13) {
     return '';
   }
 
-  const categoryName = categories[categoryIdx] ?? '';
-  const [min, q1, median, q3, max] = summary.stats;
+  const [, category, count, min, q1, median, q3, max, , , mean, sdLow] = row;
+  const stdDev = mean - sdLow;
 
   const lines = [
-    `<strong>${categoryName}</strong>`,
-    params.seriesName ? `<span>${params.seriesName} (n = ${summary.count})</span>` : '',
+    `<strong>${category}</strong> (n = ${count})`,
     `Max: <b>${formatStatValue(max)}</b>`,
     `Q3: <b>${formatStatValue(q3)}</b>`,
     `Median: <b>${formatStatValue(median)}</b>`,
@@ -544,10 +446,8 @@ function formatBoxplotTooltip(
   ];
 
   if (showStdDev) {
-    lines.push(
-      `Mean ± SD: <b>${formatStatValue(summary.mean)} ± ${formatStatValue(summary.stdDev)}</b>`,
-    );
+    lines.push(`Mean ± SD: <b>${formatStatValue(mean)} ± ${formatStatValue(stdDev)}</b>`);
   }
 
-  return lines.filter(Boolean).join('<br/>');
+  return lines.join('<br/>');
 }

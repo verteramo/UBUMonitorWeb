@@ -31,7 +31,6 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { DomSanitizer } from '@angular/platform-browser';
 import { CollectionStore } from '@core/stores/features/collection.feature';
-import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
 
 /**
  * Template context provided to rows projected via `filterableItem`.
@@ -47,7 +46,6 @@ export type FilterableCollectionItemContext<Id> = {
  */
 @Directive({
   selector: 'ng-template[filterableActions]',
-  standalone: true,
 })
 export class FilterableActionsDirective {}
 
@@ -56,7 +54,6 @@ export class FilterableActionsDirective {}
  */
 @Directive({
   selector: 'ng-template[filterableItem]',
-  standalone: true,
 })
 export class FilterableItemDirective {}
 
@@ -65,18 +62,16 @@ export class FilterableItemDirective {}
  */
 @Directive({
   selector: 'ng-template[filterableFilters]',
-  standalone: true,
 })
 export class FilterableFiltersDirective {}
 
 /**
  * Generic virtualized filterable collection component with integrated bulk selection,
- * search input with predictive autocomplete suggestions, selection-intersection toggle,
- * toolbar quick actions, optional dropdown filter menu, and persistent alphabetical sort toggle.
+ * search input, selection-intersection toggle, toolbar quick actions, optional dropdown
+ * filter menu, and persistent alphabetical sort toggle.
  */
 @Component({
   selector: 'app-filterable-collection',
-  standalone: true,
   imports: [
     NgTemplateOutlet,
     MatCheckboxModule,
@@ -84,7 +79,6 @@ export class FilterableFiltersDirective {}
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
-    AutocompleteDirective,
     CdkVirtualScrollViewport,
     CdkFixedSizeVirtualScroll,
     CdkVirtualForOf,
@@ -111,12 +105,6 @@ export class FilterableCollectionComponent<Id> {
   /** Track-by function for virtualized IDs. */
   readonly trackBy = input<(index: number, id: Id) => unknown>((_index: number, id: Id) => id);
 
-  /**
-   * Optional fallback formatter converting a filtered item ID into a suggestion label
-   * when `labelsById` is not available on the store.
-   */
-  readonly formatSuggestion = input<(id: Id) => string>((id: Id) => String(id));
-
   protected readonly itemTemplate = contentChild.required(FilterableItemDirective, {
     read: TemplateRef<FilterableCollectionItemContext<Id>>,
   });
@@ -127,28 +115,6 @@ export class FilterableCollectionComponent<Id> {
 
   protected readonly filtersTemplate = contentChild(FilterableFiltersDirective, {
     read: TemplateRef,
-  });
-
-  /** Distinct suggestion strings derived from currently filtered items. */
-  protected readonly autocompleteOptions = computed<readonly string[]>(() => {
-    const storeValue = this.store() as unknown as {
-      filteredIds: () => readonly Id[];
-      labelsById?: () => Map<Id, string>;
-    };
-    const labelsMap = storeValue.labelsById?.();
-    const formatter = this.formatSuggestion();
-    const unique = new Set<string>();
-
-    for (const id of storeValue.filteredIds()) {
-      const label = (labelsMap?.get(id) ?? formatter(id)).trim();
-      if (label) {
-        unique.add(label);
-      }
-    }
-
-    return [...unique].sort((a, b) =>
-      a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
-    );
   });
 
   /** Accessible label for the bulk selection checkbox based on current selection state. */

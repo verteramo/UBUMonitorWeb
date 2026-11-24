@@ -46,7 +46,7 @@
   @let user = session.currentUser();
   <!-- Authenticated user profile and Moodle site link bar -->
   <section class="user-bar">
-    <app-avatar [data]="user" [size]="44" square />
+    <app-avatar [data]="user" [size]="44" />
 
     <div class="user-details">
       <h2>{{ user.fullName }}</h2>
@@ -159,8 +159,6 @@
           [width]="82"
           [height]="36"
           [fontSize]="11.5"
-          matTooltip="Matching courses"
-          i18n-matTooltip
           i18n-aria-label
           aria-label="Matching courses"
         />
@@ -168,15 +166,16 @@
 
       @let isLoading = store.courses.isLoading();
       @let isEmpty = !isLoading && store.filteredCourses().length === 0;
-      <!-- Sortable courses table with loading and empty states -->
-      <div class="table-container" [class.is-empty]="isLoading || isEmpty">
+      <!-- Sortable courses table with sticky header, row recycling, and expandable details -->
+      <div class="table-container" [class.is-empty]="isLoading || isEmpty" tabindex="0">
         <table
           mat-table
           matSort
+          recycleRows
+          multiTemplateDataRows
           [matSortDisabled]="isLoading"
-          [matSortActive]="store.model().sort.active"
-          [matSortDirection]="store.model().sort.direction"
-          [dataSource]="isLoading ? [] : store.filteredCourses()"
+          [dataSource]="dataSource"
+          [trackBy]="trackByCourseId"
           (matSortChange)="onSortChange($event)"
         >
           <!-- Radio selection column -->
@@ -206,10 +205,27 @@
 
           <!-- Course title and temporal status badge -->
           <ng-container matColumnDef="name">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-name" i18n>Course</th>
+            <th
+              mat-header-cell
+              *matHeaderCellDef
+              mat-sort-header
+              sortActionDescription="Sort by course name"
+              i18n-sortActionDescription
+              class="col-name"
+              i18n
+            >
+              Course
+            </th>
             <td mat-cell *matCellDef="let course" class="col-name">
               <div class="course-name-cell">
-                <span class="course-title" [matTooltip]="course.name">{{ course.name }}</span>
+                <span
+                  class="course-title"
+                  [matTooltip]="course.name"
+                  matTooltipPosition="above"
+                  [matTooltipShowDelay]="400"
+                >
+                  {{ course.name }}
+                </span>
                 @let status = getStatus(course);
                 <span class="status-badge" [class]="status">{{ status }}</span>
               </div>
@@ -218,7 +234,15 @@
 
           <!-- Course category column -->
           <ng-container matColumnDef="category">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-category" i18n>
+            <th
+              mat-header-cell
+              *matHeaderCellDef
+              mat-sort-header
+              sortActionDescription="Sort by category"
+              i18n-sortActionDescription
+              class="col-category"
+              i18n
+            >
               Category
             </th>
             <td
@@ -226,6 +250,8 @@
               *matCellDef="let course"
               class="col-category"
               [matTooltip]="course.category"
+              matTooltipPosition="above"
+              [matTooltipShowDelay]="400"
             >
               {{ course.category }}
             </td>
@@ -233,7 +259,15 @@
 
           <!-- Last access column -->
           <ng-container matColumnDef="lastAccess">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-last-access" i18n>
+            <th
+              mat-header-cell
+              *matHeaderCellDef
+              mat-sort-header
+              sortActionDescription="Sort by last access"
+              i18n-sortActionDescription
+              class="col-last-access"
+              i18n
+            >
               Last access
             </th>
             <td
@@ -241,6 +275,8 @@
               *matCellDef="let course"
               class="col-last-access"
               [matTooltip]="course.lastAccessTs | timeAgo"
+              matTooltipPosition="above"
+              [matTooltipShowDelay]="400"
             >
               {{ course.lastAccessTs | timeAgo }}
             </td>
@@ -248,7 +284,15 @@
 
           <!-- Start date column -->
           <ng-container matColumnDef="startDate">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-date" i18n>
+            <th
+              mat-header-cell
+              *matHeaderCellDef
+              mat-sort-header
+              sortActionDescription="Sort by start date"
+              i18n-sortActionDescription
+              class="col-date"
+              i18n
+            >
               Start date
             </th>
             <td
@@ -258,6 +302,8 @@
               [matTooltip]="
                 course.startDateTs ? (course.startDateTs * 1000 | date: 'yyyy/MM/dd') : '-'
               "
+              matTooltipPosition="above"
+              [matTooltipShowDelay]="400"
             >
               @if (course.startDateTs) {
                 {{ course.startDateTs * 1000 | date: 'yyyy/MM/dd' }}
@@ -269,7 +315,15 @@
 
           <!-- End date column -->
           <ng-container matColumnDef="endDate">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-date" i18n>
+            <th
+              mat-header-cell
+              *matHeaderCellDef
+              mat-sort-header
+              sortActionDescription="Sort by end date"
+              i18n-sortActionDescription
+              class="col-date"
+              i18n
+            >
               End date
             </th>
             <td
@@ -277,6 +331,8 @@
               *matCellDef="let course"
               class="col-date"
               [matTooltip]="course.endDateTs ? (course.endDateTs * 1000 | date: 'yyyy/MM/dd') : '-'"
+              matTooltipPosition="above"
+              [matTooltipShowDelay]="400"
             >
               @if (course.endDateTs) {
                 {{ course.endDateTs * 1000 | date: 'yyyy/MM/dd' }}
@@ -286,29 +342,112 @@
             </td>
           </ng-container>
 
-          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <!-- Expand row toggle column -->
+          <ng-container matColumnDef="expand">
+            <th
+              mat-header-cell
+              *matHeaderCellDef
+              class="col-expand"
+              i18n-aria-label
+              aria-label="Course details"
+            ></th>
+            <td mat-cell *matCellDef="let course" class="col-expand">
+              <button
+                matIconButton
+                type="button"
+                class="expand-toggle-btn"
+                [class.is-expanded]="isExpanded(course)"
+                [attr.aria-expanded]="isExpanded(course)"
+                i18n-aria-label
+                aria-label="Expand course details"
+                (click)="onToggleExpand(course); $event.stopPropagation()"
+              >
+                <mat-icon aria-hidden="true">keyboard_arrow_down</mat-icon>
+              </button>
+            </td>
+          </ng-container>
+
+          <!-- Expandable detail row containing course picture, summary, and Moodle link -->
+          <ng-container matColumnDef="expandedDetail">
+            <td
+              mat-cell
+              *matCellDef="let course"
+              [attr.colspan]="columns.length"
+              class="detail-cell"
+            >
+              <div
+                class="course-detail-wrapper"
+                [class.is-expanded]="isExpanded(course)"
+                (click)="$event.stopPropagation()"
+              >
+                <div class="course-detail-content">
+                  <app-picture
+                    class="course-banner"
+                    [src]="course.picture"
+                    icon="menu_book"
+                    [width]="156"
+                    [height]="88"
+                  />
+
+                  <div class="course-summary-panel">
+                    <div class="summary-header">
+                      <span class="app-eyebrow-label summary-label" i18n>Summary</span>
+
+                      @if (course.url) {
+                        <a
+                          class="course-external-link"
+                          [href]="course.url"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span i18n>Open in Moodle</span>
+                          <mat-icon aria-hidden="true">open_in_new</mat-icon>
+                        </a>
+                      }
+                    </div>
+
+                    @if (course.summary != null) {
+                      <div class="course-summary-box">
+                        <app-external-content [content]="course.summary" />
+                      </div>
+                    } @else {
+                      <p class="empty-summary" i18n>No description available.</p>
+                    }
+                  </div>
+                </div>
+              </div>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
           <tr
             mat-row
             *matRowDef="let row; columns: columns"
             class="clickable-row"
             [class.selected-row]="store.model().courseId === row.id"
+            [class.expanded-row]="isExpanded(row)"
             (click)="onSelectCourse(row.id)"
           ></tr>
-        </table>
+          <tr mat-row *matRowDef="let row; columns: ['expandedDetail']" class="detail-row"></tr>
 
-        @if (isLoading) {
-          <div class="empty-state">
-            <mat-progress-spinner diameter="28" mode="indeterminate" />
-            <p i18n>Loading courses...</p>
-          </div>
-        } @else if (isEmpty) {
-          <div class="empty-state">
-            <mat-icon class="empty-icon" aria-hidden="true">
-              {{ store.hasActiveFilters() ? 'filter_list_off' : 'school' }}
-            </mat-icon>
-            <p i18n>There are no courses available for this selection.</p>
-          </div>
-        }
+          <tr class="mat-row" *matNoDataRow>
+            <td class="mat-cell no-data-cell" [attr.colspan]="columns.length">
+              @if (isLoading) {
+                <div class="empty-state">
+                  <mat-progress-spinner diameter="28" mode="indeterminate" />
+                  <p i18n>Loading courses...</p>
+                </div>
+              } @else {
+                <div class="empty-state">
+                  <mat-icon class="empty-icon" aria-hidden="true">
+                    {{ store.hasActiveFilters() ? 'filter_list_off' : 'school' }}
+                  </mat-icon>
+                  <p i18n>There are no courses available for this selection.</p>
+                </div>
+              }
+            </td>
+          </tr>
+        </table>
       </div>
     </main>
 
@@ -320,11 +459,21 @@
           <div class="selected-content">
             <span class="app-eyebrow-label" i18n>Selection</span>
             @if (selected.category) {
-              <div class="summary-line" [matTooltip]="selected.category">
+              <div
+                class="summary-line"
+                [matTooltip]="selected.category"
+                matTooltipPosition="above"
+                [matTooltipShowDelay]="400"
+              >
                 {{ selected.category }}
               </div>
             }
-            <div class="summary-line strong" [matTooltip]="selected.name">
+            <div
+              class="summary-line strong"
+              [matTooltip]="selected.name"
+              matTooltipPosition="above"
+              [matTooltipShowDelay]="400"
+            >
               {{ selected.name }}
             </div>
           </div>

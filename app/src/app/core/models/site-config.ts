@@ -13,4 +13,5 @@ export type SiteConfig = {
   loginUrl: string | null;
   loginInstructions: string | null;
   maintenanceMessage: string | null;
+  logoutUrl: string;
 };

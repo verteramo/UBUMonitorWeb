@@ -9,26 +9,20 @@ import { LogRecord } from '@core/models/log-record';
 import { extractLogUserId } from '@core/utils/log-attributes.util';
 import { TimeMetricCube, UserCohort, UserMetricMatrix } from './data.aggregation';
 import {
-  BivariatePoint,
-  BivariateSeries,
-  BivariateSeriesDataset,
-  CategoricalSeriesDataset,
-  DistributionSeries,
-  DistributionSeriesDataset,
-  DistributionSummary,
-  ScalarSeries,
+  BivariateRow,
+  DistributionSampleRow,
+  DistributionSummaryRow,
+  EChartsBivariateDataset,
+  EChartsDistributionDataset,
+  EChartsTableDataset,
   TabularColumn,
   TabularDataset,
-  TemporalSeriesDataset,
 } from './data.types';
 
 /*******************************************************************************
- * 1. Tabular Projections (Localized Log Records Table)
+ * 1. Tabular Projection (Material Table & CSV Exports)
  ******************************************************************************/
 
-/**
- * Display-ready row representation of a single Moodle log entry.
- */
 export type LogTableRow = {
   id: string;
   date: string;
@@ -39,9 +33,6 @@ export type LogTableRow = {
   ipAddress: string;
 };
 
-/**
- * Localized column definitions for the raw log records table.
- */
 export const LOG_TABLE_COLUMNS: TabularColumn[] = [
   { key: 'date', label: $localize`Date`, minWidth: 145 },
   { key: 'participant', label: $localize`Participant`, minWidth: 135 },
@@ -51,14 +42,6 @@ export const LOG_TABLE_COLUMNS: TabularColumn[] = [
   { key: 'ipAddress', label: $localize`IP Address`, minWidth: 115 },
 ];
 
-/**
- * Projects filtered raw log records into a localized {@link TabularDataset} of {@link LogTableRow}.
- *
- * @param logs Filtered log entries to format.
- * @param participantNameById Lookup resolving each `userId` to its full display name.
- * @param locale Active Angular locale identifier used for timestamp formatting.
- * @returns Complete tabular dataset containing column schema and formatted rows.
- */
 export function projectLogsToTabularDataset(
   logs: readonly LogRecord[],
   participantNameById: ReadonlyMap<number, string>,
@@ -78,249 +61,98 @@ export function projectLogsToTabularDataset(
     };
   });
 
-  return {
-    columns: [...LOG_TABLE_COLUMNS],
-    rows,
-  };
+  return { columns: [...LOG_TABLE_COLUMNS], rows };
 }
 
 /*******************************************************************************
- * 2. Categorical Projections (User Series, Cohort Totals, Heatmaps, Radar)
+ * 2. ECharts 2D Table Projections (Bars, Heatmaps, Radar, Temporal Lines)
  ******************************************************************************/
 
-/**
- * Projects a {@link UserMetricMatrix} into one scalar series per participant.
- *
- * Directly feeds stacked/grouped user bar charts as well as 2D heatmaps
- * (`metrics × participants`).
- *
- * @param matrix Pre-aggregated `Users × Metrics` matrix.
- * @param targetUserIds Ordered participant IDs to include as series.
- * @param participantNameById Lookup resolving each `userId` to its display label.
- * @returns Categorical dataset with metrics on `categories` and one series per user.
- */
-export function projectMatrixToUserCategoricalSeries(
+const EMPTY_ECHARTS_TABLE: EChartsTableDataset = {
+  dimensions: [],
+  seriesNames: [],
+  source: [],
+};
+
+export function projectMatrixToUserTable(
   matrix: UserMetricMatrix,
   targetUserIds: Iterable<number>,
   participantNameById: ReadonlyMap<number, string>,
-): CategoricalSeriesDataset {
-  if (matrix.metricIds.length === 0) {
-    return { categories: [], series: [] };
+): EChartsTableDataset {
+  const metricCount = matrix.metricIds.length;
+  if (metricCount === 0) {
+    return EMPTY_ECHARTS_TABLE;
   }
 
-  const series: ScalarSeries[] = [];
+  const activeUsers: { name: string; counts: number[] }[] = [];
   for (const userId of targetUserIds) {
-    const row = matrix.countsByUser.get(userId);
-    if (!row) {
-      continue;
+    const counts = matrix.countsByUser.get(userId);
+    if (counts) {
+      activeUsers.push({ name: participantNameById.get(userId) ?? String(userId), counts });
     }
-
-    series.push({
-      id: userId,
-      name: participantNameById.get(userId) ?? String(userId),
-      data: [...row],
-    });
   }
 
-  if (series.length === 0) {
-    return { categories: [], series: [] };
+  if (activeUsers.length === 0) {
+    return EMPTY_ECHARTS_TABLE;
   }
 
-  return {
-    categories: [...matrix.metricLabels],
-    series,
-  };
+  const seriesNames = activeUsers.map((u) => u.name);
+  const source = matrix.metricLabels.map((label, mIdx) => [
+    label,
+    ...activeUsers.map((u) => u.counts[mIdx]),
+  ]);
+
+  return { dimensions: ['category', ...seriesNames], seriesNames, source };
 }
 
-/**
- * Projects a {@link UserMetricMatrix} into summed totals per {@link UserCohort}.
- *
- * Equivalent to UBUMonitor Desktop `TotalBar` (e.g., Selected users vs. Filtered users
- * vs. Moodle Groups), operating in $O(C \cdot U \cdot M)$ without re-scanning raw logs.
- *
- * @param matrix Pre-aggregated `Users × Metrics` matrix.
- * @param cohorts Ordered cohort definitions to aggregate and compare.
- * @returns Categorical dataset with metrics on `categories` and one summed series per cohort.
- */
-export function projectMatrixToCohortCategoricalSeries(
+export function projectMatrixToCohortTable(
   matrix: UserMetricMatrix,
   cohorts: readonly UserCohort[],
-): CategoricalSeriesDataset {
+): EChartsTableDataset {
   const metricCount = matrix.metricIds.length;
   if (metricCount === 0 || cohorts.length === 0) {
-    return { categories: [], series: [] };
+    return EMPTY_ECHARTS_TABLE;
   }
 
-  const series: ScalarSeries[] = cohorts.map((cohort) => {
+  const cohortTotals = cohorts.map((cohort) => {
     const totals = new Array<number>(metricCount).fill(0);
     for (const userId of cohort.userIds) {
       const row = matrix.countsByUser.get(userId);
-      if (!row) {
-        continue;
-      }
-      for (let i = 0; i < metricCount; i++) {
-        totals[i] += row[i];
-      }
-    }
-
-    return {
-      id: cohort.id,
-      name: cohort.name,
-      data: totals,
-    };
-  });
-
-  return {
-    categories: [...matrix.metricLabels],
-    series,
-  };
-}
-
-/*******************************************************************************
- * 3. Distribution Projections (Boxplots & Violins — Element-wise & Temporal)
- ******************************************************************************/
-
-/**
- * Projects a {@link UserMetricMatrix} into a {@link DistributionSeriesDataset}
- * comparing per-user activity distributions across cohorts for every active metric.
- *
- * Directly feeds element-wise Boxplot and Violin visualizations.
- *
- * @param matrix Pre-aggregated `Users × Metrics` matrix.
- * @param cohorts Ordered cohort definitions to compare.
- * @param includeSamples Whether to retain sorted raw observations in each summary (for KDE/Violin).
- * @returns Distribution dataset indexed by `matrix.metricLabels`.
- */
-export function projectMatrixToDistributionSeries(
-  matrix: UserMetricMatrix,
-  cohorts: readonly UserCohort[],
-  includeSamples = false,
-): DistributionSeriesDataset {
-  const metricCount = matrix.metricIds.length;
-  if (metricCount === 0 || cohorts.length === 0) {
-    return { categories: [], series: [] };
-  }
-
-  const series: DistributionSeries[] = cohorts.map((cohort) => {
-    const cohortUserIds = Array.from(cohort.userIds);
-    const distributions: (DistributionSummary | null)[] = [];
-
-    for (let metricIdx = 0; metricIdx < metricCount; metricIdx++) {
-      const samples: number[] = [];
-      for (const userId of cohortUserIds) {
-        const row = matrix.countsByUser.get(userId);
-        if (row) {
-          samples.push(row[metricIdx]);
+      if (row) {
+        for (let i = 0; i < metricCount; i++) {
+          totals[i] += row[i];
         }
       }
-      distributions.push(summarizeSamples(samples, includeSamples));
     }
-
-    return {
-      id: cohort.id,
-      name: cohort.name,
-      distributions,
-    };
+    return totals;
   });
 
-  return {
-    categories: [...matrix.metricLabels],
-    series,
-  };
+  const seriesNames = cohorts.map((c) => c.name);
+  const source = matrix.metricLabels.map((label, mIdx) => [
+    label,
+    ...cohortTotals.map((totals) => totals[mIdx]),
+  ]);
+
+  return { dimensions: ['category', ...seriesNames], seriesNames, source };
 }
 
-/**
- * Projects a {@link TimeMetricCube} into a {@link DistributionSeriesDataset}
- * capturing per-user total activity distributions across chronological buckets.
- *
- * Directly feeds time-bucketed Boxplot and Violin visualizations (`Boxplot Tiempo` / `Violín Tiempo`).
- *
- * @param cube Pre-aggregated `Users × TimeBuckets × Metrics` cube.
- * @param cohorts Ordered cohort definitions to compare.
- * @param includeSamples Whether to retain sorted raw observations in each summary (for KDE/Violin).
- * @returns Distribution dataset indexed by `cube.bucketKeys`.
- */
-export function projectTimeCubeToDistributionSeries(
-  cube: TimeMetricCube,
-  cohorts: readonly UserCohort[],
-  includeSamples = false,
-): DistributionSeriesDataset {
-  const bucketCount = cube.bucketKeys.length;
-  if (bucketCount === 0 || cohorts.length === 0) {
-    return { categories: [], series: [] };
-  }
-
-  const series: DistributionSeries[] = cohorts.map((cohort) => {
-    const cohortUserIds = Array.from(cohort.userIds);
-    const distributions: (DistributionSummary | null)[] = [];
-
-    for (let bIdx = 0; bIdx < bucketCount; bIdx++) {
-      const samples: number[] = [];
-      for (const userId of cohortUserIds) {
-        const userBuckets = cube.countsByUser.get(userId);
-        if (!userBuckets) {
-          continue;
-        }
-        let userBucketTotal = 0;
-        for (const count of userBuckets[bIdx]) {
-          userBucketTotal += count;
-        }
-        samples.push(userBucketTotal);
-      }
-      distributions.push(summarizeSamples(samples, includeSamples));
-    }
-
-    return {
-      id: cohort.id,
-      name: cohort.name,
-      distributions,
-    };
-  });
-
-  return {
-    categories: [...cube.bucketKeys],
-    series,
-  };
-}
-
-/*******************************************************************************
- * 4. Temporal Projections (Trends, Cumulative & Relative Series)
- ******************************************************************************/
-
-/**
- * Options controlling transformations applied during temporal series projection.
- */
 export type TemporalProjectionOptions = {
-  /** When `true`, transforms each bucket value into its running cumulative sum. */
   cumulative?: boolean;
-  /** When `true`, normalizes values to percentages (`0..100`) relative to the series total. */
   relative?: boolean;
 };
 
-/**
- * Projects a {@link TimeMetricCube} into chronological activity series per cohort.
- *
- * Supports raw per-bucket counts, cumulative totals (`Acumulados`), and percentage-normalized
- * curves (`Acum. Relativos`).
- *
- * @param cube Pre-aggregated `Users × TimeBuckets × Metrics` cube.
- * @param cohorts Ordered cohort definitions to compare over time.
- * @param options Optional cumulative and relative normalization flags.
- * @returns Temporal dataset indexed by `cube.bucketKeys`.
- */
-export function projectTimeCubeToTemporalSeries(
+export function projectTimeCubeToTable(
   cube: TimeMetricCube,
   cohorts: readonly UserCohort[],
   options: TemporalProjectionOptions = {},
-): TemporalSeriesDataset {
+): EChartsTableDataset {
   const bucketCount = cube.bucketKeys.length;
   if (bucketCount === 0 || cohorts.length === 0) {
-    return { timestamps: [], series: [] };
+    return EMPTY_ECHARTS_TABLE;
   }
 
-  const series: ScalarSeries[] = cohorts.map((cohort) => {
+  const cohortSeries = cohorts.map((cohort) => {
     const raw = new Array<number>(bucketCount).fill(0);
-
     for (const userId of cohort.userIds) {
       const userBuckets = cube.countsByUser.get(userId);
       if (!userBuckets) {
@@ -336,164 +168,221 @@ export function projectTimeCubeToTemporalSeries(
     let data = raw;
     if (options.cumulative) {
       let running = 0;
-      data = raw.map((val) => {
-        running += val;
-        return running;
-      });
+      data = raw.map((v) => (running += v));
     }
 
     if (options.relative) {
       const total = options.cumulative
         ? (data[data.length - 1] ?? 0)
-        : raw.reduce((acc, val) => acc + val, 0);
-      data = total > 0 ? data.map((val) => Number(((val / total) * 100).toFixed(2))) : data;
+        : raw.reduce((acc, v) => acc + v, 0);
+      if (total > 0) {
+        data = data.map((v) => Number(((v / total) * 100).toFixed(2)));
+      }
     }
 
-    return {
-      id: cohort.id,
-      name: cohort.name,
-      data,
-    };
+    return data;
+  });
+
+  const seriesNames = cohorts.map((c) => c.name);
+  const source = cube.bucketKeys.map((bucket, bIdx) => [
+    bucket,
+    ...cohortSeries.map((series) => series[bIdx]),
+  ]);
+
+  return { dimensions: ['timestamp', ...seriesNames], seriesNames, source };
+}
+
+/*******************************************************************************
+ * 3. ECharts Distribution Projections (Boxplots & Violins)
+ ******************************************************************************/
+
+export const DISTRIBUTION_SUMMARY_DIMENSIONS = [
+  'catIdx',
+  'category',
+  'count',
+  'min',
+  'q1',
+  'median',
+  'q3',
+  'max',
+  'notchLow',
+  'notchHigh',
+  'mean',
+  'sdLow',
+  'sdHigh',
+];
+
+export const DISTRIBUTION_SAMPLE_DIMENSIONS = ['catIdx', 'category', 'value', 'userId', 'userName'];
+
+const EMPTY_DISTRIBUTION_DATASET: EChartsDistributionDataset = {
+  categories: [],
+  summaryDimensions: [...DISTRIBUTION_SUMMARY_DIMENSIONS],
+  summarySource: [],
+  sampleDimensions: [...DISTRIBUTION_SAMPLE_DIMENSIONS],
+  samplesSource: [],
+};
+
+export function projectMatrixToDistributionDataset(
+  matrix: UserMetricMatrix,
+  userIds: Iterable<number>,
+  participantNameById: ReadonlyMap<number, string>,
+): EChartsDistributionDataset {
+  return buildDistributionDataset(
+    matrix.metricLabels,
+    userIds,
+    participantNameById,
+    (userId, mIdx) => matrix.countsByUser.get(userId)?.[mIdx],
+  );
+}
+
+export function projectTimeCubeToDistributionDataset(
+  cube: TimeMetricCube,
+  userIds: Iterable<number>,
+  participantNameById: ReadonlyMap<number, string>,
+): EChartsDistributionDataset {
+  return buildDistributionDataset(cube.bucketKeys, userIds, participantNameById, (userId, bIdx) => {
+    const bucket = cube.countsByUser.get(userId)?.[bIdx];
+    return bucket ? bucket.reduce((acc, v) => acc + v, 0) : undefined;
+  });
+}
+
+function buildDistributionDataset(
+  categories: readonly string[],
+  userIds: Iterable<number>,
+  participantNameById: ReadonlyMap<number, string>,
+  readValue: (userId: number, slotIdx: number) => number | undefined,
+): EChartsDistributionDataset {
+  const orderedUserIds = Array.from(userIds);
+  if (categories.length === 0 || orderedUserIds.length === 0) {
+    return EMPTY_DISTRIBUTION_DATASET;
+  }
+
+  const summarySource: DistributionSummaryRow[] = [];
+  const samplesSource: DistributionSampleRow[] = [];
+
+  categories.forEach((category, catIdx) => {
+    const values: number[] = [];
+
+    for (const userId of orderedUserIds) {
+      const val = readValue(userId, catIdx);
+      if (val !== undefined) {
+        values.push(val);
+        samplesSource.push([
+          catIdx,
+          category,
+          val,
+          userId,
+          participantNameById.get(userId) ?? String(userId),
+        ]);
+      }
+    }
+
+    const summaryRow = computeSummaryRow(catIdx, category, values);
+    if (summaryRow) {
+      summarySource.push(summaryRow);
+    }
   });
 
   return {
-    timestamps: [...cube.bucketKeys],
-    series,
+    categories: [...categories],
+    summaryDimensions: [...DISTRIBUTION_SUMMARY_DIMENSIONS],
+    summarySource,
+    sampleDimensions: [...DISTRIBUTION_SAMPLE_DIMENSIONS],
+    samplesSource,
   };
 }
 
 /*******************************************************************************
- * 5. Bivariate Projections (2D Correlation & User Dispersion)
+ * 4. ECharts Bivariate Projection (Correlation / Dispersion Scatter)
  ******************************************************************************/
 
-/**
- * Projects two selected metric columns from a {@link UserMetricMatrix} into 2D `(x, y)`
- * coordinate pairs grouped by {@link UserCohort}.
- *
- * @param matrix Pre-aggregated `Users × Metrics` matrix.
- * @param xMetricIndex Column index in `matrix.metricIds` mapped to the X axis.
- * @param yMetricIndex Column index in `matrix.metricIds` mapped to the Y axis.
- * @param cohorts Ordered cohort definitions defining series groupings.
- * @param participantNameById Lookup resolving each `userId` to its point label.
- * @returns Bivariate dataset ready for scatter/dispersion visualizations.
- */
-export function projectMatrixToBivariateSeries(
+export function projectMatrixToBivariateDataset(
   matrix: UserMetricMatrix,
   xMetricIndex: number,
   yMetricIndex: number,
   cohorts: readonly UserCohort[],
   participantNameById: ReadonlyMap<number, string>,
-): BivariateSeriesDataset {
+): EChartsBivariateDataset {
   const xAxisLabel = matrix.metricLabels[xMetricIndex] ?? '';
   const yAxisLabel = matrix.metricLabels[yMetricIndex] ?? '';
+  const source: BivariateRow[] = [];
 
-  const series: BivariateSeries[] = cohorts.map((cohort) => {
-    const points: BivariatePoint[] = [];
+  for (const cohort of cohorts) {
     for (const userId of cohort.userIds) {
       const row = matrix.countsByUser.get(userId);
-      if (!row) {
-        continue;
+      if (row) {
+        source.push([
+          row[xMetricIndex] ?? 0,
+          row[yMetricIndex] ?? 0,
+          userId,
+          participantNameById.get(userId) ?? String(userId),
+          cohort.name,
+        ]);
       }
-
-      points.push({
-        id: userId,
-        label: participantNameById.get(userId) ?? String(userId),
-        x: row[xMetricIndex] ?? 0,
-        y: row[yMetricIndex] ?? 0,
-      });
     }
+  }
 
-    return {
-      id: cohort.id,
-      name: cohort.name,
-      points,
-    };
-  });
-
-  return { xAxisLabel, yAxisLabel, series };
+  return {
+    xAxisLabel,
+    yAxisLabel,
+    dimensions: ['x', 'y', 'userId', 'userName', 'cohort'],
+    source,
+  };
 }
 
 /*******************************************************************************
  * Statistical Helpers
  ******************************************************************************/
 
-/**
- * Computes the linear-interpolated $p$-quantile ($p \in [0, 1]$) of an ascending sorted array.
- */
 function quantile(sorted: readonly number[], p: number): number {
   const n = sorted.length;
-  if (n === 0) {
-    return 0;
-  }
-  if (n === 1) {
-    return sorted[0];
+  if (n <= 1) {
+    return sorted[0] ?? 0;
   }
 
   const pos = (n - 1) * p;
   const base = Math.floor(pos);
-  const rest = pos - base;
   const lower = sorted[base];
-  const upper = Math.min(base + 1, n - 1);
+  const upper = sorted[base + 1] ?? lower;
 
-  return lower + rest * (sorted[upper] - lower);
+  return lower + (pos - base) * (upper - lower);
 }
 
-/**
- * Computes a {@link DistributionSummary} from raw numeric observations using Tukey's
- * $1.5 \times \text{IQR}$ fence rule, population standard deviation, and McGill–Tukey
- * median confidence notch bounds.
- *
- * @param values Unsorted numeric observations for a single category/bucket.
- * @param includeSamples When `true`, attaches the sorted observations array on `samples`.
- * @returns Computed statistical summary, or `null` when `values` is empty.
- */
-export function summarizeSamples(
+function computeSummaryRow(
+  catIdx: number,
+  category: string,
   values: readonly number[],
-  includeSamples = false,
-): DistributionSummary | null {
-  if (values.length === 0) {
+): DistributionSummaryRow | null {
+  const count = values.length;
+  if (count === 0) {
     return null;
   }
 
   const sorted = [...values].sort((a, b) => a - b);
-  const count = sorted.length;
-
   const q1 = quantile(sorted, 0.25);
   const median = quantile(sorted, 0.5);
   const q3 = quantile(sorted, 0.75);
   const iqr = q3 - q1;
-
   const lowerFence = q1 - 1.5 * iqr;
   const upperFence = q3 + 1.5 * iqr;
 
-  const outliers: number[] = [];
-  let lowerWhisker = q1;
-  let upperWhisker = q3;
+  let min = q1;
+  let max = q3;
   let foundInlier = false;
+  let sum = 0;
 
   for (const val of sorted) {
-    if (val < lowerFence || val > upperFence) {
-      outliers.push(val);
-    } else if (!foundInlier) {
-      lowerWhisker = val;
-      upperWhisker = val;
-      foundInlier = true;
-    } else {
-      if (val < lowerWhisker) {
-        lowerWhisker = val;
+    sum += val;
+    if (val >= lowerFence && val <= upperFence) {
+      if (!foundInlier) {
+        min = val;
+        foundInlier = true;
       }
-      if (val > upperWhisker) {
-        upperWhisker = val;
-      }
+      max = val;
     }
   }
 
-  let sum = 0;
-  for (const val of sorted) {
-    sum += val;
-  }
   const mean = sum / count;
-
   let sqDiffSum = 0;
   for (const val of sorted) {
     const diff = val - mean;
@@ -502,17 +391,22 @@ export function summarizeSamples(
   const stdDev = Math.sqrt(sqDiffSum / count);
 
   const notchHalfWidth = (1.57 * iqr) / Math.sqrt(count);
-  const notchLower = Math.max(lowerWhisker, median - notchHalfWidth);
-  const notchUpper = Math.min(upperWhisker, median + notchHalfWidth);
+  const notchLow = Math.max(min, median - notchHalfWidth);
+  const notchHigh = Math.min(max, median + notchHalfWidth);
 
-  return {
-    stats: [lowerWhisker, q1, median, q3, upperWhisker],
-    mean,
-    stdDev,
-    notchLower,
-    notchUpper,
-    outliers,
+  return [
+    catIdx,
+    category,
     count,
-    ...(includeSamples ? { samples: sorted } : {}),
-  };
+    min,
+    q1,
+    median,
+    q3,
+    max,
+    notchLow,
+    notchHigh,
+    mean,
+    mean - stdDev,
+    mean + stdDev,
+  ];
 }

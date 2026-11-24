@@ -31,9 +31,11 @@ import { ActivatedRoute, Params, Router } from '@angular/router';
 import { useSnack } from '@core/composables/snack';
 import { AppError } from '@core/interceptors/app-error';
 import { SiteConfig } from '@core/models/site-config';
-import { cleanUrl, getURIParam, resolveRelativeLinks } from '@core/utils/string.util';
+import { cleanUrl, getURIParam } from '@core/utils/string.util';
 import { url } from '@core/validators/url-validator';
+import { ExternalContentComponent } from '@shared/components/external-content.component';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
+import { PictureComponent } from '@shared/components/picture.component';
 import { StylingComponent } from '@shared/components/styling.component';
 import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
 import { Observable } from 'rxjs';
@@ -42,13 +44,13 @@ import { LoginStore } from './login.store';
 /**
  * Data context passed to the reusable Moodle notice dialog template.
  */
-type ExternalNoticeContext = {
+type NoticeDialogContext = {
   title: string;
   subtitle: string;
   logoUrl?: string | null;
-  htmlContent: string;
+  htmlContent?: string | null;
+  fallbackMessage?: string;
   isMaintenance?: boolean;
-  isExternal?: boolean;
 };
 
 /**
@@ -56,14 +58,13 @@ type ExternalNoticeContext = {
  */
 type CardHeaderContext = {
   logo?: string | null;
-  alt: string;
   title: string;
   isShowInfo: boolean;
 };
 
 /**
  * Multi-step authentication page supporting Moodle site discovery, standard credentials,
- * Single Sign-On (SSO), and external Moodle notice modals (maintenance & login instructions).
+ * Single Sign-On (SSO), and Moodle notice modals (maintenance & login instructions).
  */
 @Component({
   selector: 'app-login-page',
@@ -80,6 +81,8 @@ type CardHeaderContext = {
     MatTooltipModule,
     StylingComponent,
     ModalWindowComponent,
+    PictureComponent,
+    ExternalContentComponent,
     AutocompleteDirective,
   ],
   providers: [LoginStore],
@@ -97,7 +100,7 @@ export class LoginComponent {
   protected readonly isDevMode = isDevMode;
 
   private readonly externalNoticeDialog =
-    viewChild.required<TemplateRef<ExternalNoticeContext>>('externalNoticeDialog');
+    viewChild.required<TemplateRef<NoticeDialogContext>>('externalNoticeDialog');
 
   protected readonly isPasswordVisible = signal(false);
   protected readonly isConflict = signal(false);
@@ -115,8 +118,6 @@ export class LoginComponent {
     this.isPasswordVisible() ? $localize`Hide` : $localize`Show`,
   );
 
-  private conflictSiteUrl = '';
-
   /**
    * Signal Forms model bound to {@link LoginStore.model}.
    */
@@ -132,7 +133,7 @@ export class LoginComponent {
       const siteConfig = this.store.siteConfig();
 
       if (siteConfig?.loginStatus === 'MAINTENANCE') {
-        const remoteHtml = untracked(() => this.store.parsedMaintenanceMessage());
+        const remoteHtml = untracked(() => siteConfig.maintenanceMessage);
 
         this.openMaintenanceNotice(siteConfig, remoteHtml)
           .afterClosed()
@@ -151,39 +152,40 @@ export class LoginComponent {
    *
    * @param title Heading displayed below the logo.
    * @param isShowInfo Whether to display the corner login instructions button.
-   * @param logo Optional remote site logo URL.
-   * @param alt Alternative text for the logo image.
+   * @param logo Logo URL (`'logo.png'` in discovery, or the remote Moodle site logo in step 2).
    * @returns Typed {@link CardHeaderContext} object.
    */
   protected buildHeaderContext(
     title: string,
     isShowInfo: boolean,
     logo?: string | null,
-    alt = title,
   ): CardHeaderContext {
-    return { logo, alt, title, isShowInfo };
+    return { logo, title, isShowInfo };
   }
 
   /**
-   * Opens the maintenance modal using the resolved platform notice or a localized fallback.
+   * Opens the maintenance modal using the site's external maintenance HTML when present,
+   * or a localized application fallback message when `maintenanceMessage` is null/absent.
    *
    * @param siteConfig Target site configuration, defaulting to the active store configuration.
-   * @param resolvedHtml Pre-resolved maintenance HTML, defaulting to the active store notice.
+   * @param maintenanceMessage Maintenance HTML ready for rendering, defaulting to the active site configuration.
    * @returns Reference to the opened Material dialog.
    */
   protected openMaintenanceNotice(
     siteConfig: SiteConfig | null = this.store.siteConfig(),
-    resolvedHtml: string | undefined = this.store.parsedMaintenanceMessage(),
+    maintenanceMessage: string | null | undefined = siteConfig?.maintenanceMessage,
   ): MatDialogRef<unknown> {
-    const fallbackMessage = $localize`This Moodle site is currently undergoing maintenance.`;
+    const hasMaintenanceMessage = maintenanceMessage != null;
 
-    return this.openExternalNotice({
+    return this.openNoticeDialog({
       title: siteConfig?.siteName ?? this.store.model().site.trim(),
       subtitle: $localize`Site is in maintenance mode`,
       logoUrl: siteConfig?.siteLogo,
-      htmlContent: resolvedHtml ?? `<p>${fallbackMessage}</p>`,
+      htmlContent: hasMaintenanceMessage ? maintenanceMessage : null,
+      fallbackMessage: hasMaintenanceMessage
+        ? undefined
+        : $localize`This Moodle site is currently undergoing maintenance.`,
       isMaintenance: true,
-      isExternal: Boolean(resolvedHtml),
     });
   }
 
@@ -193,34 +195,21 @@ export class LoginComponent {
   protected onPreviewSiteMaintenance(): void {
     this.store.discover(false).subscribe({
       next: (siteConfig) => {
-        const rawMessage = siteConfig.maintenanceMessage;
-        const resolvedHtml = rawMessage
-          ? resolveRelativeLinks(rawMessage, this.store.model().site.trim())
-          : undefined;
-
-        this.openMaintenanceNotice(siteConfig, resolvedHtml);
+        this.openMaintenanceNotice(siteConfig, siteConfig.maintenanceMessage);
       },
       error: (err: AppError) => this.snack(err.message),
     });
   }
 
   /**
-   * Falls back to the default application logo when a remote site logo fails to load.
-   *
-   * @param img Target image element that triggered the error.
-   */
-  protected onLogoError(img: HTMLImageElement): void {
-    if (!img.src.endsWith('logo.png')) {
-      img.src = 'logo.png';
-    }
-    img.classList.add('loaded');
-  }
-
-  /**
-   * Redirects the browser to the Moodle logout endpoint to clear conflicting web sessions.
+   * Redirects the browser to the Moodle logout endpoint provided by site configuration
+   * to clear conflicting web sessions.
    */
   protected onRedirectToLogout(): void {
-    window.location.href = `${this.conflictSiteUrl}/login/logout.php`;
+    const logoutUrl = this.store.siteConfig()?.logoutUrl;
+    if (logoutUrl) {
+      window.location.href = logoutUrl;
+    }
   }
 
   /**
@@ -236,15 +225,14 @@ export class LoginComponent {
    */
   protected onOpenLoginInstructions(): void {
     const siteConfig = this.store.siteConfig();
-    const htmlContent = this.store.parsedLoginInstructions();
-    if (!siteConfig || !htmlContent) return;
+    const htmlContent = siteConfig?.loginInstructions;
+    if (!siteConfig || htmlContent == null) return;
 
-    this.openExternalNotice({
+    this.openNoticeDialog({
       title: siteConfig.siteName,
       subtitle: $localize`Login instructions`,
       logoUrl: siteConfig.siteLogo,
       htmlContent,
-      isExternal: true,
     });
   }
 
@@ -289,7 +277,7 @@ export class LoginComponent {
    * @param data Context data rendered inside the modal template.
    * @returns Reference to the opened Material dialog.
    */
-  private openExternalNotice(data: ExternalNoticeContext): MatDialogRef<unknown> {
+  private openNoticeDialog(data: NoticeDialogContext): MatDialogRef<unknown> {
     return this.dialog.open(this.externalNoticeDialog(), {
       width: '90vw',
       maxWidth: '480px',
@@ -354,7 +342,6 @@ export class LoginComponent {
 
         if (err.status === 409) {
           this.isConflict.set(true);
-          this.conflictSiteUrl = this.store.model().site;
         }
 
         this.router.navigate([], {

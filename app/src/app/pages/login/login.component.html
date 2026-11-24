@@ -6,46 +6,37 @@
 
 <app-appearance-toggle />
 
-<!-- Reusable modal template for Moodle notices (external notices & fallback status) -->
+<!-- Reusable modal template for Moodle notices -->
 <ng-template #externalNoticeDialog let-data>
   <app-modal-window>
     <div modalHeader class="external-modal-header">
-      <div class="app-image-frame dialog-logo-box">
-        <img
-          #dialogLogo
-          class="frame-img"
-          [src]="data.logoUrl || 'logo.png'"
-          [alt]="data.title"
-          (load)="dialogLogo.classList.add('loaded')"
-          (error)="onLogoError(dialogLogo)"
-        />
-      </div>
+      <app-picture
+        class="dialog-logo-box"
+        [src]="data.logoUrl"
+        icon="school"
+        [width]="40"
+        [height]="40"
+        [padding]="4"
+        fit="contain"
+      />
       <div class="dialog-heading">
         <h2>{{ data.title }}</h2>
         <p class="dialog-subtitle" [class.maintenance]="data.isMaintenance">{{ data.subtitle }}</p>
       </div>
     </div>
 
-    @if (data.isExternal) {
-      <!-- External content box with internal scrollbar and fixed single-line disclaimer -->
-      <div class="notice-card" [class.maintenance]="data.isMaintenance">
-        <div class="notice-scroll" [innerHTML]="data.htmlContent"></div>
-        <div class="notice-disclaimer">
-          <mat-icon aria-hidden="true">warning</mat-icon>
-          <span i18n>External content.</span>
-        </div>
+    @if (data.htmlContent != null) {
+      <div class="external-notice-body">
+        <app-external-content [content]="data.htmlContent" />
       </div>
     } @else {
-      <!-- Application fallback status notice (non-external content) -->
-      <div class="fallback-notice" [class.maintenance]="data.isMaintenance">
-        <div class="fallback-body" [innerHTML]="data.htmlContent"></div>
-      </div>
+      <p class="fallback-notice-message">{{ data.fallbackMessage }}</p>
     }
   </app-modal-window>
 </ng-template>
 
 <!-- Reusable card header keeping logo position identical across all steps -->
-<ng-template #cardHeader let-logo="logo" let-alt="alt" let-title="title" let-isShowInfo="isShowInfo">
+<ng-template #cardHeader let-logo="logo" let-title="title" let-isShowInfo="isShowInfo">
   @if (isShowInfo) {
     <button
       matIconButton
@@ -62,16 +53,15 @@
   }
 
   <header>
-    <div class="app-image-frame logo-box">
-      <img
-        #headerLogo
-        class="frame-img"
-        [src]="logo || 'logo.png'"
-        [alt]="alt"
-        (load)="headerLogo.classList.add('loaded')"
-        (error)="onLogoError(headerLogo)"
-      />
-    </div>
+    <app-picture
+      class="logo-box"
+      [src]="logo"
+      icon="school"
+      [width]="128"
+      [height]="128"
+      [padding]="10"
+      fit="contain"
+    />
     <h2 class="app-display-title">{{ title }}</h2>
   </header>
 </ng-template>
@@ -82,10 +72,7 @@
   <!-- ================= 1. DISCOVERY ================= -->
   <form novalidate (submit)="onDiscover($event)">
     <ng-container
-      *ngTemplateOutlet="
-        cardHeader;
-        context: buildHeaderContext('Login', false, 'logo.png', 'UBUMonitorWeb')
-      "
+      *ngTemplateOutlet="cardHeader; context: buildHeaderContext('Login', false, 'logo.png')"
     />
 
     <div class="form-content">
@@ -201,7 +188,7 @@
         cardHeader;
         context: buildHeaderContext(
           siteConfig.siteName,
-          !!store.parsedLoginInstructions(),
+          siteConfig.loginInstructions != null,
           siteConfig.siteLogo
         )
       "
@@ -330,7 +317,7 @@
         cardHeader;
         context: buildHeaderContext(
           siteConfig.siteName,
-          !!store.parsedLoginInstructions(),
+          siteConfig.loginInstructions != null,
           siteConfig.siteLogo
         )
       "

@@ -11,7 +11,6 @@ export type Course = {
   picture: string | null;
   category: string | null;
   summary: string | null;
-  summaryFormat: number | null;
   enrolledUserCount: number | null;
   progress: number | null;
   isCompleted: boolean;
@@ -21,4 +20,5 @@ export type Course = {
   startDateTs: number | null;
   endDateTs: number | null;
   lastAccessTs: number | null;
+  url: string;
 };

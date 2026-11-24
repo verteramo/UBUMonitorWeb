@@ -106,7 +106,7 @@ import { StylingComponent } from '@shared/components/styling.component';
           [matMenuTriggerFor]="userMenu"
           [attr.aria-label]="user().fullName"
         >
-          <app-avatar [data]="user()" [size]="28" />
+          <app-avatar [data]="user()" [size]="28" circle />
         </button>
       </div>
 

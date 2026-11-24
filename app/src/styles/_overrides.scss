@@ -247,6 +247,38 @@ mat-toolbar.app-compact-toolbar {
   }
 }
 
+/*******************************************************************************
+ * Angular Material Compact Select Overlays (.app-compact-select-panel)
+ ******************************************************************************/
+
+.mat-mdc-select-panel.app-compact-select-panel {
+  min-width: 84px !important;
+  padding: 4px 0 !important;
+  background-color: var(--mat-sys-surface-container-lowest, var(--mat-sys-surface)) !important;
+  color: var(--mat-sys-on-surface) !important;
+  border: 1px solid var(--app-card-border, var(--mat-sys-outline-variant)) !important;
+  border-radius: var(--app-radius, 8px) !important;
+  box-shadow: var(--app-menu-shadow) !important;
+
+  .mat-mdc-option {
+    min-height: 30px !important;
+    padding-inline: 12px !important;
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+
+    .mdc-list-item__primary-text {
+      font-size: 12px !important;
+      line-height: 1.2 !important;
+    }
+
+    .mat-pseudo-checkbox {
+      width: 14px;
+      height: 14px;
+      margin-left: 10px;
+    }
+  }
+}
+
 /* Active & selected state normalization across Material menus and select options */
 .cdk-overlay-pane {
   .mat-mdc-menu-panel
@@ -307,6 +339,15 @@ mat-toolbar.app-compact-toolbar {
       color: var(--app-selection-accent) !important;
     }
   }
+}
+
+/*******************************************************************************
+ * Angular Material Tooltips (mat-tooltip)
+ ******************************************************************************/
+
+/* Prevent tooltip overlays from intercepting clicks on underlying rows or controls */
+.mat-mdc-tooltip {
+  pointer-events: none !important;
 }
 
 /*******************************************************************************

@@ -146,7 +146,7 @@ function resolveAccessColor(
       matTooltip="Open profile"
       (click)="onOpenProfile($event)"
     >
-      <app-avatar [data]="participant()" [size]="32" />
+      <app-avatar [data]="participant()" circle />
     </button>
 
     <div class="participant-info">

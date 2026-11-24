@@ -10,21 +10,41 @@
       #tableEl
       mat-table
       matSort
+      recycleRows
+      cdkDropList
+      cdkDropListOrientation="horizontal"
+      cdkDropListLockAxis="x"
+      [cdkDropListSortPredicate]="canSortColumnAt"
       [style.width.px]="totalTableWidth()"
-      [dataSource]="pagedData()"
+      [dataSource]="dataSource"
       (matSortChange)="onSortChange($event)"
+      (cdkDropListDropped)="onColumnDrop($event)"
     >
       <colgroup>
-        @for (column of columns(); track column.key) {
+        @for (column of orderedColumns(); track column.key) {
           <col [style.width.px]="resolvedColumnWidths()[column.key]" />
         }
       </colgroup>
 
-      @for (column of columns(); track column.key) {
-        <!-- Sortable & resizable header definition -->
-        <ng-container [matColumnDef]="column.key">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header class="column-header-cell">
-            {{ column.label }}
+      @for (column of orderedColumns(); track column.key) {
+        @let isStickyCol = isColumnSticky(column);
+        @let colWidth = resolvedColumnWidths()[column.key];
+
+        <!-- Sortable, reorderable & resizable header definition -->
+        <ng-container [matColumnDef]="column.key" [sticky]="isStickyCol">
+          <th
+            mat-header-cell
+            *matHeaderCellDef
+            mat-sort-header
+            cdkDrag
+            [cdkDragDisabled]="resizingColumnKey() !== null || isStickyCol"
+            class="column-header-cell"
+            [class.sticky-column]="isStickyCol"
+            [style.width.px]="colWidth"
+            [style.min-width.px]="colWidth"
+            [style.max-width.px]="colWidth"
+          >
+            <span class="header-label-text">{{ column.label }}</span>
             <span
               class="column-resize-handle"
               [class.active]="resizingColumnKey() === column.key"
@@ -37,14 +57,30 @@
               (pointerdown)="onResizeStart($event, column)"
             ></span>
           </th>
-          <td mat-cell *matCellDef="let row" [title]="formatCell(row[column.key])">
+          <td
+            mat-cell
+            *matCellDef="let row"
+            [class.sticky-column]="isStickyCol"
+            [style.width.px]="colWidth"
+            [style.min-width.px]="colWidth"
+            [style.max-width.px]="colWidth"
+            [title]="formatCell(row[column.key])"
+          >
             {{ formatCell(row[column.key]) }}
           </td>
         </ng-container>
 
         <!-- Per-column text filter header definition -->
-        <ng-container [matColumnDef]="column.key + '__filter'">
-          <th mat-header-cell *matHeaderCellDef class="filter-header-cell">
+        <ng-container [matColumnDef]="column.key + '__filter'" [sticky]="isStickyCol">
+          <th
+            mat-header-cell
+            *matHeaderCellDef
+            class="filter-header-cell"
+            [class.sticky-column]="isStickyCol"
+            [style.width.px]="colWidth"
+            [style.min-width.px]="colWidth"
+            [style.max-width.px]="colWidth"
+          >
             @if (column.filterable !== false) {
               @let filterValue = columnFilters()[column.key] ?? '';
               <div class="column-filter-wrapper">
@@ -81,101 +117,36 @@
         </ng-container>
       }
 
-      <tr mat-header-row *matHeaderRowDef="displayedColumns(); sticky: true"></tr>
+      <tr
+        mat-header-row
+        *matHeaderRowDef="displayedColumns(); sticky: true"
+        class="column-header-row"
+      ></tr>
       <tr
         mat-header-row
         *matHeaderRowDef="filterColumnIds(); sticky: true"
         class="filter-header-row"
       ></tr>
       <tr mat-row *matRowDef="let row; columns: displayedColumns()"></tr>
+
+      <tr class="mat-row" *matNoDataRow>
+        <td class="mat-cell no-data-cell" [attr.colspan]="displayedColumns().length">
+          <div class="empty-state">
+            <mat-icon class="empty-icon" aria-hidden="true">{{ emptyIcon() }}</mat-icon>
+            <p class="empty-message">{{ emptyMessage() }}</p>
+          </div>
+        </td>
+      </tr>
     </table>
-
-    @if (pagedData().length === 0) {
-      <div class="empty-state">
-        <mat-icon class="empty-icon" aria-hidden="true">{{ emptyIcon() }}</mat-icon>
-        <p class="empty-message">{{ emptyMessage() }}</p>
-      </div>
-    }
   </div>
 
-  <div class="table-paginator" role="navigation" i18n-aria-label aria-label="Pagination">
-    <div class="page-size-group">
-      <span i18n>Items per page:</span>
-      <button
-        type="button"
-        class="page-size-trigger"
-        [matMenuTriggerFor]="pageSizeMenu"
-        i18n-aria-label
-        aria-label="Items per page"
-      >
-        <span>{{ pageSize() }}</span>
-        <mat-icon aria-hidden="true">arrow_drop_down</mat-icon>
-      </button>
-
-      <mat-menu #pageSizeMenu="matMenu" yPosition="above" class="app-window-menu">
-        <div class="menu-header" i18n>Items per page</div>
-        <mat-divider />
-        @for (option of pageSizeOptions(); track option) {
-          <button
-            mat-menu-item
-            role="menuitemradio"
-            [attr.aria-checked]="pageSize() === option"
-            (click)="onSelectPageSize(option)"
-          >
-            <span class="app-menu-item-row">
-              <span>{{ option }}</span>
-              @if (pageSize() === option) {
-                <mat-icon class="app-menu-check" aria-hidden="true">check</mat-icon>
-              }
-            </span>
-          </button>
-        }
-      </mat-menu>
-    </div>
-
-    <span class="page-range">{{ rangeLabel() }}</span>
-
-    <div class="page-nav-buttons">
-      <button
-        type="button"
-        class="page-nav-btn"
-        [disabled]="!canGoPrevious()"
-        i18n-aria-label
-        aria-label="First page"
-        (click)="onFirstPage()"
-      >
-        <mat-icon aria-hidden="true">first_page</mat-icon>
-      </button>
-      <button
-        type="button"
-        class="page-nav-btn"
-        [disabled]="!canGoPrevious()"
-        i18n-aria-label
-        aria-label="Previous page"
-        (click)="onPreviousPage()"
-      >
-        <mat-icon aria-hidden="true">chevron_left</mat-icon>
-      </button>
-      <button
-        type="button"
-        class="page-nav-btn"
-        [disabled]="!canGoNext()"
-        i18n-aria-label
-        aria-label="Next page"
-        (click)="onNextPage()"
-      >
-        <mat-icon aria-hidden="true">chevron_right</mat-icon>
-      </button>
-      <button
-        type="button"
-        class="page-nav-btn"
-        [disabled]="!canGoNext()"
-        i18n-aria-label
-        aria-label="Last page"
-        (click)="onLastPage()"
-      >
-        <mat-icon aria-hidden="true">last_page</mat-icon>
-      </button>
-    </div>
-  </div>
+  <mat-paginator
+    class="table-paginator"
+    [pageSize]="initialPageSize()"
+    [pageSizeOptions]="pageSizeOptions()"
+    [selectConfig]="{ panelClass: 'app-compact-select-panel' }"
+    showFirstLastButtons
+    i18n-aria-label
+    aria-label="Pagination"
+  />
 }

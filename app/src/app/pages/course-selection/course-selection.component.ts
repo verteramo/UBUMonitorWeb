@@ -4,8 +4,16 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormField, form } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { provideNativeDateAdapter } from '@angular/material/core';
@@ -16,8 +24,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSortModule, Sort } from '@angular/material/sort';
-import { MatTableModule } from '@angular/material/table';
+import { MatSort, MatSortModule, Sort } from '@angular/material/sort';
+import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { Course } from '@core/models/course';
@@ -25,6 +33,8 @@ import { TimeAgoPipe } from '@core/pipes/time-ago.pipe';
 import { SessionStore } from '@core/stores/session.store';
 import { AvatarComponent } from '@shared/components/avatar.component';
 import { BadgeComponent } from '@shared/components/badge.component';
+import { ExternalContentComponent } from '@shared/components/external-content.component';
+import { PictureComponent } from '@shared/components/picture.component';
 import { StylingComponent } from '@shared/components/styling.component';
 import {
   CLASSIFICATION_OPTIONS,
@@ -36,8 +46,8 @@ import {
 } from './course-selection.store';
 
 /**
- * Page component allowing the authenticated user to filter, sort, and select
- * an enrolled course before navigating to the monitoring dashboard.
+ * Course selection view allowing users to filter enrolled Moodle courses,
+ * inspect expandable course previews, and enter the selected course dashboard.
  */
 @Component({
   selector: 'app-course-selection',
@@ -57,6 +67,8 @@ import {
     MatTooltipModule,
     StylingComponent,
     AvatarComponent,
+    PictureComponent,
+    ExternalContentComponent,
     BadgeComponent,
     TimeAgoPipe,
   ],
@@ -66,25 +78,21 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseSelectionComponent {
-  /** Session state store holding the authenticated user and active course context. */
-  protected readonly session = inject(SessionStore);
-
-  /** Component-scoped store managing course filters, sorting, and selection. */
-  protected readonly store = inject(CourseSelectionStore);
-
-  /** Angular router used to navigate into the dashboard once a course is confirmed. */
+  private readonly liveAnnouncer = inject(LiveAnnouncer);
   private readonly router = inject(Router);
 
-  /** Reactive form model bound to the course filter criteria. */
+  protected readonly session = inject(SessionStore);
+  protected readonly store = inject(CourseSelectionStore);
+
+  private readonly sort = viewChild(MatSort);
+
   protected readonly form = form(this.store.model);
+  protected readonly dataSource = new MatTableDataSource<Course>([]);
 
-  /** Ordered list of available temporal/favourite classification filters. */
   protected readonly classificationOptions = CLASSIFICATION_OPTIONS;
-
-  /** Human-readable labels for each course classification option. */
   protected readonly classifications = classifications;
 
-  /** Material icon names mapped to each course classification option. */
+  /** Material icon names associated with each course classification filter. */
   protected readonly classificationIcons: Readonly<Record<CourseClassification, string>> = {
     favourites: 'star',
     current: 'play_circle',
@@ -92,7 +100,7 @@ export class CourseSelectionComponent {
     past: 'history',
   };
 
-  /** Column definitions displayed in the courses table. */
+  /** Ordered column identifiers rendered in the courses table. */
   protected readonly columns: readonly string[] = [
     'select',
     'favourite',
@@ -101,15 +109,63 @@ export class CourseSelectionComponent {
     'lastAccess',
     'startDate',
     'endDate',
+    'expand',
   ];
 
-  /** Identifier of the selected saved snapshot, or `null` when using live Moodle data. */
+  protected readonly expandedCourseId = signal<number | null>(null);
   protected readonly selectedSnapshotId = signal<string | null>(null);
 
+  /** Identity function enabling DOM node reuse in `mat-table[recycleRows]`. */
+  protected readonly trackByCourseId = (_index: number, course: Course): number => course.id;
+
+  constructor() {
+    this.dataSource.sortingDataAccessor = (course: Course, column: string): string | number => {
+      switch (column) {
+        case 'name':
+          return course.name.toLowerCase();
+        case 'category':
+          return (course.category ?? '').toLowerCase();
+        case 'lastAccess':
+          return course.lastAccessTs ?? 0;
+        case 'startDate':
+          return course.startDateTs ?? 0;
+        case 'endDate':
+          return course.endDateTs ?? 0;
+        default:
+          return '';
+      }
+    };
+
+    effect(() => {
+      const sort = this.sort();
+      if (sort) {
+        this.dataSource.sort = sort;
+      }
+    });
+
+    effect(() => {
+      this.dataSource.data = this.store.courses.isLoading()
+        ? []
+        : [...this.store.filteredCourses()];
+    });
+  }
+
   /**
-   * Checks whether a given classification filter is currently active.
+   * Announces sort state changes to assistive technologies.
    *
-   * @param classification Classification key to check.
+   * @param sortState Active Material sort column and direction.
+   */
+  protected onSortChange(sortState: Sort): void {
+    const message = sortState.direction
+      ? $localize`Sorted ${sortState.direction}ending`
+      : $localize`Sorting cleared`;
+    void this.liveAnnouncer.announce(message);
+  }
+
+  /**
+   * Returns whether a course classification filter is currently active.
+   *
+   * @param classification Target classification filter option.
    * @returns `true` if active in the current filter model.
    */
   protected isClassificationActive(classification: CourseClassification): boolean {
@@ -117,94 +173,104 @@ export class CourseSelectionComponent {
   }
 
   /**
-   * Computes the temporal status (`past`, `current`, or `future`) for a course.
+   * Computes the temporal status (`past`, `current`, or `future`) of a course.
    *
-   * @param course Course entity to evaluate.
-   * @returns Derived temporal course status.
+   * @param course Course record to evaluate.
+   * @returns Temporal status of the course.
    */
   protected getStatus(course: Course): CourseStatus {
     return getCourseStatus(course);
   }
 
   /**
-   * Toggles a classification filter pill in the store.
+   * Checks whether the expandable detail row for a given course is currently open.
    *
-   * @param classification Classification key to toggle.
+   * @param course Course record to check.
+   * @returns `true` if the course row is expanded.
+   */
+  protected isExpanded(course: Course): boolean {
+    return this.expandedCourseId() === course.id;
+  }
+
+  /**
+   * Toggles the expanded detail row for the specified course.
+   *
+   * @param course Course whose detail row should be toggled.
+   */
+  protected onToggleExpand(course: Course): void {
+    this.expandedCourseId.update((current) => (current === course.id ? null : course.id));
+  }
+
+  /**
+   * Toggles a classification filter on or off.
+   *
+   * @param classification Classification filter to toggle.
    */
   protected onToggleClassification(classification: CourseClassification): void {
     this.store.toggleClassification(classification);
   }
 
   /**
-   * Updates the start date filter in the store.
+   * Updates the lower-bound start date filter.
    *
-   * @param startDate Selected start date or `null`.
+   * @param startDate Selected start date, or `null` to clear.
    */
   protected onStartDateChange(startDate: Date | null): void {
     this.store.setStartDate(startDate);
   }
 
   /**
-   * Updates the end date filter in the store.
+   * Updates the upper-bound end date filter.
    *
-   * @param endDate Selected end date or `null`.
+   * @param endDate Selected end date, or `null` to clear.
    */
   protected onEndDateChange(endDate: Date | null): void {
     this.store.setEndDate(endDate);
   }
 
   /**
-   * Updates the active table column sort state.
-   *
-   * @param sort Material sort state.
-   */
-  protected onSortChange(sort: Sort): void {
-    this.store.setSort(sort);
-  }
-
-  /**
-   * Clears the active course search filter term.
+   * Clears the text search filter term.
    */
   protected onClearTerm(): void {
     this.store.clearTerm();
   }
 
   /**
-   * Selects an enrolled course by its identifier.
+   * Selects a course by its identifier.
    *
-   * @param courseId Identifier of the selected course.
+   * @param courseId Moodle course identifier.
    */
   protected onSelectCourse(courseId: number): void {
     this.store.setCourseId(courseId);
   }
 
   /**
-   * Reloads the enrolled courses list from the backend service.
+   * Reloads the user's enrolled courses list from the backend.
    */
   protected onRefresh(): void {
     this.store.refresh();
   }
 
   /**
-   * Logs out the current user session.
+   * Ends the current user session and returns to the authentication flow.
    */
   protected onLogout(): void {
     this.session.logout();
   }
 
   /**
-   * Updates the selected saved snapshot identifier.
+   * Updates the active snapshot selection identifier.
    *
-   * @param snapshotId Identifier of the snapshot, or `null`.
+   * @param snapshotId Selected snapshot identifier, or `null` for live data.
    */
   protected onSnapshotChange(snapshotId: string | null): void {
     this.selectedSnapshotId.set(snapshotId);
   }
 
   /**
-   * Persists the selected course in the session store and opens the dashboard view.
+   * Persists the selected course in the session store and navigates to the dashboard.
    *
-   * @param event Form submit event.
+   * @param event Form submission event.
    */
   protected onSubmit(event: Event): void {
     event.preventDefault();

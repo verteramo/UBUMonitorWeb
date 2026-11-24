@@ -16,6 +16,7 @@
 :root,
 html {
   @include app-global-tokens;
+  @include app-corner-tokens;
 
   height: 100%;
   min-width: 960px;
@@ -24,11 +25,6 @@ html {
 
   @include mat.theme(
     (
-      color: (
-        primary: $dark-accent-palette,
-        tertiary: mat.$azure-palette,
-        theme-type: light,
-      ),
       typography: Roboto,
       density: 0,
     )
@@ -478,11 +474,8 @@ a:not(.mat-mdc-button-base):visited {
   overflow: hidden;
 
   .frame-img {
-    max-width: 100%;
-    max-height: 100%;
-    width: auto;
-    height: auto;
-    object-fit: contain;
+    width: 100%;
+    height: 100%;
     opacity: 0;
     transition: opacity 180ms ease;
 
@@ -507,6 +500,7 @@ a:not(.mat-mdc-button-base):visited {
     pointer-events: none;
   }
 
+  &.loaded::after,
   &:has(img.loaded)::after {
     opacity: 0;
     animation: none;
