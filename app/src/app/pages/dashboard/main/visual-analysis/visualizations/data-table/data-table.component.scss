@@ -58,7 +58,7 @@ table.mat-mdc-table {
 }
 
 /*******************************************************************************
- * Sticky column headers, drag & drop reordering, and resize handles
+ * Sticky column headers, pinning, drag & drop reordering, and resize handles
  ******************************************************************************/
 
 tr.column-header-row {
@@ -103,6 +103,11 @@ th.mat-mdc-header-cell.column-header-cell {
     }
   }
 
+  &:hover .column-pin-btn,
+  .column-pin-btn:focus-visible {
+    opacity: 1;
+  }
+
   ::ng-deep .mat-sort-header-container {
     position: relative;
     box-sizing: border-box;
@@ -119,13 +124,69 @@ th.mat-mdc-header-cell.column-header-cell {
     min-width: 0;
     overflow: hidden;
   }
+
+  /* Restore pointer cursor over the sort arrow icon instead of inheriting grab */
+  ::ng-deep .mat-sort-header-arrow {
+    cursor: pointer;
+  }
+}
+
+.header-cell-inner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
 }
 
 .header-label-text {
-  display: block;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.column-pin-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--app-radius-sm);
+  background: transparent;
+  color: var(--mat-sys-on-surface-variant);
+  opacity: 0;
+  cursor: pointer;
+  transition:
+    opacity 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+
+  mat-icon {
+    font-size: 13px;
+    width: 13px;
+    height: 13px;
+    transform: rotate(45deg);
+    transition: transform 150ms ease;
+  }
+
+  &:hover {
+    background-color: var(--app-selection-bg);
+    color: var(--mat-sys-on-surface);
+  }
+
+  &.is-pinned {
+    opacity: 1;
+    color: var(--app-selection-accent);
+
+    mat-icon {
+      transform: rotate(0deg);
+    }
+  }
 }
 
 .cdk-drag-preview.column-header-cell {
@@ -143,7 +204,8 @@ th.mat-mdc-header-cell.column-header-cell {
   border-radius: var(--app-radius-sm);
   box-shadow: var(--mat-sys-level2);
 
-  .column-resize-handle {
+  .column-resize-handle,
+  .column-pin-btn {
     display: none;
   }
 }
@@ -154,7 +216,8 @@ th.mat-mdc-header-cell.column-header-cell {
   outline: 1px dashed var(--app-selection-accent);
   outline-offset: -2px;
 
-  .column-resize-handle {
+  .column-resize-handle,
+  .column-pin-btn {
     display: none;
   }
 }

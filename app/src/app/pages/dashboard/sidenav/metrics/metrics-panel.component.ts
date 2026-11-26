@@ -136,7 +136,7 @@ import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.c
       <app-panel-count-badge
         headerExtra
         [filteredCount]="activeCollection().filteredIdsSet().size"
-        [selectedCount]="activeCollection().intersectedIdsSet().size"
+        [effectiveCount]="activeCollection().effectiveIdsSet().size"
         [isIntersected]="activeCollection().isIntersected()"
       />
 

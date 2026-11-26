@@ -4,50 +4,63 @@
   @author Marcelo Verteramo Pérsico
 -->
 
-@if (displayedColumns().length > 0) {
+@if (store.displayedColumns().length > 0) {
   <div #tableContainer class="table-container" (scroll)="onTableScroll()">
     <table
       #tableEl
       mat-table
       matSort
-      recycleRows
       cdkDropList
       cdkDropListOrientation="horizontal"
       cdkDropListLockAxis="x"
       [cdkDropListSortPredicate]="canSortColumnAt"
-      [style.width.px]="totalTableWidth()"
+      [style.width.px]="store.totalTableWidth()"
       [dataSource]="dataSource"
       (matSortChange)="onSortChange($event)"
       (cdkDropListDropped)="onColumnDrop($event)"
     >
       <colgroup>
-        @for (column of orderedColumns(); track column.key) {
-          <col [style.width.px]="resolvedColumnWidths()[column.key]" />
+        @for (column of store.orderedColumns(); track column.key) {
+          <col [style.width.px]="store.resolvedColumnWidths()[column.key]" />
         }
       </colgroup>
 
-      @for (column of orderedColumns(); track column.key) {
-        @let isStickyCol = isColumnSticky(column);
-        @let colWidth = resolvedColumnWidths()[column.key];
+      @for (column of store.orderedColumns(); track column.key) {
+        @let isStickyCol = store.isColumnSticky(column);
+        @let colWidth = store.resolvedColumnWidths()[column.key];
+        @let pinAriaLabel = isStickyCol ? unpinColumnAriaLabel : pinColumnAriaLabel;
 
-        <!-- Sortable, reorderable & resizable header definition -->
+        <!-- Sortable, reorderable, pinnable & resizable header definition -->
         <ng-container [matColumnDef]="column.key" [sticky]="isStickyCol">
           <th
             mat-header-cell
             *matHeaderCellDef
             mat-sort-header
             cdkDrag
-            [cdkDragDisabled]="resizingColumnKey() !== null || isStickyCol"
+            [cdkDragDisabled]="store.resizingColumnKey() !== null || isStickyCol"
             class="column-header-cell"
             [class.sticky-column]="isStickyCol"
             [style.width.px]="colWidth"
             [style.min-width.px]="colWidth"
             [style.max-width.px]="colWidth"
           >
-            <span class="header-label-text">{{ column.label }}</span>
+            <div class="header-cell-inner">
+              <span class="header-label-text">{{ column.label }}</span>
+              <button
+                type="button"
+                class="column-pin-btn"
+                [class.is-pinned]="isStickyCol"
+                [attr.aria-pressed]="isStickyCol"
+                [attr.aria-label]="pinAriaLabel"
+                (click)="onToggleColumnSticky($event, column)"
+                (pointerdown)="$event.stopPropagation()"
+              >
+                <mat-icon aria-hidden="true">push_pin</mat-icon>
+              </button>
+            </div>
             <span
               class="column-resize-handle"
-              [class.active]="resizingColumnKey() === column.key"
+              [class.active]="store.resizingColumnKey() === column.key"
               role="separator"
               aria-orientation="vertical"
               i18n-aria-label
@@ -64,9 +77,15 @@
             [style.width.px]="colWidth"
             [style.min-width.px]="colWidth"
             [style.max-width.px]="colWidth"
-            [title]="formatCell(row[column.key])"
           >
-            {{ formatCell(row[column.key]) }}
+            @let rawValue = row[column.key];
+            @let formattedValue =
+              column.type === 'unix-timestamp'
+                ? rawValue === null || rawValue === undefined || rawValue === ''
+                  ? '-'
+                  : ($any(rawValue) | unixTimestamp)
+                : store.formatCell(rawValue, column);
+            <span [matTooltip]="formattedValue">{{ formattedValue }}</span>
           </td>
         </ng-container>
 
@@ -82,7 +101,7 @@
             [style.max-width.px]="colWidth"
           >
             @if (column.filterable !== false) {
-              @let filterValue = columnFilters()[column.key] ?? '';
+              @let filterValue = store.columnFilters()[column.key] ?? '';
               <div class="column-filter-wrapper">
                 <input
                   #filterAuto="appAutocomplete"
@@ -93,7 +112,7 @@
                   placeholder="Filter..."
                   [attr.aria-label]="column.label"
                   [value]="filterValue"
-                  [appAutocomplete]="columnDistinctValues()[column.key] ?? []"
+                  [appAutocomplete]="store.columnDistinctValues()[column.key] ?? []"
                   autocompletePanelClass="table-filter-autocomplete-panel"
                   autocompleteMatchMode="contains"
                   [autocompleteMaxSuggestions]="20"
@@ -119,18 +138,18 @@
 
       <tr
         mat-header-row
-        *matHeaderRowDef="displayedColumns(); sticky: true"
+        *matHeaderRowDef="store.displayedColumns(); sticky: true"
         class="column-header-row"
       ></tr>
       <tr
         mat-header-row
-        *matHeaderRowDef="filterColumnIds(); sticky: true"
+        *matHeaderRowDef="store.filterColumnIds(); sticky: true"
         class="filter-header-row"
       ></tr>
-      <tr mat-row *matRowDef="let row; columns: displayedColumns()"></tr>
+      <tr mat-row *matRowDef="let row; columns: store.displayedColumns()"></tr>
 
       <tr class="mat-row" *matNoDataRow>
-        <td class="mat-cell no-data-cell" [attr.colspan]="displayedColumns().length">
+        <td class="mat-cell no-data-cell" [attr.colspan]="store.displayedColumns().length">
           <div class="empty-state">
             <mat-icon class="empty-icon" aria-hidden="true">{{ emptyIcon() }}</mat-icon>
             <p class="empty-message">{{ emptyMessage() }}</p>

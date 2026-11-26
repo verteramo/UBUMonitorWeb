@@ -4,25 +4,19 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { LogRecord } from '@core/models/log-record';
-
 /**
  * Safely extracts finite numeric value from raw log attribute map.
  * Skips `null`, `undefined`, and empty-string entries before coercing candidate values
  * with `Number()` and validating finiteness via `Number.isFinite`.
  *
- * @param attributes Dynamic key-value map attached to {@link LogRecord}.
+ * @param attributes Dynamic key-value map attached to a log record.
  * @param keys Candidate attribute keys checked in priority order.
  * @returns Parsed finite number, or `null` when missing or non-numeric.
  */
 export function extractNumericAttribute(
-  attributes: Record<string, unknown> | undefined,
+  attributes: Record<string, unknown>,
   ...keys: readonly string[]
 ): number | null {
-  if (!attributes) {
-    return null;
-  }
-
   for (const key of keys) {
     const raw = attributes[key];
     if (raw === null || raw === undefined || raw === '') {
@@ -39,33 +33,33 @@ export function extractNumericAttribute(
 }
 
 /**
- * Extracts participant identifier from log record dynamic attributes.
+ * Extracts participant identifier from log dynamic attributes.
  *
- * @param log Log record to inspect.
- * @returns Numeric user ID, or `null` if unavailable.
+ * @param attributes Dynamic key-value map attached to a log record.
+ * @returns Numeric participant ID, or `null` if unavailable.
  */
-export function extractLogUserId(log: LogRecord): number | null {
-  return extractNumericAttribute(log.attributes, 'userId');
+export function extractLogParticipantId(attributes: Record<string, unknown>): number | null {
+  return extractNumericAttribute(attributes, 'userId');
 }
 
 /**
- * Extracts course section identifier from log record dynamic attributes.
+ * Extracts course section identifier from log dynamic attributes.
  *
- * @param log Log record to inspect.
+ * @param attributes Dynamic key-value map attached to a log record.
  * @returns Numeric section ID, or `null` if unavailable.
  */
-export function extractLogSectionId(log: LogRecord): number | null {
-  return extractNumericAttribute(log.attributes, 'sectionId');
+export function extractLogSectionId(attributes: Record<string, unknown>): number | null {
+  return extractNumericAttribute(attributes, 'sectionId');
 }
 
 /**
- * Extracts course module identifier from log record dynamic attributes.
+ * Extracts course module identifier from log dynamic attributes.
  *
- * @param log Log record to inspect.
+ * @param attributes Dynamic key-value map attached to a log record.
  * @returns Numeric module ID, or `null` if unavailable.
  */
-export function extractLogModuleId(log: LogRecord): number | null {
-  return extractNumericAttribute(log.attributes, 'moduleId');
+export function extractLogModuleId(attributes: Record<string, unknown>): number | null {
+  return extractNumericAttribute(attributes, 'moduleId');
 }
 
 /**

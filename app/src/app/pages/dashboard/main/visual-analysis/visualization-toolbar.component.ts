@@ -13,7 +13,7 @@ import {
   VisualizationGroup,
   VisualizationGroups,
   VisualizationRegistry,
-} from './visualization.config';
+} from './visualizations/visualization.config';
 
 /**
  * Toolbar component for the visual analysis workspace.

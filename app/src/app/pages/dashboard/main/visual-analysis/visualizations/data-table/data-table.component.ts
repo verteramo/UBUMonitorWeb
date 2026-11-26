@@ -12,11 +12,9 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
-  computed,
   effect,
   inject,
   input,
-  signal,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -24,33 +22,23 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatSort, MatSortModule, Sort } from '@angular/material/sort';
 import { MatTable, MatTableDataSource, MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { UnixTimestampPipe } from '@core/pipes/unix-timestamp.pipe';
 import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
-import { TabularColumn, TabularDataset } from '../../data/data.types';
-
-const FALLBACK_COLUMN_WIDTH = 130;
-const MIN_COLUMN_WIDTH = 76;
-const HEADER_CHROME_WIDTH = 56;
-const CELL_CHROME_WIDTH = 32;
-const MAX_DISTINCT_FOR_SUGGESTIONS = 150;
-
-/**
- * Column metadata extending {@link TabularColumn} with table interaction flags.
- */
-export type TableColumn = TabularColumn & {
-  filterable?: boolean;
-  autocomplete?: boolean;
-  sticky?: boolean;
-};
-
-/**
- * Generic key-value record representing a row in {@link DataTableComponent}.
- */
-export type TableRow = Record<string, unknown>;
+import {
+  CELL_CHROME_WIDTH,
+  DataTableStore,
+  HEADER_CHAR_FALLBACK_WIDTH,
+  HEADER_CHROME_WIDTH,
+  MIN_COLUMN_WIDTH,
+  TableRow,
+  TabularColumn,
+} from './data-table.store';
 
 /**
  * High-density data table supporting dual sticky headers (sort + per-column filters),
- * pinned sticky columns, drag-and-drop column reordering, pointer-based resizing,
- * DOM row recycling (`recycleRows`), and client-side pagination.
+ * interactive pinned sticky columns, drag-and-drop column reordering, pointer-based resizing,
+ * locale-aware column formatting, and client-side pagination.
  */
 @Component({
   selector: 'app-table-chart',
@@ -59,12 +47,15 @@ export type TableRow = Record<string, unknown>;
     MatSortModule,
     MatPaginatorModule,
     MatIconModule,
+    MatTooltipModule,
     CdkDropList,
     CdkDrag,
     AutocompleteDirective,
+    UnixTimestampPipe,
   ],
+  providers: [DataTableStore],
   host: {
-    '[class.is-resizing]': 'resizingColumnKey() !== null',
+    '[class.is-resizing]': 'store.resizingColumnKey() !== null',
   },
   templateUrl: './data-table.component.html',
   styleUrl: './data-table.component.scss',
@@ -73,13 +64,26 @@ export type TableRow = Record<string, unknown>;
 export class DataTableComponent {
   private readonly injector = inject(Injector);
   private readonly liveAnnouncer = inject(LiveAnnouncer);
+  protected readonly store = inject(DataTableStore);
 
-  readonly dataset = input<TabularDataset>({ columns: [], rows: [] });
+  /** Ordered column metadata definitions describing layout, formatting type, pinning, and filtering. */
+  readonly columns = input.required<readonly TabularColumn[]>();
+
+  /** Tabular row records rendered by the table. */
+  readonly rows = input.required<readonly TableRow[]>();
+
+  /** Message displayed in the empty state when no rows match active filters or selection. */
   readonly emptyMessage = input<string>(
     $localize`There are no records available for this selection.`,
   );
+
+  /** Material icon name displayed above the empty state message. */
   readonly emptyIcon = input<string>('filter_list_off');
+
+  /** Available page size options in the footer paginator. */
   readonly pageSizeOptions = input<readonly number[]>([25, 50, 100, 250]);
+
+  /** Initial number of rows displayed per page. */
   readonly initialPageSize = input<number>(50);
 
   private readonly tableContainer = viewChild<ElementRef<HTMLDivElement>>('tableContainer');
@@ -89,157 +93,25 @@ export class DataTableComponent {
   private readonly sort = viewChild(MatSort);
   private readonly filterAutocompletes = viewChildren(AutocompleteDirective);
 
+  /** Material table data source managing client-side sorting, filtering, and pagination. */
   protected readonly dataSource = new MatTableDataSource<TableRow>([]);
-  private readonly containerWidth = signal<number>(0);
-  private readonly hasLockedInitialWidths = signal<boolean>(false);
-  protected readonly lockedWidths = signal<Record<string, number>>({});
-  protected readonly customWidths = signal<Record<string, number>>({});
-  protected readonly resizingColumnKey = signal<string | null>(null);
-  protected readonly columnFilters = signal<Record<string, string>>({});
-  protected readonly columnOrder = signal<string[]>([]);
 
-  /**
-   * Resolves the ordered list of columns, keeping pinned sticky columns anchored at the start
-   * so horizontal sticky offsets never overlap draggable columns.
-   */
-  protected readonly orderedColumns = computed<readonly TableColumn[]>(() => {
-    const cols = this.dataset().columns as readonly TableColumn[];
-    const order = this.columnOrder();
+  /** Localized accessible label for pinning a column. */
+  protected readonly pinColumnAriaLabel = $localize`Pin column`;
 
-    let resolved: TableColumn[];
-    if (order.length === 0) {
-      resolved = [...cols];
-    } else {
-      const byKey = new Map<string, TableColumn>(cols.map((col) => [col.key, col]));
-      resolved = order
-        .map((key) => byKey.get(key))
-        .filter((col): col is TableColumn => col !== undefined);
-
-      for (const col of cols) {
-        if (!order.includes(col.key)) {
-          resolved.push(col);
-        }
-      }
-    }
-
-    const stickyCols = resolved.filter((col) => this.isColumnSticky(col));
-    const regularCols = resolved.filter((col) => !this.isColumnSticky(col));
-    return [...stickyCols, ...regularCols];
-  });
-
-  /** Number of leading sticky columns anchored on the left edge. */
-  private readonly stickyColumnCount = computed(
-    () => this.orderedColumns().filter((col) => this.isColumnSticky(col)).length,
-  );
+  /** Localized accessible label for unpinning a column. */
+  protected readonly unpinColumnAriaLabel = $localize`Unpin column`;
 
   /** Prevents CDK drag-and-drop from displacing pinned sticky columns during drag hover. */
   protected readonly canSortColumnAt = (index: number): boolean =>
-    index >= this.stickyColumnCount();
-
-  /** Ordered primary column keys rendered in the main header and data rows. */
-  protected readonly displayedColumns = computed(() => this.orderedColumns().map((col) => col.key));
-
-  /** Ordered secondary column keys rendered in the per-column filter header row. */
-  protected readonly filterColumnIds = computed(() =>
-    this.orderedColumns().map((col) => `${col.key}__filter`),
-  );
-
-  /** Serialized active column filters consumed by `MatTableDataSource.filter`. */
-  private readonly serializedFilters = computed<string>(() => {
-    const activeFilters: Record<string, string> = {};
-    for (const [key, value] of Object.entries(this.columnFilters())) {
-      const trimmed = value.trim().toLowerCase();
-      if (trimmed.length > 0) {
-        activeFilters[key] = trimmed;
-      }
-    }
-    return Object.keys(activeFilters).length > 0 ? JSON.stringify(activeFilters) : '';
-  });
-
-  /** Sorted distinct cell values per column used to populate filter autocomplete suggestions. */
-  protected readonly columnDistinctValues = computed<Record<string, readonly string[]>>(() => {
-    const rows = this.dataset().rows;
-    const cols = this.orderedColumns();
-    const map: Record<string, readonly string[]> = {};
-
-    for (const col of cols) {
-      if (col.filterable === false || col.autocomplete === false) {
-        map[col.key] = [];
-        continue;
-      }
-
-      const unique = new Set<string>();
-      let exceeded = false;
-
-      for (const row of rows) {
-        const formatted = this.formatCell(row[col.key]);
-        if (formatted === '-') {
-          continue;
-        }
-        unique.add(formatted);
-        if (unique.size > MAX_DISTINCT_FOR_SUGGESTIONS) {
-          exceeded = true;
-          break;
-        }
-      }
-
-      map[col.key] = exceeded
-        ? []
-        : [...unique].sort((a, b) =>
-            a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
-          );
-    }
-
-    return map;
-  });
-
-  /** Final pixel width per column after applying user overrides and distributing spare container space. */
-  protected readonly resolvedColumnWidths = computed<Record<string, number>>(() => {
-    const overrides = this.customWidths();
-    const locked = this.lockedWidths();
-    const cols = this.orderedColumns();
-    const baseWidths: Record<string, number> = {};
-
-    for (const col of cols) {
-      baseWidths[col.key] =
-        overrides[col.key] ?? col.width ?? locked[col.key] ?? col.minWidth ?? FALLBACK_COLUMN_WIDTH;
-    }
-
-    const baseTotal = cols.reduce((sum, col) => sum + baseWidths[col.key], 0);
-    const availableWidth = this.containerWidth();
-
-    if (cols.length === 0 || availableWidth <= baseTotal) {
-      return baseWidths;
-    }
-
-    const extraSpace = availableWidth - baseTotal;
-    const expandedWidths: Record<string, number> = {};
-    let distributed = 0;
-
-    cols.forEach((col, index) => {
-      if (index === cols.length - 1) {
-        expandedWidths[col.key] = baseWidths[col.key] + (extraSpace - distributed);
-      } else {
-        const share = Math.floor((baseWidths[col.key] / baseTotal) * extraSpace);
-        expandedWidths[col.key] = baseWidths[col.key] + share;
-        distributed += share;
-      }
-    });
-
-    return expandedWidths;
-  });
-
-  /** Total rendered width of the table in pixels. */
-  protected readonly totalTableWidth = computed(() => {
-    const widths = this.resolvedColumnWidths();
-    return this.orderedColumns().reduce((sum, col) => sum + widths[col.key], 0);
-  });
+    index >= this.store.stickyColumnCount();
 
   constructor() {
     this.dataSource.filterPredicate = (row: TableRow, filterJson: string): boolean => {
       const filters = JSON.parse(filterJson) as Record<string, string>;
+      const columnsByKey = new Map(this.columns().map((col) => [col.key, col]));
       return Object.entries(filters).every(([key, term]) =>
-        this.formatCell(row[key]).toLowerCase().includes(term),
+        this.store.formatCell(row[key], columnsByKey.get(key)).toLowerCase().includes(term),
       );
     };
 
@@ -269,27 +141,25 @@ export class DataTableComponent {
     });
 
     effect(() => {
-      this.dataSource.data = [...this.dataset().rows];
+      const currentRows = this.rows();
+      this.store.setRows(currentRows);
+      this.dataSource.data = [...currentRows];
       this.dataSource.paginator?.firstPage();
     });
 
     effect(() => {
-      this.dataSource.filter = this.serializedFilters();
+      this.dataSource.filter = this.store.serializedFilters();
       this.dataSource.paginator?.firstPage();
     });
 
     effect(() => {
-      const cols = this.dataset().columns;
-      this.columnOrder.set(cols.map((c) => c.key));
-      this.hasLockedInitialWidths.set(false);
-      this.lockedWidths.set({});
-      this.customWidths.set({});
+      this.store.resetSchema(this.columns());
     });
 
     effect(() => {
       const table = this.matTable();
-      this.orderedColumns();
-      this.resolvedColumnWidths();
+      this.store.orderedColumns();
+      this.store.resolvedColumnWidths();
 
       if (!table) {
         return;
@@ -311,7 +181,7 @@ export class DataTableComponent {
       }
 
       const observer = new ResizeObserver((entries) => {
-        this.containerWidth.set(Math.floor(entries[0]?.contentRect.width ?? 0));
+        this.store.setContainerWidth(Math.floor(entries[0]?.contentRect.width ?? 0));
       });
 
       observer.observe(container);
@@ -319,32 +189,37 @@ export class DataTableComponent {
     });
 
     effect(() => {
-      if (this.hasLockedInitialWidths()) {
+      if (this.store.hasLockedInitialWidths()) {
         return;
       }
 
-      const rows = this.dataset().rows;
-      const cols = this.dataset().columns as readonly TableColumn[];
+      const currentRows = this.rows();
+      const cols = this.columns();
       const tableEl = this.tableElement()?.nativeElement;
 
-      if (rows.length === 0 || cols.length === 0 || !tableEl) {
+      if (currentRows.length === 0 || cols.length === 0 || !tableEl) {
         return;
       }
 
-      const visibleSample = rows.slice(0, this.initialPageSize());
-      this.lockedWidths.set(this.measureInitialWidths(cols, visibleSample, tableEl));
-      this.hasLockedInitialWidths.set(true);
+      const visibleSample = currentRows.slice(0, this.initialPageSize());
+      const { headerWidths, initialWidths } = this.measureColumnWidths(
+        cols,
+        visibleSample,
+        tableEl,
+      );
+      this.store.lockInitialWidths(headerWidths, initialWidths);
     });
   }
 
   /**
-   * Determines whether a column is pinned horizontally (`sticky: true` or `'participant'` key).
+   * Toggles the pinned (`sticky`) state of a column without triggering header sort.
    *
-   * @param column Column definition to evaluate.
-   * @returns `true` when the column should remain sticky on horizontal scroll.
+   * @param event Click event from the header pin button.
+   * @param column Target column to pin or unpin.
    */
-  protected isColumnSticky(column: TableColumn): boolean {
-    return column.sticky === true || column.key === 'participant';
+  protected onToggleColumnSticky(event: MouseEvent, column: TabularColumn): void {
+    event.stopPropagation();
+    this.store.toggleColumnSticky(column.key, column.sticky === true);
   }
 
   /**
@@ -369,42 +244,46 @@ export class DataTableComponent {
       return;
     }
 
-    const stickyCount = this.stickyColumnCount();
+    const stickyCount = this.store.stickyColumnCount();
     if (event.previousIndex < stickyCount || event.currentIndex < stickyCount) {
       return;
     }
 
-    const keys = this.orderedColumns().map((col) => col.key);
+    const keys = this.store.orderedColumns().map((col) => col.key);
     moveItemInArray(keys, event.previousIndex, event.currentIndex);
-    this.columnOrder.set(keys);
+    this.store.setColumnOrder(keys);
   }
 
   /**
-   * Initiates pointer capture to resize a column horizontally.
+   * Initiates pointer capture to resize a column horizontally while respecting its header floor.
    *
    * @param event Pointer down event on the column resize handle.
    * @param column Target column being resized.
    */
-  protected onResizeStart(event: PointerEvent, column: TableColumn): void {
+  protected onResizeStart(event: PointerEvent, column: TabularColumn): void {
     event.preventDefault();
     event.stopPropagation();
     this.closeAllAutocompletes();
 
     const handle = event.currentTarget as HTMLElement | null;
     const startX = event.clientX;
-    const startWidth = this.resolvedColumnWidths()[column.key];
-    const minWidth = column.minWidth ?? MIN_COLUMN_WIDTH;
+    const startWidth = this.store.resolvedColumnWidths()[column.key];
+    const minWidth = Math.max(
+      MIN_COLUMN_WIDTH,
+      column.minWidth ?? 0,
+      this.store.headerMinWidths()[column.key] ?? 0,
+    );
 
-    this.resizingColumnKey.set(column.key);
+    this.store.setResizingColumnKey(column.key);
     handle?.setPointerCapture(event.pointerId);
 
     const onPointerMove = (moveEvent: PointerEvent): void => {
       const nextWidth = Math.max(minWidth, Math.round(startWidth + (moveEvent.clientX - startX)));
-      this.customWidths.update((current) => ({ ...current, [column.key]: nextWidth }));
+      this.store.setCustomWidth(column.key, nextWidth);
     };
 
     const onPointerEnd = (): void => {
-      this.resizingColumnKey.set(null);
+      this.store.setResizingColumnKey(null);
       handle?.removeEventListener('pointermove', onPointerMove);
       handle?.removeEventListener('pointerup', onPointerEnd);
       handle?.removeEventListener('pointercancel', onPointerEnd);
@@ -421,14 +300,10 @@ export class DataTableComponent {
    * @param event Double-click mouse event on the resize handle.
    * @param column Target column to reset.
    */
-  protected onResizeReset(event: MouseEvent, column: TableColumn): void {
+  protected onResizeReset(event: MouseEvent, column: TabularColumn): void {
     event.preventDefault();
     event.stopPropagation();
-    this.customWidths.update((current) => {
-      const next = { ...current };
-      delete next[column.key];
-      return next;
-    });
+    this.store.resetCustomWidth(column.key);
   }
 
   /**
@@ -438,7 +313,7 @@ export class DataTableComponent {
    * @param value Raw filter input text.
    */
   protected onColumnFilterInput(key: string, value: string): void {
-    this.columnFilters.update((current) => ({ ...current, [key]: value }));
+    this.store.setColumnFilter(key, value);
   }
 
   /**
@@ -447,7 +322,7 @@ export class DataTableComponent {
    * @param key Column identifier.
    */
   protected onClearColumnFilter(key: string): void {
-    this.onColumnFilterInput(key, '');
+    this.store.setColumnFilter(key, '');
   }
 
   /**
@@ -457,33 +332,30 @@ export class DataTableComponent {
     this.closeAllAutocompletes();
   }
 
-  /**
-   * Formats a raw cell value for display, falling back to `'-'` for empty values.
-   *
-   * @param value Raw cell value.
-   * @returns Formatted display string.
-   */
-  protected formatCell(value: unknown): string {
-    if (value === null || value === undefined || value === '') {
-      return '-';
-    }
-    return String(value);
-  }
-
   private closeAllAutocompletes(): void {
     for (const auto of this.filterAutocompletes()) {
       auto.close();
     }
   }
 
-  private measureInitialWidths(
-    cols: readonly TableColumn[],
+  /**
+   * Measures minimum header widths (label + letter-spacing + pin + sort arrow) and initial column widths
+   * against a sample of formatted cell values using an offscreen DOM probe and 2D canvas context.
+   *
+   * @param cols Column metadata definitions.
+   * @param sampleRows Sample rows used to estimate formatted cell content widths.
+   * @param tableEl Rendered table element used to resolve computed styles.
+   * @returns Computed header minimum widths and initial locked widths keyed by column identifier.
+   */
+  private measureColumnWidths(
+    cols: readonly TabularColumn[],
     sampleRows: readonly TableRow[],
     tableEl: HTMLTableElement,
-  ): Record<string, number> {
-    const fontFamily = getComputedStyle(tableEl).fontFamily || 'sans-serif';
+  ): { headerWidths: Record<string, number>; initialWidths: Record<string, number> } {
+    const computedStyle = getComputedStyle(tableEl);
+    const fontFamily = computedStyle.fontFamily || 'sans-serif';
     const ctx = document.createElement('canvas').getContext('2d');
-    const measureText = (text: string, font: string): number => {
+    const measureCanvasText = (text: string, font: string): number => {
       if (!ctx) {
         return text.length * 7;
       }
@@ -491,31 +363,57 @@ export class DataTableComponent {
       return ctx.measureText(text).width;
     };
 
-    const headerFont = `600 10.5px ${fontFamily}`;
+    const probe = document.createElement('span');
+    probe.style.position = 'fixed';
+    probe.style.visibility = 'hidden';
+    probe.style.pointerEvents = 'none';
+    probe.style.whiteSpace = 'nowrap';
+    probe.style.fontFamily = fontFamily;
+    probe.style.fontSize = '10.5px';
+    probe.style.fontWeight = '600';
+    probe.style.letterSpacing = '0.04em';
+    probe.style.textTransform = 'uppercase';
+    tableEl.appendChild(probe);
+
     const cellFont = `400 11.5px ${fontFamily}`;
-    const result: Record<string, number> = {};
+    const headerWidths: Record<string, number> = {};
+    const initialWidths: Record<string, number> = {};
 
-    for (const col of cols) {
-      if (col.width !== undefined) {
-        result[col.key] = col.width;
-        continue;
-      }
+    try {
+      for (const col of cols) {
+        probe.textContent = col.label;
+        const domLabelWidth = Math.ceil(probe.getBoundingClientRect().width);
+        const charFloorWidth = Math.ceil(col.label.length * HEADER_CHAR_FALLBACK_WIDTH);
+        const labelWidth = Math.max(domLabelWidth, charFloorWidth);
 
-      const headerWidth =
-        Math.ceil(measureText(col.label.toUpperCase(), headerFont)) + HEADER_CHROME_WIDTH;
+        const minHeaderWidth = Math.max(
+          MIN_COLUMN_WIDTH,
+          col.minWidth ?? 0,
+          Math.ceil(labelWidth * 1.1) + HEADER_CHROME_WIDTH,
+        );
+        headerWidths[col.key] = minHeaderWidth;
 
-      let maxCellWidth = 0;
-      for (const row of sampleRows) {
-        const width =
-          Math.ceil(measureText(this.formatCell(row[col.key]), cellFont)) + CELL_CHROME_WIDTH;
-        if (width > maxCellWidth) {
-          maxCellWidth = width;
+        if (col.width !== undefined) {
+          initialWidths[col.key] = Math.max(minHeaderWidth, col.width);
+          continue;
         }
-      }
 
-      result[col.key] = Math.max(col.minWidth ?? MIN_COLUMN_WIDTH, headerWidth, maxCellWidth);
+        let maxCellWidth = 0;
+        for (const row of sampleRows) {
+          const width =
+            Math.ceil(measureCanvasText(this.store.formatCell(row[col.key], col), cellFont)) +
+            CELL_CHROME_WIDTH;
+          if (width > maxCellWidth) {
+            maxCellWidth = width;
+          }
+        }
+
+        initialWidths[col.key] = Math.max(minHeaderWidth, maxCellWidth);
+      }
+    } finally {
+      probe.remove();
     }
 
-    return result;
+    return { headerWidths, initialWidths };
   }
 }

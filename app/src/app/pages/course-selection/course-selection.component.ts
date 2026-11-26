@@ -5,10 +5,10 @@
  */
 
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  LOCALE_ID,
   effect,
   inject,
   signal,
@@ -16,7 +16,12 @@ import {
 } from '@angular/core';
 import { FormField, form } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
-import { provideNativeDateAdapter } from '@angular/material/core';
+import {
+  DateAdapter,
+  MAT_DATE_LOCALE,
+  NativeDateAdapter,
+  provideNativeDateAdapter,
+} from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -30,6 +35,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { Course } from '@core/models/course';
 import { TimeAgoPipe } from '@core/pipes/time-ago.pipe';
+import { UnixTimestampPipe } from '@core/pipes/unix-timestamp.pipe';
 import { SessionStore } from '@core/stores/session.store';
 import { AvatarComponent } from '@shared/components/avatar.component';
 import { BadgeComponent } from '@shared/components/badge.component';
@@ -42,8 +48,33 @@ import {
   CourseSelectionStore,
   CourseStatus,
   classifications,
+  formatDateForLocale,
   getCourseStatus,
 } from './course-selection.store';
+
+/**
+ * Native `DateAdapter` subclass formatting dates via `Intl.DateTimeFormat`
+ * so datepicker inputs match the active application locale.
+ */
+class LocaleNativeDateAdapter extends NativeDateAdapter {
+  /**
+   * Formats a `Date` using the adapter's configured locale and display style.
+   *
+   * @param date Date instance to format.
+   * @param displayFormat Angular Material format key (`'input'` or `'display'`).
+   * @returns Locale-formatted date string.
+   */
+  override format(date: Date, displayFormat: unknown): string {
+    if (!this.isValid(date)) {
+      return '';
+    }
+
+    const options: Intl.DateTimeFormatOptions =
+      displayFormat === 'input' ? { dateStyle: 'short' } : { dateStyle: 'medium' };
+
+    return formatDateForLocale(date, this.locale, options);
+  }
+}
 
 /**
  * Course selection view allowing users to filter enrolled Moodle courses,
@@ -52,7 +83,6 @@ import {
 @Component({
   selector: 'app-course-selection',
   imports: [
-    DatePipe,
     FormField,
     MatButtonModule,
     MatDatepickerModule,
@@ -71,8 +101,21 @@ import {
     ExternalContentComponent,
     BadgeComponent,
     TimeAgoPipe,
+    UnixTimestampPipe,
   ],
-  providers: [CourseSelectionStore, provideNativeDateAdapter()],
+  providers: [
+    CourseSelectionStore,
+    provideNativeDateAdapter(),
+    {
+      provide: MAT_DATE_LOCALE,
+      useFactory: () => inject(LOCALE_ID),
+    },
+    {
+      provide: DateAdapter,
+      useClass: LocaleNativeDateAdapter,
+      deps: [MAT_DATE_LOCALE],
+    },
+  ],
   templateUrl: './course-selection.component.html',
   styleUrl: './course-selection.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,6 +123,7 @@ import {
 export class CourseSelectionComponent {
   private readonly liveAnnouncer = inject(LiveAnnouncer);
   private readonly router = inject(Router);
+  private readonly locale = inject(LOCALE_ID);
 
   protected readonly session = inject(SessionStore);
   protected readonly store = inject(CourseSelectionStore);
@@ -91,6 +135,9 @@ export class CourseSelectionComponent {
 
   protected readonly classificationOptions = CLASSIFICATION_OPTIONS;
   protected readonly classifications = classifications;
+
+  /** `Intl.DateTimeFormatOptions` for rendering course start and end dates without time. */
+  protected readonly courseDateFormat: Intl.DateTimeFormatOptions = { dateStyle: 'medium' };
 
   /** Material icon names associated with each course classification filter. */
   protected readonly classificationIcons: Readonly<Record<CourseClassification, string>> = {
@@ -148,6 +195,16 @@ export class CourseSelectionComponent {
         ? []
         : [...this.store.filteredCourses()];
     });
+  }
+
+  /**
+   * Formats a filter `Date` using the active `LOCALE_ID` for display and tooltips.
+   *
+   * @param date Selected filter date.
+   * @returns Locale-formatted date string, or `''` if unset.
+   */
+  protected formatFilterDate(date: Date | null): string {
+    return formatDateForLocale(date, this.locale, { dateStyle: 'medium' });
   }
 
   /**

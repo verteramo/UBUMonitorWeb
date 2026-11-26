@@ -234,7 +234,7 @@ export function withCollection<
        * with currently filtered (`filteredIds`) items. Preserves `filteredIds` sort order
        * when intersected.
        */
-      const intersectedIds = computed<Id[]>(() => {
+      const effectiveIds = computed<Id[]>(() => {
         const selected = baseSignals.selectedIds();
         if (!baseSignals.isIntersected() || selected.length === 0) {
           return selected;
@@ -244,7 +244,7 @@ export function withCollection<
         return filteredIds().filter((id) => selectedSet.has(id));
       });
 
-      const intersectedIdsSet = computed(() => new Set(intersectedIds()));
+      const effectiveIdsSet = computed(() => new Set(effectiveIds()));
 
       /** `true` when filtered list is non-empty and every filtered item is selected. */
       const isCompleteSelection = computed(
@@ -266,8 +266,8 @@ export function withCollection<
         filteredIds,
         filteredIdsSet,
         selectedIdsSet,
-        intersectedIds,
-        intersectedIdsSet,
+        effectiveIds,
+        effectiveIdsSet,
         isCompleteSelection,
         isPartialSelection,
         hasSelection: computed(() => baseSignals.selectedIds().length > 0),

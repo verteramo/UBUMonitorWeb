@@ -15,17 +15,15 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import * as echarts from 'echarts';
-import { EChartsTableDataset } from '../../data/data.types';
 import { ChartCanvasComponent, ChartControlsDirective } from './chart-canvas.component';
 import {
   ChartDisplayOptions,
-  DEFAULT_CHART_DISPLAY_OPTIONS,
-  resolveCategoryAxis,
+  DEFAULT_CHART_DISPLAY_OPTIONS, EChartsTableDataset, resolveCategoryAxis,
   resolveChartColors,
   resolveChartGrid,
   resolveChartLegend,
   resolveChartTitle,
-  resolveValueAxis,
+  resolveValueAxis
 } from './chart.config';
 
 export type BarChartOrientation = 'vertical' | 'horizontal';

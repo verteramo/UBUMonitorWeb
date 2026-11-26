@@ -15,16 +15,14 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import * as echarts from 'echarts';
-import { DistributionSummaryRow, EChartsDistributionDataset } from '../../data/data.types';
 import { ChartCanvasComponent, ChartControlsDirective } from './chart-canvas.component';
 import {
   ChartDisplayOptions,
-  DEFAULT_CHART_DISPLAY_OPTIONS,
-  resolveCategoryAxis,
+  DEFAULT_CHART_DISPLAY_OPTIONS, DistributionSummaryRow, EChartsDistributionDataset, resolveCategoryAxis,
   resolveChartColors,
   resolveChartGrid,
   resolveChartTitle,
-  resolveValueAxis,
+  resolveValueAxis
 } from './chart.config';
 
 export type BoxplotOrientation = 'vertical' | 'horizontal';

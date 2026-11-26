@@ -126,10 +126,13 @@
             [matDatepicker]="startPicker"
             [max]="store.model().endDate"
             [value]="store.model().startDate"
+            [matTooltip]="formatFilterDate(store.model().startDate)"
+            matTooltipPosition="above"
+            [matTooltipShowDelay]="400"
             (dateChange)="onStartDateChange($event.value)"
           />
           <mat-datepicker-toggle matIconSuffix [for]="startPicker" />
-          <mat-datepicker #startPicker panelClass="compact-datepicker-panel" />
+          <mat-datepicker #startPicker />
         </mat-form-field>
 
         <mat-form-field
@@ -143,10 +146,13 @@
             [matDatepicker]="endPicker"
             [min]="store.model().startDate"
             [value]="store.model().endDate"
+            [matTooltip]="formatFilterDate(store.model().endDate)"
+            matTooltipPosition="above"
+            [matTooltipShowDelay]="400"
             (dateChange)="onEndDateChange($event.value)"
           />
           <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
-          <mat-datepicker #endPicker panelClass="compact-datepicker-panel" />
+          <mat-datepicker #endPicker />
         </mat-form-field>
 
         <app-badge
@@ -295,21 +301,15 @@
             >
               Start date
             </th>
-            <td
-              mat-cell
-              *matCellDef="let course"
-              class="col-date"
-              [matTooltip]="
-                course.startDateTs ? (course.startDateTs * 1000 | date: 'yyyy/MM/dd') : '-'
-              "
-              matTooltipPosition="above"
-              [matTooltipShowDelay]="400"
-            >
-              @if (course.startDateTs) {
-                {{ course.startDateTs * 1000 | date: 'yyyy/MM/dd' }}
-              } @else {
-                -
-              }
+            <td mat-cell *matCellDef="let course" class="col-date">
+              @let formattedStart = course.startDateTs | unixTimestamp: courseDateFormat;
+              <span
+                [matTooltip]="formattedStart"
+                matTooltipPosition="above"
+                [matTooltipShowDelay]="400"
+              >
+                {{ formattedStart }}
+              </span>
             </td>
           </ng-container>
 
@@ -326,19 +326,15 @@
             >
               End date
             </th>
-            <td
-              mat-cell
-              *matCellDef="let course"
-              class="col-date"
-              [matTooltip]="course.endDateTs ? (course.endDateTs * 1000 | date: 'yyyy/MM/dd') : '-'"
-              matTooltipPosition="above"
-              [matTooltipShowDelay]="400"
-            >
-              @if (course.endDateTs) {
-                {{ course.endDateTs * 1000 | date: 'yyyy/MM/dd' }}
-              } @else {
-                -
-              }
+            <td mat-cell *matCellDef="let course" class="col-date">
+              @let formattedEnd = course.endDateTs | unixTimestamp: courseDateFormat;
+              <span
+                [matTooltip]="formattedEnd"
+                matTooltipPosition="above"
+                [matTooltipShowDelay]="400"
+              >
+                {{ formattedEnd }}
+              </span>
             </td>
           </ng-container>
 

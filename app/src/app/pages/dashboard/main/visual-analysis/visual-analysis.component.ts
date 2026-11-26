@@ -10,16 +10,17 @@ import {
   Component,
   Type,
   computed,
-  effect,
   inject,
   linkedSignal,
-  signal,
 } from '@angular/core';
 import { MetricsStore } from '@pages/dashboard/sidenav/metrics/metrics.store';
 import { WorkspaceLayoutComponent } from '@shared/components/workspace-layout.component';
 import { VisualAnalysisStore } from './visual-analysis.store';
 import { VisualizationToolbarComponent } from './visualization-toolbar.component';
-import { VisualizationDefinition, VisualizationRegistry } from './visualization.config';
+import {
+  VisualizationDefinition,
+  VisualizationRegistry,
+} from './visualizations/visualization.config';
 
 type ActiveOutletState = {
   component: Type<unknown>;
@@ -89,21 +90,17 @@ export class VisualAnalysisComponent {
     return this.availableVisualizations().find((item) => item.id === id);
   });
 
-  private readonly loadedComponent = signal<{
-    definitionId: string;
-    component: Type<unknown>;
-  } | null>(null);
-
   protected readonly resolvedOutlet = computed<ActiveOutletState | null>(() => {
     const definition = this.activeDefinition();
-    const loaded = this.loadedComponent();
-    if (!definition || !loaded || loaded.definitionId !== definition.id) {
+    if (!definition) {
       return null;
     }
 
     return {
-      component: loaded.component,
-      inputs: definition.buildInputs ? definition.buildInputs(this.visualAnalysisStore) : {},
+      component: definition.component,
+      inputs: definition.buildInputs
+        ? definition.buildInputs(this.visualAnalysisStore.project)
+        : {},
     };
   });
 
@@ -126,28 +123,4 @@ export class VisualAnalysisComponent {
     }
     return $localize`There are no records for the current selection.`;
   });
-
-  constructor() {
-    effect((onCleanup) => {
-      const definition = this.activeDefinition();
-      if (!definition) {
-        this.loadedComponent.set(null);
-        return;
-      }
-
-      let cancelled = false;
-      onCleanup(() => {
-        cancelled = true;
-      });
-
-      void definition.loadComponent().then((component) => {
-        if (!cancelled) {
-          this.loadedComponent.set({
-            definitionId: definition.id,
-            component,
-          });
-        }
-      });
-    });
-  }
 }

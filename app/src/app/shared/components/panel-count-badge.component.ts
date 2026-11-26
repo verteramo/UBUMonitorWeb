@@ -66,7 +66,7 @@ import { MatIconModule } from '@angular/material/icon';
     </span>
     <span class="badge-divider" aria-hidden="true"></span>
     <span class="badge-segment">
-      <span>{{ selectedCount() }}</span>
+      <span>{{ effectiveCount() }}</span>
       <mat-icon aria-hidden="true">{{ selectionIcon() }}</mat-icon>
     </span>
   `,
@@ -80,7 +80,7 @@ export class PanelCountBadgeComponent {
   readonly filteredCount = input.required<number>();
 
   /** Number of effective selected items. */
-  readonly selectedCount = input.required<number>();
+  readonly effectiveCount = input.required<number>();
 
   /** Whether selection is intersected with the filtered collection. */
   readonly isIntersected = input.required<boolean>();
@@ -90,6 +90,6 @@ export class PanelCountBadgeComponent {
   );
 
   protected readonly ariaLabel = computed(
-    () => $localize`Filtered: ${this.filteredCount()} · Selected: ${this.selectedCount()}`,
+    () => $localize`Filtered: ${this.filteredCount()} · Effective: ${this.effectiveCount()}`,
   );
 }

@@ -6,7 +6,9 @@
 
 import { ChangeDetectionStrategy, Component, Type } from '@angular/core';
 import { MetricsCategory } from '@pages/dashboard/sidenav/metrics/metrics.store';
-import { VisualAnalysisStore } from './visual-analysis.store';
+import { LOG_TABLE_COLUMNS, projectLogRecordsToRows } from '../data/tabular.projection';
+import { VisualProjector } from '../visual-analysis.store';
+import { DataTableComponent } from './data-table/data-table.component';
 
 @Component({
   selector: 'app-empty-visualization-placeholder',
@@ -37,14 +39,15 @@ export const VisualizationGroups = [
 
 export type VisualizationGroup = (typeof VisualizationGroups)[number]['id'];
 
+/** Metadata, component type, and input builder for a registered visualization. */
 export type VisualizationDefinition = {
   id: string;
   group: VisualizationGroup;
   icon: string;
   label: string;
   categories: readonly MetricsCategory[];
-  loadComponent: () => Promise<Type<unknown>>;
-  buildInputs?: (store: InstanceType<typeof VisualAnalysisStore>) => Record<string, unknown>;
+  component: Type<unknown>;
+  buildInputs?: (project: VisualProjector) => Record<string, unknown>;
 };
 
 const LOG_CATEGORIES: readonly MetricsCategory[] = ['components', 'events', 'sections', 'modules'];
@@ -61,10 +64,14 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     icon: 'table_chart',
     label: $localize`Table`,
     categories: [...LOG_CATEGORIES, ...ACTIVITY_CATEGORIES],
-    loadComponent: () =>
-      import('./visualizations/data-table/data-table.component').then((m) => m.DataTableComponent),
-    buildInputs: (store) => ({
-      dataset: store.tabularDataset(),
+    component: DataTableComponent,
+    buildInputs: (project) => ({
+      columns: LOG_TABLE_COLUMNS,
+      rows: project(
+        ({ filteredLogs, participantsById }) =>
+          projectLogRecordsToRows(filteredLogs, participantsById),
+        [],
+      ),
     }),
   },
 
@@ -77,16 +84,7 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     icon: 'bar_chart',
     label: $localize`Bar`,
     categories: [...LOG_CATEGORIES, ...GRADE_CATEGORIES],
-    loadComponent: () =>
-      import('./visualizations/echarts/bar.chart').then((m) => m.BarChartComponent),
-    buildInputs: (store) => ({
-      dataset: store.cohortCategoricalDataset(),
-      stackedDataset: store.userCategoricalDataset(),
-      categoryAxisTitle: store.activeCategoryLabel(),
-      seriesAxisTitle: $localize`Cohort`,
-      valueAxisTitle: $localize`Records`,
-      displayOptions: store.displayOptions(),
-    }),
+    component: EmptyVisualizationPlaceholderComponent,
   },
   {
     group: 'comparison',
@@ -94,7 +92,7 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     icon: 'radar',
     label: $localize`Radar`,
     categories: GRADE_CATEGORIES,
-    loadComponent: () => Promise.resolve(EmptyVisualizationPlaceholderComponent),
+    component: EmptyVisualizationPlaceholderComponent,
   },
 
   /****************************************************************************
@@ -106,14 +104,7 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     icon: 'candlestick_chart',
     label: $localize`Boxplot`,
     categories: [...LOG_CATEGORIES, ...GRADE_CATEGORIES],
-    loadComponent: () =>
-      import('./visualizations/echarts/boxplot.chart').then((m) => m.BoxplotChartComponent),
-    buildInputs: (store) => ({
-      dataset: store.distributionDataset(),
-      categoryAxisTitle: store.activeCategoryLabel(),
-      valueAxisTitle: $localize`Records`,
-      displayOptions: store.displayOptions(),
-    }),
+    component: EmptyVisualizationPlaceholderComponent,
   },
   {
     group: 'distribution',
@@ -121,7 +112,7 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     icon: 'graphic_eq',
     label: $localize`Violin`,
     categories: [...LOG_CATEGORIES, ...GRADE_CATEGORIES],
-    loadComponent: () => Promise.resolve(EmptyVisualizationPlaceholderComponent),
+    component: EmptyVisualizationPlaceholderComponent,
   },
 
   /****************************************************************************
@@ -133,7 +124,7 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     icon: 'show_chart',
     label: $localize`Line`,
     categories: [...LOG_CATEGORIES, ...GRADE_CATEGORIES],
-    loadComponent: () => Promise.resolve(EmptyVisualizationPlaceholderComponent),
+    component: EmptyVisualizationPlaceholderComponent,
   },
   {
     group: 'trend',
@@ -141,7 +132,7 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     icon: 'timeline',
     label: $localize`Session`,
     categories: LOG_CATEGORIES,
-    loadComponent: () => Promise.resolve(EmptyVisualizationPlaceholderComponent),
+    component: EmptyVisualizationPlaceholderComponent,
   },
   {
     group: 'trend',
@@ -149,7 +140,7 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     icon: 'waterfall_chart',
     label: $localize`Cohort Flow`,
     categories: GRADE_CATEGORIES,
-    loadComponent: () => Promise.resolve(EmptyVisualizationPlaceholderComponent),
+    component: EmptyVisualizationPlaceholderComponent,
   },
 
   /****************************************************************************
@@ -161,14 +152,7 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     icon: 'grid_on',
     label: $localize`Heatmap`,
     categories: LOG_CATEGORIES,
-    loadComponent: () =>
-      import('./visualizations/echarts/heatmap.chart').then((m) => m.HeatmapChartComponent),
-    buildInputs: (store) => ({
-      dataset: store.userCategoricalDataset(),
-      xAxisTitle: store.activeCategoryLabel(),
-      yAxisTitle: $localize`Participants`,
-      displayOptions: store.displayOptions(),
-    }),
+    component: EmptyVisualizationPlaceholderComponent,
   },
   {
     group: 'correlation',
@@ -176,6 +160,6 @@ export const VisualizationRegistry: readonly VisualizationDefinition[] = [
     icon: 'scatter_plot',
     label: $localize`Scatter`,
     categories: LOG_CATEGORIES,
-    loadComponent: () => Promise.resolve(EmptyVisualizationPlaceholderComponent),
+    component: EmptyVisualizationPlaceholderComponent,
   },
 ];

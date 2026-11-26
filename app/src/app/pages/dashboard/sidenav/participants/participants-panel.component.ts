@@ -116,7 +116,7 @@ import { ParticipantsStore } from './participants.store';
       <app-panel-count-badge
         headerExtra
         [filteredCount]="participantsStore.filteredIdsSet().size"
-        [selectedCount]="participantsStore.intersectedIdsSet().size"
+        [effectiveCount]="participantsStore.effectiveIdsSet().size"
         [isIntersected]="participantsStore.isIntersected()"
       />
 

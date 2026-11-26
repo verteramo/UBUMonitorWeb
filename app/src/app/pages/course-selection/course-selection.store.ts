@@ -78,6 +78,26 @@ const initialPersistedState: CourseSelectionPersistedState = {
 // =============================================================================
 
 /**
+ * Formats a `Date` instance using `Intl.DateTimeFormat` for a given locale.
+ *
+ * @param date Date object to format, or `null`/`undefined`.
+ * @param locale BCP 47 / Angular locale identifier.
+ * @param options Formatting options passed to `Intl.DateTimeFormat`.
+ * @returns Formatted date string, or `''` if the date is missing or invalid.
+ */
+export function formatDateForLocale(
+  date: Date | null | undefined,
+  locale: string,
+  options: Intl.DateTimeFormatOptions = { dateStyle: 'short' },
+): string {
+  if (!date || Number.isNaN(date.getTime())) {
+    return '';
+  }
+
+  return new Intl.DateTimeFormat(locale, options).format(date);
+}
+
+/**
  * Computes the temporal status (`past`, `current`, or `future`) of a course
  * relative to a given Unix timestamp in seconds.
  *

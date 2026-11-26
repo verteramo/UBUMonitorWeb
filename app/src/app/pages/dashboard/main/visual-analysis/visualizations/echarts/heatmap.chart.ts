@@ -6,16 +6,14 @@
 
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import * as echarts from 'echarts';
-import { EChartsTableDataset } from '../../data/data.types';
 import { ChartCanvasComponent } from './chart-canvas.component';
 import {
   ChartDisplayOptions,
-  DEFAULT_CHART_DISPLAY_OPTIONS,
-  resolveCategoryAxis,
+  DEFAULT_CHART_DISPLAY_OPTIONS, EChartsTableDataset, resolveCategoryAxis,
   resolveChartColors,
   resolveChartGrid,
   resolveChartTitle,
-  resolveChartVisualMap,
+  resolveChartVisualMap
 } from './chart.config';
 
 @Component({
