@@ -5,7 +5,6 @@
  */
 
 import { LOCALE_ID, computed, inject } from '@angular/core';
-import { formatUnixTimestamp } from '@core/pipes/unix-timestamp.pipe';
 import {
   patchState,
   signalStore,
@@ -14,30 +13,26 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
+import { formatTimestampMs, secondsToMs } from '@shared/utils/date.util';
 
-/** Default pixel width applied when a column has no explicit, measured, or minimum width. */
-export const FALLBACK_COLUMN_WIDTH = 130;
+/*********************************************************************
+ * Constants & Types
+ ********************************************************************/
 
 /** Absolute minimum pixel width allowed for any column. */
 export const MIN_COLUMN_WIDTH = 76;
 
-/** Horizontal pixel chrome reserved in header cells for padding (24px), pin button + gap (22px), sort arrow (24px), and buffer. */
-export const HEADER_CHROME_WIDTH = 104;
-
-/** Conservative per-character width (in pixels) for uppercase 600-weight headers with `0.04em` letter-spacing. */
-export const HEADER_CHAR_FALLBACK_WIDTH = 8.5;
-
-/** Horizontal pixel chrome reserved in data cells for padding and borders. */
-export const CELL_CHROME_WIDTH = 32;
+/** Default maximum pixel width applied during initial auto-layout measurement. */
+export const MAX_INITIAL_COLUMN_WIDTH = 180;
 
 /** Maximum number of unique values indexed per column for filter autocomplete suggestions. */
 const MAX_DISTINCT_FOR_SUGGESTIONS = 150;
 
 /** Supported value formatting types for tabular columns. */
-export type TabularColumnType = 'text' | 'unix-timestamp';
+export type TabularColumnType = 'text' | 'timestamp';
 
 /**
- * Column metadata defining layout, pinning, filtering, and autocomplete behavior
+ * Column metadata defining layout, value type, pinning, filtering, and autocomplete behavior
  * for tabular projections and {@link DataTableComponent}.
  */
 export type TabularColumn = {
@@ -46,6 +41,7 @@ export type TabularColumn = {
   type?: TabularColumnType;
   width?: number;
   minWidth?: number;
+  maxWidth?: number;
   sticky?: boolean;
   filterable?: boolean;
   autocomplete?: boolean;
@@ -64,13 +60,13 @@ export type DataTableState = {
   rows: readonly TableRow[];
   containerWidth: number;
   hasLockedInitialWidths: boolean;
-  headerMinWidths: Record<string, number>;
   lockedWidths: Record<string, number>;
   customWidths: Record<string, number>;
   stickyOverrides: Record<string, boolean>;
   resizingColumnKey: string | null;
   columnFilters: Record<string, string>;
   columnOrder: string[];
+  columnDistinctValues: Record<string, readonly string[]>;
 };
 
 const initialState: DataTableState = {
@@ -78,14 +74,18 @@ const initialState: DataTableState = {
   rows: [],
   containerWidth: 0,
   hasLockedInitialWidths: false,
-  headerMinWidths: {},
   lockedWidths: {},
   customWidths: {},
   stickyOverrides: {},
   resizingColumnKey: null,
   columnFilters: {},
   columnOrder: [],
+  columnDistinctValues: {},
 };
+
+/*********************************************************************
+ * Helpers
+ ********************************************************************/
 
 /**
  * Formats a raw cell value according to its column metadata and locale,
@@ -98,24 +98,27 @@ const initialState: DataTableState = {
  */
 export function formatTableCell(
   value: unknown,
-  column?: Pick<TabularColumn, 'type'>,
-  locale: string = 'en',
+  column: Pick<TabularColumn, 'type'> | undefined,
+  locale: string,
 ): string {
   if (value === null || value === undefined || value === '') {
     return '-';
   }
 
-  if (column?.type === 'unix-timestamp') {
-    const timestamp = typeof value === 'number' || typeof value === 'string' ? value : Number.NaN;
-    return formatUnixTimestamp(timestamp, locale);
+  if (column?.type === 'timestamp' && typeof value === 'number') {
+    return formatTimestampMs(secondsToMs(value), locale, 'datetime');
   }
 
   return String(value);
 }
 
+/*********************************************************************
+ * Store
+ ********************************************************************/
+
 /**
  * Component-scoped NgRx SignalStore managing column ordering, interactive pinning,
- * width distribution, locale-aware cell formatting, and per-column filtering for {@link DataTableComponent}.
+ * width distribution, locale-aware filtering, and autocomplete suggestions for {@link DataTableComponent}.
  */
 export const DataTableStore = signalStore(
   withState(initialState),
@@ -178,59 +181,23 @@ export const DataTableStore = signalStore(
       return Object.keys(activeFilters).length > 0 ? JSON.stringify(activeFilters) : '';
     });
 
-    /** Sorted distinct formatted cell values per column used to populate filter autocomplete suggestions. */
-    const columnDistinctValues = computed<Record<string, readonly string[]>>(() => {
-      const data = store.rows();
-      const cols = orderedColumns();
-      const map: Record<string, readonly string[]> = {};
-
-      for (const col of cols) {
-        if (col.filterable === false || col.autocomplete === false) {
-          map[col.key] = [];
-          continue;
-        }
-
-        const unique = new Set<string>();
-        let exceeded = false;
-
-        for (const row of data) {
-          const formatted = formatTableCell(row[col.key], col, locale);
-          if (formatted === '-') {
-            continue;
-          }
-          unique.add(formatted);
-          if (unique.size > MAX_DISTINCT_FOR_SUGGESTIONS) {
-            exceeded = true;
-            break;
-          }
-        }
-
-        map[col.key] = exceeded
-          ? []
-          : [...unique].sort((a, b) =>
-              a.localeCompare(b, locale, { numeric: true, sensitivity: 'base' }),
-            );
+    /**
+     * Final pixel width per column once initial DOM widths are locked,
+     * distributing any spare viewport width proportionally across columns.
+     */
+    const resolvedColumnWidths = computed<Record<string, number>>(() => {
+      if (!store.hasLockedInitialWidths()) {
+        return {};
       }
 
-      return map;
-    });
-
-    /** Final pixel width per column after enforcing header floors, user overrides, and spare container space distribution. */
-    const resolvedColumnWidths = computed<Record<string, number>>(() => {
       const overrides = store.customWidths();
       const locked = store.lockedWidths();
-      const minWidths = store.headerMinWidths();
       const cols = orderedColumns();
       const baseWidths: Record<string, number> = {};
 
       for (const col of cols) {
-        const floor = Math.max(MIN_COLUMN_WIDTH, col.minWidth ?? 0, minWidths[col.key] ?? 0);
-        const preferred =
-          overrides[col.key] ??
-          col.width ??
-          locked[col.key] ??
-          col.minWidth ??
-          FALLBACK_COLUMN_WIDTH;
+        const floor = Math.max(MIN_COLUMN_WIDTH, col.minWidth ?? 0);
+        const preferred = overrides[col.key] ?? col.width ?? locked[col.key] ?? floor;
         baseWidths[col.key] = Math.max(floor, preferred);
       }
 
@@ -258,8 +225,11 @@ export const DataTableStore = signalStore(
       return expandedWidths;
     });
 
-    /** Total rendered width of the table in pixels. */
-    const totalTableWidth = computed(() => {
+    /** Total rendered width of the table in pixels, or `null` during initial auto-layout measurement. */
+    const totalTableWidth = computed<number | null>(() => {
+      if (!store.hasLockedInitialWidths()) {
+        return null;
+      }
       const widths = resolvedColumnWidths();
       return orderedColumns().reduce((sum, col) => sum + widths[col.key], 0);
     });
@@ -270,19 +240,68 @@ export const DataTableStore = signalStore(
       displayedColumns,
       filterColumnIds,
       serializedFilters,
-      columnDistinctValues,
       resolvedColumnWidths,
       totalTableWidth,
     };
   }),
   withMethods(({ locale, ...store }) => ({
     /**
-     * Replaces the active dataset rows used for autocomplete suggestion extraction.
+     * Replaces the active dataset rows and invalidates lazily computed autocomplete suggestions.
      *
      * @param rows Incoming table rows.
      */
     setRows(rows: readonly TableRow[]): void {
-      patchState(store, { rows });
+      if (store.rows() === rows) {
+        return;
+      }
+      patchState(store, { rows, columnDistinctValues: {} });
+    },
+
+    /**
+     * Lazily computes and caches sorted distinct formatted values for a column
+     * when its filter input receives focus.
+     *
+     * @param key Column identifier.
+     */
+    ensureDistinctValues(key: string): void {
+      const cached = store.columnDistinctValues();
+      if (Object.prototype.hasOwnProperty.call(cached, key)) {
+        return;
+      }
+
+      const col = store.columns().find((c) => c.key === key);
+      if (!col || col.filterable === false || col.autocomplete === false) {
+        patchState(store, {
+          columnDistinctValues: { ...cached, [key]: [] },
+        });
+        return;
+      }
+
+      const data = store.rows();
+      const unique = new Set<string>();
+      let exceeded = false;
+
+      for (const row of data) {
+        const formatted = formatTableCell(row[col.key], col, locale);
+        if (formatted === '-') {
+          continue;
+        }
+        unique.add(formatted);
+        if (unique.size > MAX_DISTINCT_FOR_SUGGESTIONS) {
+          exceeded = true;
+          break;
+        }
+      }
+
+      const values = exceeded
+        ? []
+        : [...unique].sort((a, b) =>
+            a.localeCompare(b, locale, { numeric: true, sensitivity: 'base' }),
+          );
+
+      patchState(store, {
+        columnDistinctValues: { ...store.columnDistinctValues(), [key]: values },
+      });
     },
 
     /**
@@ -313,17 +332,13 @@ export const DataTableStore = signalStore(
     },
 
     /**
-     * Locks the initial measured header minimum widths and sample cell widths for the current schema.
+     * Locks the initial DOM-measured widths per column so subsequent filtering,
+     * sorting, or pagination keeps columns stable.
      *
-     * @param headerMinWidths Minimum widths per column to accommodate header text and icons.
-     * @param lockedWidths Initial measured widths per column.
+     * @param lockedWidths Measured natural widths per column in pixels.
      */
-    lockInitialWidths(
-      headerMinWidths: Record<string, number>,
-      lockedWidths: Record<string, number>,
-    ): void {
+    lockInitialWidths(lockedWidths: Record<string, number>): void {
       patchState(store, {
-        headerMinWidths,
         lockedWidths,
         hasLockedInitialWidths: true,
       });
@@ -335,14 +350,17 @@ export const DataTableStore = signalStore(
      * @param columns New column definitions.
      */
     resetSchema(columns: readonly TabularColumn[]): void {
+      if (store.columns() === columns) {
+        return;
+      }
       patchState(store, {
         columns,
         columnOrder: columns.map((c) => c.key),
         hasLockedInitialWidths: false,
-        headerMinWidths: {},
         lockedWidths: {},
         customWidths: {},
         stickyOverrides: {},
+        columnDistinctValues: {},
       });
     },
 
@@ -412,7 +430,7 @@ export const DataTableStore = signalStore(
      * @param column Optional column definition for type-aware formatting.
      * @returns Formatted display string.
      */
-    formatCell(value: unknown, column?: Pick<TabularColumn, 'type'>): string {
+    formatCell(value: unknown, column: Pick<TabularColumn, 'type'> | undefined): string {
       return formatTableCell(value, column, locale);
     },
   })),

@@ -28,16 +28,16 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { DomSanitizer } from '@angular/platform-browser';
 import { CollectionStore } from '@core/stores/features/collection.feature';
 
 /**
  * Template context provided to rows projected via `filterableItem`.
  */
-export type FilterableCollectionItemContext<Id> = {
-  $implicit: Id;
+export type FilterableCollectionItemContext = {
+  $implicit: number;
   selected: boolean;
+  highlighted: boolean;
   toggle: () => void;
 };
 
@@ -68,7 +68,7 @@ export class FilterableFiltersDirective {}
 /**
  * Generic virtualized filterable collection component with integrated bulk selection,
  * search input, selection-intersection toggle, toolbar quick actions, optional dropdown
- * filter menu, and persistent alphabetical sort toggle.
+ * filter menu, bidirectional item hover highlighting, and persistent alphabetical sort toggle.
  */
 @Component({
   selector: 'app-filterable-collection',
@@ -78,7 +78,6 @@ export class FilterableFiltersDirective {}
     MatDividerModule,
     MatIconModule,
     MatMenuModule,
-    MatTooltipModule,
     CdkVirtualScrollViewport,
     CdkFixedSizeVirtualScroll,
     CdkVirtualForOf,
@@ -87,14 +86,14 @@ export class FilterableFiltersDirective {}
   templateUrl: './filterable-collection.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FilterableCollectionComponent<Id> {
+export class FilterableCollectionComponent<Item = unknown> {
   private readonly injector = inject(Injector);
   private readonly iconRegistry = inject(MatIconRegistry);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly viewport = viewChild(CdkVirtualScrollViewport);
 
-  /** Backing collection store managing filtering, sorting, scope, and selection state. */
-  readonly store = input.required<CollectionStore<Id>>();
+  /** Backing collection store managing filtering, sorting, scope, highlight, and selection state. */
+  readonly store = input.required<CollectionStore<Item>>();
 
   /** Search input placeholder text. */
   readonly placeholder = input($localize`Filter...`);
@@ -103,10 +102,12 @@ export class FilterableCollectionComponent<Id> {
   readonly itemSize = input(36);
 
   /** Track-by function for virtualized IDs. */
-  readonly trackBy = input<(index: number, id: Id) => unknown>((_index: number, id: Id) => id);
+  readonly trackBy = input<(index: number, id: number) => unknown>(
+    (_index: number, id: number) => id,
+  );
 
   protected readonly itemTemplate = contentChild.required(FilterableItemDirective, {
-    read: TemplateRef<FilterableCollectionItemContext<Id>>,
+    read: TemplateRef<FilterableCollectionItemContext>,
   });
 
   protected readonly actionsTemplate = contentChild(FilterableActionsDirective, {
@@ -122,9 +123,9 @@ export class FilterableCollectionComponent<Id> {
     this.store().isCompleteSelection() ? $localize`Deselect all` : $localize`Select all`,
   );
 
-  /** Localized tooltip reflecting the current selection-intersection state. */
-  protected readonly intersectionTooltip = computed(() =>
-    this.store().isIntersected()
+  /** Accessible label reflecting the current selection-intersection state. */
+  protected readonly intersectionLabel = computed(() =>
+    this.store().intersection()
       ? $localize`Intersection enabled`
       : $localize`Intersection disabled`,
   );
@@ -136,19 +137,19 @@ export class FilterableCollectionComponent<Id> {
         return 'sort_alpha_asc';
       case 'desc':
         return 'sort_alpha_desc';
-      default:
+      case 'none':
         return 'sort_alpha';
     }
   });
 
-  /** Accessible description and tooltip for the sort toggle button. */
+  /** Accessible description for the sort toggle button. */
   protected readonly sortLabel = computed(() => {
     switch (this.store().sortDirection()) {
       case 'asc':
         return $localize`Sorted alphabetically (A-Z)`;
       case 'desc':
         return $localize`Sorted alphabetically (Z-A)`;
-      default:
+      case 'none':
         return $localize`Sort alphabetically`;
     }
   });
@@ -158,7 +159,7 @@ export class FilterableCollectionComponent<Id> {
 
   /** Helper factory providing per-row toggle callbacks to projected item templates. */
   protected readonly itemContext = computed(() => ({
-    toggle: (id: Id) => () => this.store().toggleItem(id),
+    toggle: (id: number) => () => this.store().toggleSelection(id),
   }));
 
   constructor() {
@@ -181,20 +182,62 @@ export class FilterableCollectionComponent<Id> {
   }
 
   /**
-   * Toggles selection intersection scope and immediately refreshes its tooltip text.
+   * Highlights the hovered collection item in the backing store.
    *
-   * @param tooltip Material tooltip instance attached to the scope toggle button.
+   * @param id Hovered item identifier.
    */
-  protected onToggleIntersection(tooltip: MatTooltip): void {
-    this.store().toggleIntersected();
-    queueMicrotask(() => tooltip.show(0));
+  protected onRowMouseEnter(id: number): void {
+    this.store().setHighlightedId(id);
+  }
+
+  /**
+   * Clears the highlighted item identifier when leaving a row if it still matches that row.
+   *
+   * @param id Left item identifier.
+   */
+  protected onRowMouseLeave(id: number): void {
+    if (this.store().highlightedId() === id) {
+      this.store().setHighlightedId(null);
+    }
+  }
+
+  /**
+   * Ensures any active row highlight is cleared when the pointer exits the virtual viewport.
+   */
+  protected onViewportMouseLeave(): void {
+    if (this.store().highlightedId() !== null) {
+      this.store().setHighlightedId(null);
+    }
+  }
+
+  /**
+   * Toggles selection intersection scope.
+   */
+  protected onToggleIntersection(): void {
+    this.store().toggleIntersection();
   }
 
   /**
    * Toggles bulk selection across currently filtered items.
    */
-  protected onToggleItems(): void {
-    this.store().toggleItems();
+  protected onToggleFilteredSelection(): void {
+    this.store().toggleFilteredSelection();
+  }
+
+  /**
+   * Toggles selection state for a single item identifier.
+   *
+   * @param id Target item identifier.
+   */
+  protected onToggleSelection(id: number): void {
+    this.store().toggleSelection(id);
+  }
+
+  /**
+   * Cycles sort direction in the backing store.
+   */
+  protected onToggleSortDirection(): void {
+    this.store().toggleSortDirection();
   }
 
   /**
@@ -202,15 +245,15 @@ export class FilterableCollectionComponent<Id> {
    *
    * @param value Raw text entered in the search input.
    */
-  protected onSearchInput(value: string): void {
+  protected onSetTerm(value: string): void {
     this.store().setTerm(value);
   }
 
   /**
    * Clears the active search term.
    */
-  protected onClearSearch(): void {
-    this.store().setTerm('');
+  protected onClearTerm(): void {
+    this.store().clearTerm();
   }
 
   /**
@@ -229,24 +272,5 @@ export class FilterableCollectionComponent<Id> {
    */
   protected onCheckboxClick(event: MouseEvent): void {
     event.stopPropagation();
-  }
-
-  /**
-   * Toggles selection state for a single item identifier.
-   *
-   * @param id Target item identifier.
-   */
-  protected onToggleItem(id: Id): void {
-    this.store().toggleItem(id);
-  }
-
-  /**
-   * Cycles sort direction in the backing store and refreshes its tooltip text.
-   *
-   * @param tooltip Material tooltip instance attached to the sort toggle button.
-   */
-  protected onToggleSort(tooltip: MatTooltip): void {
-    this.store().toggleSortDirection();
-    queueMicrotask(() => tooltip.show(0));
   }
 }

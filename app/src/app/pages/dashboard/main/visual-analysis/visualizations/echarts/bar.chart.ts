@@ -7,31 +7,51 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  TemplateRef,
   computed,
   input,
   linkedSignal,
   model,
+  viewChild,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import * as echarts from 'echarts';
-import { ChartCanvasComponent, ChartControlsDirective } from './chart-canvas.component';
+import {
+  ChartCanvasComponent,
+  ChartCanvasControlsDirective,
+} from '../chart-canvas/chart-canvas.component';
 import {
   ChartDisplayOptions,
-  DEFAULT_CHART_DISPLAY_OPTIONS, EChartsTableDataset, resolveCategoryAxis,
+  DEFAULT_CHART_DISPLAY_OPTIONS,
+  EChartsTableDataset,
+  resolveCategoryAxis,
   resolveChartColors,
   resolveChartGrid,
   resolveChartLegend,
   resolveChartTitle,
-  resolveValueAxis
-} from './chart.config';
+  resolveValueAxis,
+} from '../chart-canvas/chart-canvas.config';
 
+/*********************************************************************
+ * Types
+ ********************************************************************/
+
+/* Bar orientation mode. */
 export type BarChartOrientation = 'vertical' | 'horizontal';
 
+/*********************************************************************
+ * Component
+ ********************************************************************/
+
+/**
+ * Grouped bar chart visualization comparing cohorts across metrics or metrics across cohorts,
+ * supporting orientation toggling and axis swapping via projected filterbar controls.
+ */
 @Component({
   selector: 'app-bar-chart',
   standalone: true,
-  imports: [MatIconModule, MatTooltipModule, ChartCanvasComponent, ChartControlsDirective],
+  imports: [MatIconModule, MatTooltipModule, ChartCanvasComponent, ChartCanvasControlsDirective],
   styles: `
     :host {
       display: flex;
@@ -40,34 +60,39 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
       min-height: 0;
     }
 
+    .chart-icon-chip {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      gap: 1.5px;
+      height: 28px;
+      padding: 2px 3px;
+      border-radius: var(--app-radius-sm);
+      border: 1px solid var(--mat-sys-outline);
+      background-color: var(--app-workspace-surface);
+    }
+
     .horizontal-bar-icon {
       transform: rotate(90deg);
     }
   `,
   template: `
-    <app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions">
-      <ng-template chartControls>
+    <ng-template appChartCanvasControls>
+      <div
+        class="app-icon-group chart-icon-chip"
+        role="group"
+        i18n-aria-label
+        aria-label="Bar chart options"
+      >
         <button
           type="button"
-          [class.active]="isStacked()"
-          [attr.aria-pressed]="isStacked()"
-          i18n-aria-label
-          aria-label="Toggle stacked bars"
-          i18n-matTooltip
-          matTooltip="Stacked bars"
-          (click)="isStacked.set(!isStacked())"
-        >
-          <mat-icon aria-hidden="true">stacked_bar_chart</mat-icon>
-        </button>
-
-        <button
-          type="button"
+          class="filterbar-toggle"
           [class.active]="isHorizontal()"
           [attr.aria-pressed]="isHorizontal()"
           i18n-aria-label
           aria-label="Toggle horizontal bars"
           i18n-matTooltip
-          matTooltip="Horizontal bars"
+          matTooltip="Toggle horizontal bars"
           (click)="toggleOrientation()"
         >
           <mat-icon class="horizontal-bar-icon" aria-hidden="true">bar_chart</mat-icon>
@@ -75,6 +100,7 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
 
         <button
           type="button"
+          class="filterbar-toggle"
           [class.active]="isSwapped()"
           [attr.aria-pressed]="isSwapped()"
           i18n-aria-label
@@ -85,38 +111,52 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
         >
           <mat-icon aria-hidden="true">swap_horiz</mat-icon>
         </button>
-      </ng-template>
-    </app-chart-canvas>
+      </div>
+    </ng-template>
+
+    <app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions" />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BarChartComponent {
+  /** Tabular dataset containing series names and row records. */
   readonly dataset = input.required<EChartsTableDataset>();
-  readonly stackedDataset = input<EChartsTableDataset | undefined>(undefined);
-  readonly stacked = input<boolean>(false);
+
+  /** Initial flag swapping rows and columns across series and categories. */
   readonly swapAxes = input<boolean>(false);
+
+  /** Optional chart title displayed above the plot area. */
   readonly title = input<string>('');
+
+  /** Label for the category axis. */
   readonly categoryAxisTitle = input<string>($localize`Category`);
+
+  /** Label for the numeric value axis. */
   readonly valueAxisTitle = input<string>($localize`Records`);
+
+  /** Label for the series axis when categories and series are swapped. */
   readonly seriesAxisTitle = input<string>($localize`Cohort`);
+
+  /** Initial bar orientation (`'vertical'` or `'horizontal'`). */
   readonly orientation = input<BarChartOrientation>('vertical');
+
+  /** Shared chart visual display options. */
   readonly displayOptions = model<ChartDisplayOptions>({ ...DEFAULT_CHART_DISPLAY_OPTIONS });
 
-  protected readonly isStacked = linkedSignal(() => this.stacked());
+  /** Chart-specific toolbar controls projected into the workspace filterbar. */
+  readonly controlsTemplate = viewChild(ChartCanvasControlsDirective, { read: TemplateRef });
+
   protected readonly isSwapped = linkedSignal(() => this.swapAxes());
   protected readonly currentOrientation = linkedSignal<BarChartOrientation>(() =>
     this.orientation(),
   );
   protected readonly isHorizontal = computed(() => this.currentOrientation() === 'horizontal');
 
+  /** Reactive ECharts configuration derived from dataset, orientation, and display options. */
   protected readonly chartOption = computed<echarts.EChartsOption>(() => {
-    const activeTable = this.isStacked()
-      ? (this.stackedDataset() ?? this.dataset())
-      : this.dataset();
-    const { seriesNames, source } = activeTable;
+    const { seriesNames, source } = this.dataset();
     const options = this.displayOptions();
     const swapped = this.isSwapped();
-    const stacked = this.isStacked();
     const isHorizontal = this.isHorizontal();
 
     const activeSeriesNames = swapped ? source.map((row) => String(row[0] ?? '')) : seriesNames;
@@ -158,6 +198,7 @@ export class BarChartComponent {
         showLegend,
         showAxisTitles: options.showAxisTitles,
         hasTitle,
+        extraLegendSpace: 0,
       }),
       xAxis: isHorizontal ? valueAxis : categoryAxis,
       yAxis: isHorizontal ? { ...categoryAxis, inverse: true } : valueAxis,
@@ -165,23 +206,23 @@ export class BarChartComponent {
         name,
         type: 'bar',
         seriesLayoutBy: swapped ? 'row' : 'column',
-        stack: stacked ? 'total' : undefined,
         barGap: '0%',
         barMaxWidth: 88,
         universalTransition: true,
         emphasis: { focus: 'series' },
         itemStyle: {
           color: colors[index % colors.length],
-          borderRadius: stacked ? 0 : isHorizontal ? [0, 3, 3, 0] : [3, 3, 0, 0],
+          borderRadius: isHorizontal ? [0, 3, 3, 0] : [3, 3, 0, 0],
         },
         label: {
           show: options.showDataLabels,
-          position: stacked ? 'inside' : isHorizontal ? 'right' : 'top',
+          position: isHorizontal ? 'right' : 'top',
         },
       })),
     };
   });
 
+  /** Toggles bar orientation between vertical and horizontal. */
   protected toggleOrientation(): void {
     this.currentOrientation.update((current) =>
       current === 'vertical' ? 'horizontal' : 'vertical',

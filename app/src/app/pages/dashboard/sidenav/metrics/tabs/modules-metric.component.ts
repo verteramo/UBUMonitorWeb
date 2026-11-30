@@ -4,11 +4,10 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
-import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { DatasetStore } from '@core/stores/dataset.store';
 import { withCollection } from '@core/stores/features/collection.feature';
 import { signalStore } from '@ngrx/signals';
@@ -19,19 +18,20 @@ import {
   FilterableFiltersDirective,
   FilterableItemDirective,
 } from '@shared/components/filterable-collection/filterable-collection.component';
+import { ModuleIconPipe } from '@shared/pipes/module-icon.pipe';
 
 /**
  * Serializable domain filter state for course modules.
  */
 type ModulesFilters = {
-  sections: number[];
+  sectionIds: number[];
   types: string[];
   includeHidden: boolean;
   onlyCompleted: boolean;
 };
 
 const initialModulesFilters: ModulesFilters = {
-  sections: [],
+  sectionIds: [],
   types: [],
   includeHidden: false,
   onlyCompleted: false,
@@ -44,19 +44,18 @@ export const ModulesStore = signalStore(
   { providedIn: 'root' },
   withCollection({
     storageKey: 'metrics:modules',
-    itemsFn: (dataset) => dataset.modules,
-    idFn: (module) => module.id,
-    searchFn: (module) => module.name,
+    itemMapFn: ({ moduleMap }) => moduleMap,
+    labelFn: ({ name }) => name,
     filters: initialModulesFilters,
-    menuFilterKeys: ['sections', 'types'],
-    computeFiltersFn: ({ sections, types }) => ({
-      sectionSet: new Set(sections()),
+    countableFilters: ['sectionIds', 'types'],
+    computeFiltersFn: ({ sectionIds, types }) => ({
+      sectionIdSet: new Set(sectionIds()),
       typeSet: new Set(types()),
     }),
-    predicateFn: (module, { sectionSet, typeSet, includeHidden, onlyCompleted }) =>
+    predicateFn: (module, { sectionIdSet, typeSet, includeHidden, onlyCompleted }) =>
       (includeHidden() || module.isVisible) &&
       (!onlyCompleted() || module.completion > 0) &&
-      (!sectionSet.size || sectionSet.has(module.sectionId)) &&
+      (!sectionIdSet.size || sectionIdSet.has(module.sectionId)) &&
       (!typeSet.size || typeSet.has(module.type)),
   }),
 );
@@ -70,58 +69,53 @@ export const ModulesStore = signalStore(
     MatButtonModule,
     MatIconModule,
     MatSelectModule,
-    MatTooltipModule,
     FilterableCollectionComponent,
     FilterableItemDirective,
     FilterableFiltersDirective,
     FilterableActionsDirective,
+    ModuleIconPipe,
   ],
   styleUrl: '../metric-tab.scss',
   template: `
     <app-filterable-collection [store]="store" [itemSize]="44">
       <ng-template filterableActions>
-        @let completedOnly = store.onlyCompleted();
         <button
           type="button"
-          #completedTooltip="matTooltip"
-          [class.active]="completedOnly"
-          [attr.aria-pressed]="completedOnly"
-          [attr.aria-label]="onlyCompletedLabel"
-          [matTooltip]="onlyCompletedLabel"
-          (click)="onToggleOnlyCompleted(completedTooltip)"
+          i18n-aria-label
+          aria-label="Show only completed modules"
+          [class.active]="store.onlyCompleted()"
+          [attr.aria-pressed]="store.onlyCompleted()"
+          (click)="store.setOnlyCompleted(!store.onlyCompleted())"
         >
           <mat-icon aria-hidden="true">task_alt</mat-icon>
         </button>
 
-        @let showHidden = store.includeHidden();
-        @let hiddenLabel = showHidden ? hideHiddenLabel : showHiddenLabel;
         <button
           type="button"
-          #hiddenTooltip="matTooltip"
-          [class.active]="showHidden"
-          [attr.aria-pressed]="showHidden"
-          [attr.aria-label]="hiddenLabel"
-          [matTooltip]="hiddenLabel"
-          (click)="onToggleIncludeHidden(hiddenTooltip)"
+          i18n-aria-label
+          aria-label="Include hidden modules"
+          [class.active]="store.includeHidden()"
+          [attr.aria-pressed]="store.includeHidden()"
+          (click)="store.setIncludeHidden(!store.includeHidden())"
         >
-          <mat-icon aria-hidden="true">{{ showHidden ? 'visibility' : 'visibility_off' }}</mat-icon>
+          <mat-icon aria-hidden="true">visibility_off</mat-icon>
         </button>
       </ng-template>
 
       <ng-template filterableFilters>
-        @if (dataset.sections().length > 0) {
+        @if (dataset.sectionMap().size > 0) {
           <div class="filter-field">
             <label i18n>Sections</label>
             <mat-select
               multiple
               i18n-placeholder
               placeholder="All sections"
-              [value]="store.sections()"
+              [value]="store.sectionIds()"
               (selectionChange)="onSectionsChange($event.value)"
             >
-              @for (section of dataset.sections(); track section.id) {
+              @for (section of dataset.sectionMap().values(); track section.id) {
                 <mat-option [value]="section.id">
-                  {{ sectionsStore.labelsById().get(section.id) }}
+                  {{ sectionsStore.labelMap().get(section.id) }}
                 </mat-option>
               }
             </mat-select>
@@ -138,8 +132,8 @@ export const ModulesStore = signalStore(
               [value]="store.types()"
               (selectionChange)="onTypesChange($event.value)"
             >
-              @for (modType of dataset.moduleTypes(); track modType.type) {
-                <mat-option [value]="modType.type">{{ modType.plural }}</mat-option>
+              @for (type of dataset.moduleTypes(); track type) {
+                <mat-option [value]="type">{{ type }}</mat-option>
               }
             </mat-select>
           </div>
@@ -149,8 +143,8 @@ export const ModulesStore = signalStore(
           mat-stroked-button
           type="button"
           class="clear-filters-btn"
-          [disabled]="store.activeFiltersCount() === 0"
-          (click)="onCleanFilters()"
+          [disabled]="store.activeFiltersCount() === 0 && !store.term()"
+          (click)="onClearFilters()"
           i18n
         >
           Clear filters
@@ -158,26 +152,45 @@ export const ModulesStore = signalStore(
       </ng-template>
 
       <ng-template filterableItem let-id>
-        @let module = dataset.modulesById().get(id);
+        @let module = store.itemMap().get(id);
+        @let iconSrc = module?.type | moduleIcon;
+        @let isHidden = !!module && !module.isVisible;
+        @let isCompleted = !!module && module.completion > 0;
         <div class="item-row">
-          @if (module?.picture) {
-            <img
-              class="item-icon"
-              [src]="module!.picture"
-              [alt]="module!.plural"
-              [matTooltip]="module!.plural"
-            />
+          @if (module) {
+            @if (iconSrc && !failedIcons()[module.type]) {
+              <img
+                class="item-icon"
+                [src]="iconSrc"
+                [alt]="module.plural"
+                (error)="markIconFailed(module.type)"
+              />
+            } @else {
+              <mat-icon class="item-icon" fontSet="material-icons-outlined" aria-hidden="true">
+                widgets
+              </mat-icon>
+            }
           }
           <div class="item-text">
             @if (module) {
               <span class="item-subtitle">
-                {{ sectionsStore.labelsById().get(module.sectionId) }}
+                {{ sectionsStore.labelMap().get(module.sectionId) }}
               </span>
             }
-            <span class="item-title" [class.hidden-item]="module && !module.isVisible">
+            <span class="item-title" [class.hidden-item]="isHidden">
               {{ module?.name }}
             </span>
           </div>
+          @if (module) {
+            <span class="item-indicators" aria-hidden="true">
+              <mat-icon class="item-indicator" fontSet="material-icons-outlined">
+                {{ isCompleted ? 'task_alt' : 'radio_button_unchecked' }}
+              </mat-icon>
+              <mat-icon class="item-indicator" fontSet="material-icons-outlined">
+                {{ isHidden ? 'visibility_off' : 'visibility' }}
+              </mat-icon>
+            </span>
+          }
         </div>
       </ng-template>
     </app-filterable-collection>
@@ -188,53 +201,21 @@ export class ModulesMetricComponent {
   protected readonly store = inject(ModulesStore);
   protected readonly dataset = inject(DatasetStore);
   protected readonly sectionsStore = inject(SectionsStore);
+  protected readonly failedIcons = signal<Record<string, boolean>>({});
 
-  protected readonly onlyCompletedLabel = $localize`Only with completion`;
-  protected readonly showHiddenLabel = $localize`Show hidden modules`;
-  protected readonly hideHiddenLabel = $localize`Hide hidden modules`;
-
-  /**
-   * Toggles filtering for modules with completion tracking enabled.
-   *
-   * @param tooltip Material tooltip instance attached to the completion button.
-   */
-  protected onToggleOnlyCompleted(tooltip: MatTooltip): void {
-    this.store.setOnlyCompleted(!this.store.onlyCompleted());
-    queueMicrotask(() => tooltip.show(0));
+  protected markIconFailed(key: string): void {
+    this.failedIcons.update((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
   }
 
-  /**
-   * Toggles visibility of hidden course modules and updates the tooltip text.
-   *
-   * @param tooltip Material tooltip instance attached to the visibility button.
-   */
-  protected onToggleIncludeHidden(tooltip: MatTooltip): void {
-    this.store.setIncludeHidden(!this.store.includeHidden());
-    queueMicrotask(() => tooltip.show(0));
+  protected onSectionsChange(sectionIds: number[]): void {
+    this.store.setSectionIds(sectionIds);
   }
 
-  /**
-   * Updates the active section filter values.
-   *
-   * @param sections Selected section identifiers.
-   */
-  protected onSectionsChange(sections: number[]): void {
-    this.store.setSections(sections);
-  }
-
-  /**
-   * Updates the active module type filter values.
-   *
-   * @param types Selected module type keys.
-   */
   protected onTypesChange(types: string[]): void {
     this.store.setTypes(types);
   }
 
-  /**
-   * Resets dropdown menu module filters back to their initial defaults.
-   */
-  protected onCleanFilters(): void {
-    this.store.cleanFilters();
+  protected onClearFilters(): void {
+    this.store.clearFilters();
   }
 }

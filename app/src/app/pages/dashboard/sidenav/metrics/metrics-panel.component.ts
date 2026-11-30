@@ -12,10 +12,8 @@ import {
   MetricsCategory,
   MetricsStore,
 } from '@pages/dashboard/sidenav/metrics/metrics.store';
-import { ActivitiesMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/activities-metric.component';
 import { ComponentsMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/components-metric.component';
 import { EventsMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/events-metric.component';
-import { GradesMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/grades-metric.component';
 import { ModulesMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/modules-metric.component';
 import { SectionsMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/sections-metric.component';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel.component';
@@ -34,8 +32,6 @@ import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.c
     EventsMetricComponent,
     SectionsMetricComponent,
     ModulesMetricComponent,
-    GradesMetricComponent,
-    ActivitiesMetricComponent,
   ],
   styles: `
     :host {
@@ -137,7 +133,7 @@ import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.c
         headerExtra
         [filteredCount]="activeCollection().filteredIdsSet().size"
         [effectiveCount]="activeCollection().effectiveIdsSet().size"
-        [isIntersected]="activeCollection().isIntersected()"
+        [isIntersected]="activeCollection().intersection()"
       />
 
       <main>
@@ -156,7 +152,7 @@ import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.c
                 class="category-tab"
                 [class.active]="metricsStore.category() === cat.id"
                 [attr.aria-selected]="metricsStore.category() === cat.id"
-                (click)="onSelectCategory(cat.id)"
+                (click)="onSetCategory(cat.id)"
               >
                 <mat-icon aria-hidden="true">{{ cat.icon }}</mat-icon>
                 <span class="tab-label">{{ cat.label }}</span>
@@ -180,12 +176,6 @@ import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.c
             @case ('modules') {
               <app-modules-metric />
             }
-            @case ('grades') {
-              <app-grades-metric />
-            }
-            @case ('activities') {
-              <app-activities-metric />
-            }
           }
         }
       </main>
@@ -204,7 +194,7 @@ export class MetricsPanelComponent {
 
   /** Only categories with non-empty source datasets are rendered as tabs. */
   protected readonly visibleCategories = computed(() =>
-    METRICS_CATEGORIES.filter((cat) => this.collections[cat.id].items().length > 0),
+    METRICS_CATEGORIES.filter((cat) => this.collections[cat.id].itemMap().size > 0),
   );
 
   /** Collection store corresponding to the currently active metrics category. */
@@ -228,7 +218,7 @@ export class MetricsPanelComponent {
    *
    * @param category Target metrics category identifier.
    */
-  protected onSelectCategory(category: MetricsCategory): void {
+  protected onSetCategory(category: MetricsCategory): void {
     this.metricsStore.setCategory(category);
   }
 }

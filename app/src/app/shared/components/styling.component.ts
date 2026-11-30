@@ -10,13 +10,14 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
-import { PaletteOptions, Theme } from '@core/stores/features/styling.feature';
+import { AppLocale } from '@core/services/locale.service';
+import { LocaleOptions, PaletteOptions, Theme } from '@core/stores/features/styling.feature';
 import { StorageStore } from '@core/stores/storage.store';
-import { Palette } from '@core/utils/styling.util';
+import { Palette } from '@shared/utils/styling.util';
 
 /**
- * Combined component to toggle application visual theme and select color palette
- * through the active preferences store.
+ * Combined component to switch UI language, toggle application visual theme,
+ * and select color palette through the active preferences store.
  */
 @Component({
   selector: 'app-appearance-toggle',
@@ -43,6 +44,45 @@ import { Palette } from '@core/utils/styling.util';
   `,
   template: `
     @let activePrefs = storageStore.activeStore();
+
+    <!-- Language selector -->
+    <button
+      #languageTrigger="matMenuTrigger"
+      mat-icon-button
+      type="button"
+      [matMenuTriggerFor]="languageMenu"
+      i18n-matTooltip
+      matTooltip="Language"
+      [matTooltipDisabled]="languageTrigger.menuOpen"
+      i18n-aria-label
+      aria-label="Language"
+    >
+      <mat-icon aria-hidden="true">language</mat-icon>
+    </button>
+
+    <mat-menu #languageMenu="matMenu" class="app-window-menu" [overlapTrigger]="false">
+      <div class="menu-header" i18n>Language</div>
+      <mat-divider />
+
+      @for (option of localeOptions; track option.id) {
+        <button
+          mat-menu-item
+          role="menuitemradio"
+          [attr.aria-checked]="activePrefs.locale() === option.id"
+          [class.active-menu-item]="activePrefs.locale() === option.id"
+          (click)="onSelectLocale(option.id)"
+        >
+          <span class="app-menu-item-row">
+            <span class="app-menu-item-left">
+              <span class="palette-label">{{ option.label }}</span>
+            </span>
+            @if (activePrefs.locale() === option.id) {
+              <mat-icon class="app-menu-check" aria-hidden="true">check</mat-icon>
+            }
+          </span>
+        </button>
+      }
+    </mat-menu>
 
     <!-- Palette selector -->
     <button
@@ -104,6 +144,7 @@ import { Palette } from '@core/utils/styling.util';
 })
 export class StylingComponent {
   protected readonly storageStore = inject(StorageStore);
+  protected readonly localeOptions = LocaleOptions;
   protected readonly paletteOptions = PaletteOptions;
 
   protected readonly themeIcons: Record<Theme, string> = {
@@ -125,6 +166,15 @@ export class StylingComponent {
         return $localize`Switch to system mode`;
     }
   });
+
+  /**
+   * Updates the active UI language.
+   *
+   * @param locale Selected UI locale identifier.
+   */
+  protected onSelectLocale(locale: AppLocale): void {
+    this.storageStore.activeStore().setLocale(locale);
+  }
 
   /**
    * Cycles the active theme and refreshes the tooltip so the updated action label remains visible.

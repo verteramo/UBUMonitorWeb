@@ -13,7 +13,7 @@ import { patchState, signalStore, withComputed, withMethods, withState } from '@
 import { withStorage } from './features/storage.feature';
 
 /**
- * Session state slice containing authenticated user and selected course.
+ * Session state slice containing the authenticated user and selected course.
  */
 type SessionState = {
   user: User | null;
@@ -30,7 +30,7 @@ const initialState: SessionState = {
 
 /**
  * Root signal store managing active session state (`user` and `course`),
- * session-driven route navigation, and `sessionStorage` persistence.
+ * session-driven navigation, and `sessionStorage` persistence.
  */
 export const SessionStore = signalStore(
   { providedIn: 'root' },
@@ -47,7 +47,7 @@ export const SessionStore = signalStore(
   })),
   withMethods((store, router = inject(Router)) => ({
     /**
-     * Stores authenticated user and navigates to course selection view.
+     * Stores the authenticated user and navigates to the course selection view.
      *
      * @param user Authenticated user profile.
      */
@@ -57,7 +57,7 @@ export const SessionStore = signalStore(
     },
 
     /**
-     * Stores active course and navigates to dashboard view.
+     * Stores the active course and navigates to the dashboard view.
      *
      * @param course Selected course.
      */
@@ -67,7 +67,7 @@ export const SessionStore = signalStore(
     },
 
     /**
-     * Clears active course selection and returns to course selection view.
+     * Clears the active course selection and navigates to the course selection view.
      */
     clearCourse(): void {
       patchState(store, { course: null });
@@ -75,7 +75,7 @@ export const SessionStore = signalStore(
     },
 
     /**
-     * Resets complete session state to initial defaults and redirects to login view.
+     * Resets session state to initial defaults and navigates to the login view.
      */
     clear(): void {
       patchState(store, initialState);
@@ -84,7 +84,7 @@ export const SessionStore = signalStore(
   })),
   withMethods((store, service = inject(AuthService)) => ({
     /**
-     * Terminates backend session and clears local session state regardless of request outcome.
+     * Terminates the backend session and clears local session state regardless of outcome.
      */
     logout(): void {
       service.logout().subscribe({

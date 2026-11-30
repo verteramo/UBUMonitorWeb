@@ -11,15 +11,15 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { UserStorageStore } from '@core/stores/user-storage.store';
-import {
-  DEFAULT_SHORTCUTS,
-  formatShortcut,
-  SHORTCUT_DESCRIPTORS,
-  ShortcutAction,
-  ShortcutConfig,
-} from '@core/utils/shortcut.util';
-import { Palette, PaletteOptions, Theme } from '@core/utils/styling.util';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
+import {
+    DEFAULT_SHORTCUTS,
+    formatShortcut,
+    SHORTCUT_DESCRIPTORS,
+    ShortcutAction,
+    ShortcutConfig,
+} from '@shared/utils/shortcut.util';
+import { Palette, PaletteOptions, Theme } from '@shared/utils/styling.util';
 
 /**
  * Application preferences dialog for configuring theme, color palette, display language, and shortcuts.

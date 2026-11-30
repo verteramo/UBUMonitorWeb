@@ -64,7 +64,7 @@
   height: 26px;
   padding: 0 5px 0 7px;
   border-radius: var(--app-radius-sm, 4px);
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid var(--mat-sys-outline);
   background-color: var(--mat-sys-surface);
   transition:
     border-color 140ms ease,
@@ -206,10 +206,6 @@
   }
 }
 
-.filter-menu-btn.has-filters mat-icon {
-  transform: translate(-1px, 1px);
-}
-
 .filter-badge {
   position: absolute;
   top: -2px;
@@ -261,15 +257,17 @@
   user-select: none;
   transition: background-color 120ms ease;
 
-  &:hover {
-    background-color: color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent);
+  &:hover,
+  &.highlighted {
+    background-color: color-mix(in srgb, var(--mat-sys-on-surface) 6%, transparent);
   }
 
   &.selected {
     background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
 
-    &:hover {
-      background-color: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+    &:hover,
+    &.highlighted {
+      background-color: color-mix(in srgb, var(--mat-sys-primary) 15%, transparent);
     }
   }
 }

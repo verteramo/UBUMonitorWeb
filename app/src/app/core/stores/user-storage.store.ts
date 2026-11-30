@@ -11,13 +11,13 @@ import {
   StylingState,
   withStyling,
 } from '@core/stores/features/styling.feature';
+import { patchState, signalStore, withFeature, withMethods, withState } from '@ngrx/signals';
 import {
   DEFAULT_SHORTCUTS,
   ShortcutAction,
   ShortcutConfig,
   ShortcutsState,
-} from '@core/utils/shortcut.util';
-import { patchState, signalStore, withFeature, withMethods, withState } from '@ngrx/signals';
+} from '@shared/utils/shortcut.util';
 import { withRemoteStorage } from './features/remote-storage.feature';
 import { withSetters } from './features/setters.feature';
 
@@ -35,7 +35,7 @@ type UserSpecificState = {
 };
 
 /**
- * Complete persisted user storage state combining styling, locale, and shortcut settings.
+ * Persisted user storage state combining styling, language, and shortcut preferences.
  */
 export type UserStorageState = StylingState & UserSpecificState;
 
@@ -48,8 +48,7 @@ const specificInitialState: UserSpecificState = {
 };
 
 /**
- * Root signal store managing authenticated user persistent storage, composing {@link withStyling}
- * with user-specific domains and synchronizing changes per user session.
+ * Root signal store managing persistent user preferences synchronized per authenticated session.
  */
 export const UserStorageStore = signalStore(
   { providedIn: 'root' },
@@ -60,7 +59,7 @@ export const UserStorageStore = signalStore(
 
   withMethods((store) => ({
     /**
-     * Updates keybinding configuration for single shortcut action.
+     * Updates the keybinding configuration for a single shortcut action.
      *
      * @param action Target shortcut action identifier.
      * @param config Keybinding configuration to assign.
@@ -72,7 +71,7 @@ export const UserStorageStore = signalStore(
     },
 
     /**
-     * Restores all keyboard shortcuts back to {@link DEFAULT_SHORTCUTS}.
+     * Restores all keyboard shortcuts to {@link DEFAULT_SHORTCUTS}.
      */
     resetShortcuts(): void {
       patchState(store, {

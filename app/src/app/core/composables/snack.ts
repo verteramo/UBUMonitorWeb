@@ -8,21 +8,20 @@ import { inject } from '@angular/core';
 import { MatSnackBar, MatSnackBarConfig } from '@angular/material/snack-bar';
 
 /**
- * Configurable composable function that provides snackbar notification capabilities.
+ * Composable providing snackbar notification capabilities.
  *
- * @param baseConfig Optional base configuration applied to all snackbars triggered by returned function.
- * @returns Function to display a snackbar notification with optional per-call overrides.
+ * @param baseConfig Optional default configuration applied to all snackbars triggered by the returned function.
+ * @returns Function that displays a snackbar notification with optional per-call overrides.
  */
 export function useSnack(baseConfig?: Partial<MatSnackBarConfig>) {
   const snackBar = inject(MatSnackBar);
 
   /**
-   * Displays a toast notification (snackbar).
-   * Defaults to a 5-second duration positioned at bottom center of viewport.
+   * Displays a snackbar notification (defaults to 5 seconds at bottom-center).
    *
-   * @param message Text message to display inside snackbar.
-   * @param action Optional label for snackbar action button.
-   * @param overrideConfig Optional configuration that overrides base configuration for this specific invocation.
+   * @param message Text message displayed inside the snackbar.
+   * @param action Optional label for the action button.
+   * @param overrideConfig Optional configuration overriding {@link baseConfig} for this invocation.
    */
   return (message: string, action?: string, overrideConfig?: Partial<MatSnackBarConfig>) => {
     snackBar.open(message, action, {

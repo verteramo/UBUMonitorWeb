@@ -13,7 +13,7 @@ import { ShortcutsService } from '@core/services/shortcuts.service';
 import { DatasetStore } from '@core/stores/dataset.store';
 import { SessionStore } from '@core/stores/session.store';
 import { DashboardStore } from './dashboard.store';
-import { VisualAnalysisComponent } from './main/visual-analysis/visual-analysis.component';
+import { VisualAnalysisComponent } from './main/visual-analysis/vis.component';
 import { NavbarComponent } from './navbar.component';
 import { PreferencesComponent } from './preferences.component';
 import { MetricsPanelComponent } from './sidenav/metrics/metrics-panel.component';

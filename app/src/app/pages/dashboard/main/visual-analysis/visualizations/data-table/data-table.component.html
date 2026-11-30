@@ -10,10 +10,13 @@
       #tableEl
       mat-table
       matSort
+      matSortActive="timestamp"
+      matSortDirection="desc"
       cdkDropList
       cdkDropListOrientation="horizontal"
       cdkDropListLockAxis="x"
       [cdkDropListSortPredicate]="canSortColumnAt"
+      [class.is-fixed-layout]="store.hasLockedInitialWidths()"
       [style.width.px]="store.totalTableWidth()"
       [dataSource]="dataSource"
       (matSortChange)="onSortChange($event)"
@@ -21,13 +24,13 @@
     >
       <colgroup>
         @for (column of store.orderedColumns(); track column.key) {
-          <col [style.width.px]="store.resolvedColumnWidths()[column.key]" />
+          <col [style.width.px]="store.resolvedColumnWidths()[column.key] ?? null" />
         }
       </colgroup>
 
       @for (column of store.orderedColumns(); track column.key) {
         @let isStickyCol = store.isColumnSticky(column);
-        @let colWidth = store.resolvedColumnWidths()[column.key];
+        @let colWidth = store.resolvedColumnWidths()[column.key] ?? null;
         @let pinAriaLabel = isStickyCol ? unpinColumnAriaLabel : pinColumnAriaLabel;
 
         <!-- Sortable, reorderable, pinnable & resizable header definition -->
@@ -40,6 +43,7 @@
             [cdkDragDisabled]="store.resizingColumnKey() !== null || isStickyCol"
             class="column-header-cell"
             [class.sticky-column]="isStickyCol"
+            [attr.data-column-key]="column.key"
             [style.width.px]="colWidth"
             [style.min-width.px]="colWidth"
             [style.max-width.px]="colWidth"
@@ -77,15 +81,17 @@
             [style.width.px]="colWidth"
             [style.min-width.px]="colWidth"
             [style.max-width.px]="colWidth"
+            [title]="
+              column.type === 'timestamp' && typeof row[column.key] === 'number'
+                ? (row[column.key] | seconds: 'datetime')
+                : row[column.key]
+            "
           >
-            @let rawValue = row[column.key];
-            @let formattedValue =
-              column.type === 'unix-timestamp'
-                ? rawValue === null || rawValue === undefined || rawValue === ''
-                  ? '-'
-                  : ($any(rawValue) | unixTimestamp)
-                : store.formatCell(rawValue, column);
-            <span [matTooltip]="formattedValue">{{ formattedValue }}</span>
+            @if (column.type === 'timestamp' && typeof row[column.key] === 'number') {
+              {{ row[column.key] | seconds: 'datetime' }}
+            } @else {
+              {{ row[column.key] }}
+            }
           </td>
         </ng-container>
 
@@ -116,6 +122,7 @@
                   autocompletePanelClass="table-filter-autocomplete-panel"
                   autocompleteMatchMode="contains"
                   [autocompleteMaxSuggestions]="20"
+                  (focus)="store.ensureDistinctValues(column.key)"
                   (input)="onColumnFilterInput(column.key, $any($event.target).value)"
                 />
                 @if (filterValue) {
@@ -123,7 +130,7 @@
                     type="button"
                     class="column-filter-clear"
                     i18n-aria-label
-                    aria-label="Clear filter"
+                    aria-label="Clear search"
                     (mousedown)="$event.preventDefault()"
                     (click)="onClearColumnFilter(column.key); filterAuto.close()"
                   >

@@ -6,10 +6,10 @@
 
 import { inject, Service } from '@angular/core';
 import { UserStorageStore } from '@core/stores/user-storage.store';
-import { matchesShortcut, ShortcutAction } from '@core/utils/shortcut.util';
+import { matchesShortcut, ShortcutAction } from '@shared/utils/shortcut.util';
 
 /**
- * Service managing global keyboard shortcuts and dispatching actions configured in user preferences.
+ * Service managing global keyboard shortcuts and dispatching configured actions.
  */
 @Service()
 export class ShortcutsService {
@@ -17,11 +17,11 @@ export class ShortcutsService {
   private readonly actionHandlers = new Map<ShortcutAction, () => void>();
 
   /**
-   * Registers callback handler for specific shortcut action.
+   * Registers a callback handler for a shortcut action.
    *
    * @param action Shortcut action identifier.
-   * @param handler Function executed when shortcut triggers.
-   * @returns Cleanup function that unregisters handler.
+   * @param handler Callback executed when the shortcut triggers.
+   * @returns Cleanup function that unregisters the handler.
    */
   register(action: ShortcutAction, handler: () => void): () => void {
     this.actionHandlers.set(action, handler);
@@ -33,11 +33,10 @@ export class ShortcutsService {
   }
 
   /**
-   * Processes incoming {@link KeyboardEvent} and executes matching handler if active.
-   * Ignores events originating from editable form controls (`INPUT`, `TEXTAREA`, `SELECT`, or `contentEditable` elements).
+   * Evaluates a {@link KeyboardEvent} and executes its matching shortcut handler outside editable controls.
    *
-   * @param event Native {@link KeyboardEvent} to evaluate.
-   * @returns `true` if matching shortcut was found and handled; otherwise `false`.
+   * @param event Keyboard event to evaluate.
+   * @returns `true` if a shortcut matched and executed; otherwise `false`.
    */
   handleKeyDown(event: KeyboardEvent): boolean {
     const target = event.target as HTMLElement | null;

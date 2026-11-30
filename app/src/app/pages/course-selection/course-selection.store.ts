@@ -18,17 +18,22 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
+import { dateToBoundaryMs, secondsToMs } from '@shared/utils/date.util';
 
-// =============================================================================
-// Domain Types & Constants
-// =============================================================================
+/*********************************************************************
+ * Domain Types & Constants
+ ********************************************************************/
 
 const STORAGE_KEY = 'course-selection';
 
-/** Supported course filter classification categories. */
+/**
+ * Supported course classification filter categories.
+ */
 export type CourseClassification = 'favourites' | 'current' | 'future' | 'past';
 
-/** Ordered list of classification filter options rendered in the toolbar. */
+/**
+ * Ordered classification filter options rendered in the toolbar.
+ */
 export const CLASSIFICATION_OPTIONS: readonly CourseClassification[] = [
   'favourites',
   'current',
@@ -36,7 +41,9 @@ export const CLASSIFICATION_OPTIONS: readonly CourseClassification[] = [
   'past',
 ];
 
-/** Human-readable display labels mapped by classification key. */
+/**
+ * Display labels mapped by classification key.
+ */
 export const classifications: ReadonlyMap<CourseClassification, string> = new Map([
   ['favourites', 'Favourites'],
   ['current', 'Current'],
@@ -44,19 +51,27 @@ export const classifications: ReadonlyMap<CourseClassification, string> = new Ma
   ['past', 'Past'],
 ]);
 
-/** Temporal lifecycle status derived from a course's start/end dates and completion flag. */
+/**
+ * Temporal lifecycle status of a course.
+ */
 export type CourseStatus = 'current' | 'future' | 'past';
 
-/** Serialized store slice persisted in `sessionStorage`. */
+/**
+ * Course selection state persisted in `sessionStorage`.
+ * `startDateTs` and `endDateTs` represent filter bounds in Unix milliseconds.
+ */
 export type CourseSelectionPersistedState = {
   term: string;
   startDateTs: number | null;
   endDateTs: number | null;
   isFavouritesOnly: boolean;
+  temporalFilter: CourseStatus | null;
   courseId: number | null;
 };
 
-/** Reactive form model synchronized with {@link CourseSelectionPersistedState}. */
+/**
+ * Reactive form model synchronized with {@link CourseSelectionPersistedState}.
+ */
 export type CourseSelectionModel = {
   term: string;
   classifications: CourseClassification[];
@@ -70,192 +85,115 @@ const initialPersistedState: CourseSelectionPersistedState = {
   startDateTs: null,
   endDateTs: null,
   isFavouritesOnly: false,
+  temporalFilter: null,
   courseId: null,
 };
 
-// =============================================================================
-// Pure Helpers
-// =============================================================================
+/*********************************************************************
+ * Pure Helpers
+ ********************************************************************/
 
 /**
- * Formats a `Date` instance using `Intl.DateTimeFormat` for a given locale.
+ * Converts a nullable Unix timestamp in milliseconds to a valid {@link Date} instance.
  *
- * @param date Date object to format, or `null`/`undefined`.
- * @param locale BCP 47 / Angular locale identifier.
- * @param options Formatting options passed to `Intl.DateTimeFormat`.
- * @returns Formatted date string, or `''` if the date is missing or invalid.
+ * @param ms Unix timestamp in milliseconds.
+ * @returns Resolved {@link Date}, or `null` when missing or invalid.
  */
-export function formatDateForLocale(
-  date: Date | null | undefined,
-  locale: string,
-  options: Intl.DateTimeFormatOptions = { dateStyle: 'short' },
-): string {
-  if (!date || Number.isNaN(date.getTime())) {
-    return '';
-  }
-
-  return new Intl.DateTimeFormat(locale, options).format(date);
-}
+const toValidDate = (ms: number | null | undefined): Date | null => {
+  if (ms == null || !Number.isFinite(ms)) return null;
+  const date = new Date(ms);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
 
 /**
- * Computes the temporal status (`past`, `current`, or `future`) of a course
- * relative to a given Unix timestamp in seconds.
+ * Converts a nullable {@link Date} to its local day boundary Unix timestamp in milliseconds.
  *
- * @param course Course record to evaluate.
- * @param nowTs Reference Unix timestamp in seconds (defaults to current time).
- * @returns Computed {@link CourseStatus}.
+ * @param date Target date.
+ * @param boundary Day boundary (`'start'` or `'end'`).
+ * @returns Boundary Unix timestamp in milliseconds, or `null` when invalid.
  */
-export function getCourseStatus(
-  course: Course,
-  nowTs: number = Math.floor(Date.now() / 1000),
-): CourseStatus {
-  if (course.isCompleted || (course.endDateTs != null && course.endDateTs < nowTs)) {
+const toValidBoundaryMs = (date: Date | null, boundary: 'start' | 'end'): number | null => {
+  if (!date || Number.isNaN(date.getTime())) return null;
+  return dateToBoundaryMs(date, boundary);
+};
+
+/**
+ * Computes the temporal status (`'past'`, `'current'`, or `'future'`) of a course.
+ *
+ * @param course Course entity to evaluate (with `startDateTs` and `endDateTs` in Unix seconds).
+ * @param nowMs Reference current time in Unix milliseconds.
+ * @returns Resolved {@link CourseStatus}.
+ */
+export function getCourseStatus(course: Course, nowMs: number): CourseStatus {
+  const endMs = course.endDateTs != null ? secondsToMs(course.endDateTs) : null;
+  if (course.isCompleted || (endMs != null && endMs < nowMs)) {
     return 'past';
   }
-  if (course.startDateTs != null && course.startDateTs > nowTs) {
+
+  const startMs = course.startDateTs != null ? secondsToMs(course.startDateTs) : null;
+  if (startMs != null && startMs > nowMs) {
     return 'future';
   }
+
   return 'current';
 }
 
-const toStartOfDayTs = (date: Date | null): number | null => {
-  if (!date || Number.isNaN(date.getTime())) return null;
-  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
-  return Math.floor(start.getTime() / 1000);
-};
-
-const toEndOfDayTs = (date: Date | null): number | null => {
-  if (!date || Number.isNaN(date.getTime())) return null;
-  const end = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 0);
-  return Math.floor(end.getTime() / 1000);
-};
-
-const fromUnixTs = (ts: number | null): Date | null => {
-  if (ts == null || Number.isNaN(ts)) return null;
-  return new Date(ts * 1000);
-};
-
-const deriveClassifications = (
+/**
+ * Builds the list of active classification filter keys from persisted flags.
+ *
+ * @param isFavouritesOnly Whether only favourite courses are included.
+ * @param temporalFilter Active temporal status filter, if any.
+ * @returns Active {@link CourseClassification} keys.
+ */
+const buildActiveClassifications = (
   isFavouritesOnly: boolean,
-  startDateTs: number | null,
-  endDateTs: number | null,
-  referenceDate: Date = new Date(),
+  temporalFilter: CourseStatus | null,
 ): CourseClassification[] => {
-  const todayStartTs = toStartOfDayTs(referenceDate)!;
-  const todayEndTs = toEndOfDayTs(referenceDate)!;
-  let derivedTemporal: CourseClassification | null = null;
-
-  if (startDateTs === todayStartTs && endDateTs === todayEndTs) {
-    derivedTemporal = 'current';
-  } else if (startDateTs === todayStartTs && endDateTs == null) {
-    derivedTemporal = 'future';
-  } else if (startDateTs == null && endDateTs === todayEndTs) {
-    derivedTemporal = 'past';
-  } else if (startDateTs != null && endDateTs == null) {
-    derivedTemporal = startDateTs > todayEndTs ? 'future' : 'current';
-  } else if (startDateTs == null && endDateTs != null) {
-    derivedTemporal = endDateTs <= todayEndTs ? 'past' : 'current';
-  } else if (startDateTs != null && endDateTs != null) {
-    if (startDateTs > todayEndTs) {
-      derivedTemporal = 'future';
-    } else if (endDateTs < todayStartTs) {
-      derivedTemporal = 'past';
-    } else {
-      derivedTemporal = 'current';
-    }
-  }
-
   const next: CourseClassification[] = [];
   if (isFavouritesOnly) next.push('favourites');
-  if (derivedTemporal) next.push(derivedTemporal);
+  if (temporalFilter) next.push(temporalFilter);
   return next;
 };
 
-const getDateRangeForTemporal = (
-  temporal: Exclude<CourseClassification, 'favourites'> | null,
-  referenceDate: Date = new Date(),
-): Pick<CourseSelectionPersistedState, 'startDateTs' | 'endDateTs'> => {
-  switch (temporal) {
-    case 'current':
-      return {
-        startDateTs: toStartOfDayTs(referenceDate),
-        endDateTs: toEndOfDayTs(referenceDate),
-      };
-    case 'future':
-      return {
-        startDateTs: toStartOfDayTs(referenceDate),
-        endDateTs: null,
-      };
-    case 'past':
-      return {
-        startDateTs: null,
-        endDateTs: toEndOfDayTs(referenceDate),
-      };
-    default:
-      return {
-        startDateTs: null,
-        endDateTs: null,
-      };
-  }
-};
-
+/**
+ * Checks whether a course falls within the inclusive `[startDateMs, endDateMs]` filter bounds.
+ *
+ * @param course Course entity to check (with `startDateTs` and `endDateTs` in Unix seconds).
+ * @param startDateMs Inclusive lower-bound Unix timestamp in milliseconds.
+ * @param endDateMs Inclusive upper-bound Unix timestamp in milliseconds.
+ * @returns `true` if the course matches the date range; otherwise `false`.
+ */
 const matchesDateRange = (
   course: Course,
-  startDateTs: number | null,
-  endDateTs: number | null,
-  activeClassifications: CourseClassification[],
+  startDateMs: number | null,
+  endDateMs: number | null,
 ): boolean => {
-  if (startDateTs == null && endDateTs == null) return true;
+  const courseStartMs = course.startDateTs != null ? secondsToMs(course.startDateTs) : null;
+  const courseEndMs = course.endDateTs != null ? secondsToMs(course.endDateTs) : null;
 
-  const courseStart = course.startDateTs;
-  const courseEnd = course.endDateTs;
-
-  if (activeClassifications.includes('current')) {
-    if (course.isCompleted) return false;
-    if (startDateTs != null && courseStart != null && courseStart > startDateTs) return false;
-    if (endDateTs != null && courseEnd != null && courseEnd < endDateTs) return false;
-    return true;
-  }
-
-  if (activeClassifications.includes('future')) {
-    if (course.isCompleted) return false;
-    if (startDateTs != null && (courseStart == null || courseStart < startDateTs)) return false;
-    if (endDateTs != null && (courseStart == null || courseStart > endDateTs)) return false;
-    return true;
-  }
-
-  if (activeClassifications.includes('past')) {
-    if (endDateTs != null) {
-      const isPastByEnd = courseEnd != null && courseEnd <= endDateTs;
-      if (!course.isCompleted && !isPastByEnd) return false;
+  if (startDateMs != null) {
+    if (courseStartMs == null || courseStartMs < startDateMs) {
+      return false;
     }
-    if (startDateTs != null) {
-      const effectiveDate = courseEnd ?? courseStart;
-      if (effectiveDate == null || effectiveDate < startDateTs) return false;
+  }
+
+  if (endDateMs != null) {
+    const referenceMs = courseEndMs ?? courseStartMs;
+    if (referenceMs == null || referenceMs > endDateMs) {
+      return false;
     }
-    return true;
-  }
-
-  if (startDateTs != null) {
-    const effectiveEnd = courseEnd ?? Number.MAX_SAFE_INTEGER;
-    if (effectiveEnd < startDateTs) return false;
-  }
-
-  if (endDateTs != null) {
-    const effectiveStart = courseStart ?? 0;
-    if (effectiveStart > endDateTs) return false;
   }
 
   return true;
 };
 
-// =============================================================================
-// Course Selection Store
-// =============================================================================
+/*********************************************************************
+ * Course Selection Store
+ ********************************************************************/
 
 /**
- * Component-scoped SignalStore managing enrolled courses fetching, multi-criteria
- * filtering, selection state, and `sessionStorage` persistence across reloads.
+ * Component-scoped signal store managing enrolled courses fetching, multi-criteria
+ * filtering, course selection, and `sessionStorage` persistence.
  */
 export const CourseSelectionStore = signalStore(
   withState<CourseSelectionPersistedState>(initialPersistedState),
@@ -268,13 +206,9 @@ export const CourseSelectionStore = signalStore(
 
     const model = linkedSignal<CourseSelectionModel>(() => ({
       term: store.term(),
-      classifications: deriveClassifications(
-        store.isFavouritesOnly(),
-        store.startDateTs(),
-        store.endDateTs(),
-      ),
-      startDate: fromUnixTs(store.startDateTs()),
-      endDate: fromUnixTs(store.endDateTs()),
+      classifications: buildActiveClassifications(store.isFavouritesOnly(), store.temporalFilter()),
+      startDate: toValidDate(store.startDateTs()),
+      endDate: toValidDate(store.endDateTs()),
       courseId: store.courseId(),
     }));
 
@@ -284,27 +218,86 @@ export const CourseSelectionStore = signalStore(
     };
   }),
   withComputed((store) => {
-    const filteredCourses = computed(() => {
-      const { term, classifications: activeClassifications } = store.model();
-      const search = term.trim().toLowerCase();
-      const startDateTs = store.startDateTs();
-      const endDateTs = store.endDateTs();
+    /** Precomputed temporal status map indexed by course ID. */
+    const courseStatuses = computed<ReadonlyMap<number, CourseStatus>>(() => {
+      const nowMs = Date.now();
+      const map = new Map<number, CourseStatus>();
+      for (const course of store.courses.value()) {
+        map.set(course.id, getCourseStatus(course, nowMs));
+      }
+      return map;
+    });
+
+    /** Courses matching classification and search term filters. */
+    const classificationFilteredCourses = computed(() => {
+      const search = store.model().term.trim().toLowerCase();
+      const isFavouritesOnly = store.isFavouritesOnly();
+      const temporalFilter = store.temporalFilter();
+      const statuses = courseStatuses();
+      const nowMs = Date.now();
 
       return store.courses.value().filter((course) => {
+        if (isFavouritesOnly && !course.isFavourite) {
+          return false;
+        }
+
+        if (
+          temporalFilter &&
+          (statuses.get(course.id) ?? getCourseStatus(course, nowMs)) !== temporalFilter
+        ) {
+          return false;
+        }
+
         if (search) {
           const matchesName = course.name.toLowerCase().includes(search);
           const matchesCategory = (course.category ?? '').toLowerCase().includes(search);
           if (!matchesName && !matchesCategory) return false;
         }
 
-        if (activeClassifications.includes('favourites') && !course.isFavourite) {
-          return false;
-        }
-
-        return matchesDateRange(course, startDateTs, endDateTs, activeClassifications);
+        return true;
       });
     });
 
+    /** Minimum start date and maximum end date across {@link classificationFilteredCourses}. */
+    const dateBounds = computed<{ min: Date | null; max: Date | null }>(() => {
+      let minMs: number | null = null;
+      let maxMs: number | null = null;
+
+      for (const course of classificationFilteredCourses()) {
+        if (course.startDateTs != null) {
+          const startMs = secondsToMs(course.startDateTs);
+          if (minMs === null || startMs < minMs) {
+            minMs = startMs;
+          }
+        }
+        if (course.endDateTs != null) {
+          const endMs = secondsToMs(course.endDateTs);
+          if (maxMs === null || endMs > maxMs) {
+            maxMs = endMs;
+          }
+        }
+      }
+
+      return {
+        min: toValidDate(minMs),
+        max: toValidDate(maxMs),
+      };
+    });
+
+    /** Courses matching all active classification, search, and date range filters. */
+    const filteredCourses = computed(() => {
+      const startDateMs = store.startDateTs();
+      const endDateMs = store.endDateTs();
+      const base = classificationFilteredCourses();
+
+      if (startDateMs == null && endDateMs == null) {
+        return base;
+      }
+
+      return base.filter((course) => matchesDateRange(course, startDateMs, endDateMs));
+    });
+
+    /** Currently selected course within {@link filteredCourses}, or `undefined`. */
     const selectedCourse = computed(() => {
       const courseId = store.courseId();
       if (courseId == null) return undefined;
@@ -312,59 +305,80 @@ export const CourseSelectionStore = signalStore(
     });
 
     return {
+      courseStatuses,
+      dateBounds,
       filteredCourses,
 
-      hasActiveFilters: computed(() => {
-        const { term, classifications: activeClassifications } = store.model();
-        return Boolean(
-          term.trim() ||
-          activeClassifications.length > 0 ||
+      /** Whether any search, classification, or date range filter is active. */
+      hasActiveFilters: computed(() =>
+        Boolean(
+          store.model().term.trim() ||
+          store.isFavouritesOnly() ||
+          store.temporalFilter() != null ||
           store.startDateTs() != null ||
           store.endDateTs() != null,
-        );
-      }),
+        ),
+      ),
 
       selectedCourse,
 
+      /** Whether a valid course is selected and ready to proceed to the dashboard. */
       canProceed: computed(() => Boolean(selectedCourse())),
     };
   }),
   withMethods((store) => ({
-    /** Resets the search text filter to an empty string. */
+    /**
+     * Clears the search term filter.
+     */
     clearTerm(): void {
       patchState(store, { term: '' });
     },
 
-    /** Toggles a classification chip filter (favourites or temporal preset). */
+    /**
+     * Toggles a classification filter option (favourites or temporal lifecycle status).
+     *
+     * @param classification Classification option to toggle.
+     */
     toggleClassification(classification: CourseClassification): void {
       if (classification === 'favourites') {
         patchState(store, { isFavouritesOnly: !store.isFavouritesOnly() });
         return;
       }
 
-      const currentClassifications = store.model().classifications;
-      const isAlreadyActive = currentClassifications.includes(classification);
-      const nextTemporal = isAlreadyActive ? null : classification;
-
-      patchState(store, getDateRangeForTemporal(nextTemporal));
+      const nextTemporal = store.temporalFilter() === classification ? null : classification;
+      patchState(store, { temporalFilter: nextTemporal });
     },
 
-    /** Sets the inclusive lower-bound start date filter. */
+    /**
+     * Sets the inclusive lower-bound start date filter.
+     *
+     * @param startDate Start date boundary, or `null` to clear.
+     */
     setStartDate(startDate: Date | null): void {
-      patchState(store, { startDateTs: toStartOfDayTs(startDate) });
+      patchState(store, { startDateTs: toValidBoundaryMs(startDate, 'start') });
     },
 
-    /** Sets the inclusive upper-bound end date filter. */
+    /**
+     * Sets the inclusive upper-bound end date filter.
+     *
+     * @param endDate End date boundary, or `null` to clear.
+     */
     setEndDate(endDate: Date | null): void {
-      patchState(store, { endDateTs: toEndOfDayTs(endDate) });
+      patchState(store, { endDateTs: toValidBoundaryMs(endDate, 'end') });
     },
 
-    /** Sets the active course identifier selected by the user. */
+    /**
+     * Sets the selected course identifier.
+     *
+     * @param courseId Target course identifier, or `null` to clear.
+     */
     setCourseId(courseId: number | null): void {
       patchState(store, { courseId });
     },
 
-    /** Triggers a fresh reload of the enrolled courses resource. */
+    /**
+     * Reloads the enrolled courses resource from the backend.
+     */
     refresh(): void {
       store.courses.reload();
     },

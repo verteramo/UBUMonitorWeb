@@ -1,22 +1,25 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
-import { capitalize } from '@core/utils/string.util';
 import { patchState, signalStoreFeature, withMethods } from '@ngrx/signals';
+import { capitalize } from '@shared/utils/string.util';
 
 /**
- * Tipo que construye dinámicamente los métodos setters en formato PascalCase
- * a partir de un conjunto exacto de claves literales.
+ * Dynamic PascalCase setter method signatures derived from state keys.
  */
 type Setters<T> = {
   [K in keyof T & string as `set${Capitalize<K>}`]: (value: T[K]) => void;
 };
 
 /**
- * Feature genérica para generar setters automáticos a partir de un objeto de estado tipado.
+ * Store feature generating `set<Property>` mutation methods for each key in {@link initialState}.
+ *
+ * @template T Type of store state object.
+ * @param initialState Initial state object defining the generated setter keys.
+ * @returns Signal store feature exposing generated setter methods.
  */
 export function withSetters<T extends object>(initialState: T) {
   return signalStoreFeature(

@@ -4,6 +4,9 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+/**
+ * Moodle course activity module or resource.
+ */
 export type Module = {
   id: number;
   sectionId: number;
@@ -12,7 +15,6 @@ export type Module = {
   type: string;
   plural: string;
   purpose: string;
-  picture: string;
   completion: number;
   isVisible: boolean;
   isUserVisible: boolean;

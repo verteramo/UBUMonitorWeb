@@ -18,7 +18,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Course } from '@core/models/course';
 import { User } from '@core/models/user';
-import { TimeAgoPipe } from '../../core/pipes/time-ago.pipe';
+import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 
 /** Interval in milliseconds for refreshing the relative "last update" timestamp. */
 const LAST_UPDATE_TICK_MS = 60_000;
@@ -29,7 +29,7 @@ const LAST_UPDATE_TICK_MS = 60_000;
  */
 @Component({
   selector: 'app-statusbar',
-  imports: [MatIconModule, MatButtonModule, MatTooltipModule, TimeAgoPipe],
+  imports: [MatIconModule, MatButtonModule, MatTooltipModule, SecondsPipe],
   host: {
     class: 'primary-container-surface',
   },
@@ -162,7 +162,7 @@ const LAST_UPDATE_TICK_MS = 60_000;
     </div>
 
     <div class="status-right">
-      <span i18n>Last update: {{ lastUpdate() | timeAgo }}</span>
+      <span i18n>Last update: {{ lastUpdate() | seconds: 'relative' }}</span>
 
       <button
         matIconButton
@@ -219,12 +219,12 @@ export class StatusbarComponent {
   /** Dataset refresh event. */
   readonly refresh = output<void>();
 
-  /** Last update timestamp in milliseconds. */
-  protected readonly lastUpdate = signal<number>(Date.now());
+  /** Last update timestamp in Unix seconds. */
+  protected readonly lastUpdate = signal<number>(Math.floor(Date.now() / 1000));
 
   constructor() {
     const timer = setInterval(() => {
-      this.lastUpdate.set(Date.now());
+      this.lastUpdate.set(Math.floor(Date.now() / 1000));
     }, LAST_UPDATE_TICK_MS);
 
     this.destroyRef.onDestroy(() => {

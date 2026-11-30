@@ -4,6 +4,9 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+/**
+ * Enrolled course participant.
+ */
 export type Participant = {
   id: number;
   username: string | null;

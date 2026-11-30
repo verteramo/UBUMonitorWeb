@@ -23,6 +23,15 @@
   object-fit: contain;
 }
 
+mat-icon.item-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+  color: var(--mat-sys-on-surface-variant);
+  opacity: 0.85;
+}
+
 .item-text {
   display: flex;
   flex-direction: column;
@@ -54,6 +63,22 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.item-indicators {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.item-indicator {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+  line-height: 14px;
+  color: var(--mat-sys-on-surface-variant);
+  opacity: 0.75;
 }
 
 .filter-field {

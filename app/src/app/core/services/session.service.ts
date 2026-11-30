@@ -10,28 +10,28 @@ import { environment as env } from '@env/environment';
 import { Observable } from 'rxjs';
 
 /**
- * Session management and user persistent storage service.
+ * Session and user persistent storage service.
  */
 @Service()
 export class SessionService {
   private readonly http = inject(HttpClient);
 
   /**
-   * Retrieves stored key-value data for currently authenticated user.
+   * Retrieves persisted storage data for the authenticated user.
    *
-   * @template T Type of user storage object.
-   * @returns Observable emitting user storage data.
+   * @template T Type of the user storage object.
+   * @returns Observable emitting the user storage data.
    */
   getStorage<T>(): Observable<T> {
     return this.http.get<T>(env.endpoints.session.storage);
   }
 
   /**
-   * Synchronizes active user storage state with backend.
+   * Persists user storage state in the backend.
    *
-   * @template T Type of user storage object.
-   * @param storage Key-value object containing current user storage state.
-   * @returns Observable that completes once persistence finishes.
+   * @template T Type of the user storage object.
+   * @param storage User storage state to persist.
+   * @returns Observable completing once persistence finishes.
    */
   setStorage<T>(storage: T): Observable<void> {
     return this.http.put<void>(env.endpoints.session.storage, storage);

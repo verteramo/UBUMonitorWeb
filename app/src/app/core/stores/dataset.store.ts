@@ -6,30 +6,40 @@
 
 import { computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { LogRecord } from '@core/models/log-record';
+import { IndexedLogRecord, LogRecord } from '@core/models/log-record';
+import { Module } from '@core/models/module';
 import { Participant } from '@core/models/participant';
 import { Section } from '@core/models/section';
 import { CourseService } from '@core/services/course.service';
 import { signalStore, withComputed, withMethods, withProps } from '@ngrx/signals';
+import { fnv1aHash } from '@shared/utils/string.util';
 import { forkJoin } from 'rxjs';
 import { SessionStore } from './session.store';
 
 /**
- * Unique component-event pair extracted from course activity logs.
+ * Unique log component extracted from course activity logs.
  */
-export type ComponentEvent = {
+export type LogComponent = {
   id: number;
-  component: string;
-  event: string;
+  name: string;
 };
 
 /**
- * Raw dataset state fetched for active course.
+ * Unique component-event pair extracted from course activity logs.
+ */
+export type LogEvent = {
+  id: number;
+  name: string;
+  component: LogComponent;
+};
+
+/**
+ * Raw dataset state fetched for the active course.
  */
 export type DatasetState = {
   participants: Participant[];
-  logRecords: LogRecord[];
   sections: Section[];
+  logRecords: LogRecord[];
 };
 
 /**
@@ -37,13 +47,13 @@ export type DatasetState = {
  */
 const initialState: DatasetState = {
   participants: [],
-  logRecords: [],
   sections: [],
+  logRecords: [],
 };
 
 /**
- * Root signal store holding active course dataset, derived domain collections,
- * and $O(1)$ lookup indices used across application.
+ * Root signal store holding the active course dataset, $O(1)$ entity maps,
+ * and derived domain indices.
  */
 export const DatasetStore = signalStore(
   { providedIn: 'root' },
@@ -54,117 +64,161 @@ export const DatasetStore = signalStore(
 
     return {
       /**
-       * Reactive resource loading participants, log records, and sections in parallel
+       * Reactive resource loading participants, sections, and log records in parallel
        * whenever `sessionStore.currentCourse` changes.
        */
       data: rxResource({
         defaultValue: initialState,
         params: sessionStore.currentCourse,
-        stream: ({ params: course }) => {
-          return (
-            course &&
-            forkJoin({
-              participants: courseService.getParticipants(course.id),
-              logRecords: courseService.getLogRecords(course.id),
-              sections: courseService.getSections(course.id),
-            })
-          );
-        },
+        stream: ({ params: course }) =>
+          course &&
+          forkJoin({
+            participants: courseService.getParticipants(course.id),
+            sections: courseService.getSections(course.id),
+            logRecords: courseService.getLogRecords(course.id),
+          }),
       }),
     };
   }),
 
-  withComputed(({ data }) => ({
-    isLoading: computed(() => data.isLoading()),
-    participants: computed(() => data.value().participants),
-    logEntries: computed(() => data.value().logRecords),
-    sections: computed(() => data.value().sections),
-  })),
+  withComputed(({ data }) => {
+    /** Whether the course dataset resource is currently loading. */
+    const isLoading = computed(() => data.isLoading());
 
-  withComputed(({ participants, logEntries, sections }) => {
-    /** Flattened list of course modules across all sections. */
-    const modules = computed(() => sections().flatMap((section) => section.modules));
+    /** Single-pass indexing of participants, unique roles, and unique groups. */
+    const participantIndex = computed<{
+      participantMap: ReadonlyMap<number, Participant>;
+      roles: string[];
+      groups: string[];
+    }>(() => {
+      const participantMap = new Map<number, Participant>();
+      const roleSet = new Set<string>();
+      const groupSet = new Set<string>();
 
-    /**
-     * Deduplicated, alphabetically sorted component-event pairs derived from `logEntries`,
-     * each assigned sequential numeric `id` starting at `1`.
-     */
-    const events = computed<ComponentEvent[]>(() => {
-      const pairs = new Map<string, Set<string>>();
-      for (const entry of logEntries()) {
-        let componentEvents = pairs.get(entry.component);
-        if (!componentEvents) {
-          componentEvents = new Set();
-          pairs.set(entry.component, componentEvents);
+      for (const participant of data.value().participants) {
+        participantMap.set(participant.id, participant);
+        for (const role of participant.roles) {
+          if (role) roleSet.add(role);
         }
-        componentEvents.add(entry.event);
+        for (const group of participant.groups) {
+          if (group) groupSet.add(group);
+        }
       }
 
-      return [...pairs.entries()]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .flatMap(([component, eventSet]) =>
-          [...eventSet].sort((a, b) => a.localeCompare(b)).map((event) => ({ component, event })),
-        )
-        .map((pair, index) => ({ id: index + 1, ...pair }));
+      return { participantMap, roles: [...roleSet], groups: [...groupSet] };
     });
 
-    /** Deduplicated list of component names ordered according to `events`. */
-    const components = computed(() => [...new Set(events().map((e) => e.component))]);
+    /**
+     * Single-pass derivation of unique components, component-event pairs, and
+     * enriched log records indexed by deterministic 32-bit FNV-1a IDs.
+     */
+    const activityIndex = computed<{
+      logRecords: readonly IndexedLogRecord[];
+      componentMap: ReadonlyMap<number, LogComponent>;
+      eventMap: ReadonlyMap<number, LogEvent>;
+    }>(() => {
+      const rawRecords = data.value().logRecords;
+      const logRecords = new Array<IndexedLogRecord>(rawRecords.length);
+      const componentMap = new Map<number, LogComponent>();
+      const componentIdByName = new Map<string, number>();
+      const eventMap = new Map<number, LogEvent>();
+      const eventIdsByComponent = new Map<string, Map<string, number>>();
+
+      let isDescending = true;
+
+      for (let i = 0; i < rawRecords.length; i++) {
+        const record = rawRecords[i];
+
+        if (isDescending && i > 0 && record.timestamp > rawRecords[i - 1].timestamp) {
+          isDescending = false;
+        }
+
+        let componentId = componentIdByName.get(record.component);
+        let component: LogComponent;
+
+        if (componentId === undefined) {
+          componentId = fnv1aHash(record.component);
+          component = { id: componentId, name: record.component };
+          componentMap.set(componentId, component);
+          componentIdByName.set(record.component, componentId);
+        } else {
+          component = componentMap.get(componentId)!;
+        }
+
+        let componentEventMap = eventIdsByComponent.get(record.component);
+        if (!componentEventMap) {
+          componentEventMap = new Map<string, number>();
+          eventIdsByComponent.set(record.component, componentEventMap);
+        }
+
+        let eventId = componentEventMap.get(record.event);
+        if (eventId === undefined) {
+          eventId = fnv1aHash(`${record.component}\0${record.event}`);
+          eventMap.set(eventId, { id: eventId, component, name: record.event });
+          componentEventMap.set(record.event, eventId);
+        }
+
+        logRecords[i] = { ...record, componentId, eventId };
+      }
+
+      if (!isDescending) {
+        logRecords.sort((a, b) => b.timestamp - a.timestamp);
+      }
+
+      return { logRecords, componentMap, eventMap };
+    });
+
+    /** Single-pass indexing of sections, course modules, and unique module types. */
+    const structureIndex = computed<{
+      sectionMap: ReadonlyMap<number, Section>;
+      moduleMap: ReadonlyMap<number, Module>;
+      moduleTypes: string[];
+    }>(() => {
+      const sectionMap = new Map<number, Section>();
+      const moduleMap = new Map<number, Module>();
+      const typeSet = new Set<string>();
+
+      for (const section of data.value().sections) {
+        sectionMap.set(section.id, section);
+        for (const module of section.modules) {
+          moduleMap.set(module.id, module);
+          if (module.type) typeSet.add(module.type);
+        }
+      }
+
+      return { sectionMap, moduleMap, moduleTypes: [...typeSet] };
+    });
 
     return {
-      // Derived from participants
-      roles: computed(() => [
-        ...new Set(
-          participants()
-            .flatMap((p) => p.roles)
-            .filter(Boolean),
-        ),
-      ]),
-      groups: computed(() => [
-        ...new Set(
-          participants()
-            .flatMap((p) => p.groups)
-            .filter(Boolean),
-        ),
-      ]),
+      isLoading,
+      /** Activity log records enriched with deterministic component and event IDs. */
+      logRecords: computed(() => activityIndex().logRecords),
 
-      // Derived from logEntries
-      components,
-      events,
+      // Primary O(1) entity maps ordered by metric domains + participants
+      /** Course participants indexed by participant ID. */
+      participantMap: computed(() => participantIndex().participantMap),
+      /** Unique log components derived from `logRecords`, indexed by FNV-1a ID. */
+      componentMap: computed(() => activityIndex().componentMap),
+      /** Unique component-event pairs derived from `logRecords`, indexed by FNV-1a ID. */
+      eventMap: computed(() => activityIndex().eventMap),
+      /** Course sections indexed by section ID. */
+      sectionMap: computed(() => structureIndex().sectionMap),
+      /** Course modules across all sections indexed by module ID. */
+      moduleMap: computed(() => structureIndex().moduleMap),
 
-      // Derived from sections and modules
-      modules,
-      moduleTypes: computed(() =>
-        [
-          ...new Map(
-            modules().map((m) => [m.type, { type: m.type, plural: m.plural, picture: m.picture }]),
-          ).values(),
-        ].sort((a, b) => a.plural.localeCompare(b.plural)),
-      ),
-
-      // O(1) lookup indices for row enrichment and record filtering
-      participantsById: computed(() => new Map(participants().map((p) => [p.id, p]))),
-      sectionsById: computed(() => new Map(sections().map((s) => [s.id, s]))),
-      modulesById: computed(() => new Map(modules().map((m) => [m.id, m]))),
-      eventsById: computed(() => new Map(events().map((e) => [e.id, e]))),
-      eventIdsByComponent: computed(() => {
-        const map = new Map<string, Map<string, number>>();
-        for (const item of events()) {
-          let eventMap = map.get(item.component);
-          if (!eventMap) {
-            eventMap = new Map();
-            map.set(item.component, eventMap);
-          }
-          eventMap.set(item.event, item.id);
-        }
-        return map;
-      }),
+      // Derived domain facets
+      /** Unique list of participant roles. */
+      roles: computed(() => participantIndex().roles),
+      /** Unique list of participant groups. */
+      groups: computed(() => participantIndex().groups),
+      /** Unique list of module types. */
+      moduleTypes: computed(() => structureIndex().moduleTypes),
     };
   }),
 
   withMethods(({ data }) => ({
     /**
-     * Reloads complete course dataset from backend sources.
+     * Reloads the course dataset from the backend.
      */
     refresh(): void {
       data.reload();

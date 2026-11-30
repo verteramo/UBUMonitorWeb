@@ -5,33 +5,33 @@
  */
 
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { environment as env } from '@env/environment';
 import { Observable } from 'rxjs';
 
 /**
  * System persistent settings service.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class SystemService {
   private readonly http = inject(HttpClient);
 
   /**
-   * Retrieves current persisted application settings.
+   * Retrieves persisted application settings.
    *
-   * @template T Expected type of deserialized settings object.
-   * @returns Observable emitting deserialized settings object.
+   * @template T Type of the settings object.
+   * @returns Observable emitting the application settings.
    */
   getSettings<T>(): Observable<T> {
     return this.http.get<T>(env.endpoints.system.settings);
   }
 
   /**
-   * Overwrites and persists complete application settings state.
+   * Persists application settings in the backend.
    *
-   * @template T Type of settings object to persist.
-   * @param settings Complete settings object to store.
-   * @returns Observable that completes once persistence finishes.
+   * @template T Type of the settings object.
+   * @param settings Application settings to persist.
+   * @returns Observable completing once persistence finishes.
    */
   setSettings<T>(settings: T): Observable<void> {
     return this.http.put<void>(env.endpoints.system.settings, settings);

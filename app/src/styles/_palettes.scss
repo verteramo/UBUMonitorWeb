@@ -146,6 +146,23 @@ $palette-variants: (
   );
 }
 
+/// Applies datepicker range highlight tokens for the active scheme.
+///
+/// @param {String} $type Color scheme type (`light` or `dark`).
+@mixin app-datepicker-tokens($type) {
+  @if $type == dark {
+    --app-datepicker-range-bg: color-mix(in srgb, #1c1f24 22%, #dcdfe4);
+    --app-datepicker-range-fg: #1c1f24;
+  } @else {
+    --app-datepicker-range-bg: color-mix(
+      in srgb,
+      var(--mat-sys-primary) 16%,
+      var(--mat-sys-surface)
+    );
+    --app-datepicker-range-fg: var(--mat-sys-on-surface);
+  }
+}
+
 /// Applies an Angular Material color theme along with surface, link, and selection tokens.
 ///
 /// @param {Map} $primary Primary Material palette.
@@ -171,6 +188,7 @@ $palette-variants: (
 
   @include neutral-surface-containers;
   @include app-selection-tokens($type);
+  @include app-datepicker-tokens($type);
 }
 
 /// Emits the default palette and `[data-palette]` attribute selectors for a given color scheme.

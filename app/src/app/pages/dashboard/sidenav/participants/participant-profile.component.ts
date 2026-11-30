@@ -12,7 +12,7 @@ import { Participant } from '@core/models/participant';
 import { AvatarComponent } from '@shared/components/avatar.component';
 import { BadgeComponent } from '@shared/components/badge.component';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
-import { TimestampComponent } from '@shared/components/timestamp.component';
+import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 
 /**
  * Participant detail modal displaying platform activity, assigned roles/groups, and course enrollments.
@@ -23,7 +23,7 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
     ModalWindowComponent,
     MatIconModule,
     MatTooltipModule,
-    TimestampComponent,
+    SecondsPipe,
     AvatarComponent,
     BadgeComponent,
   ],
@@ -240,7 +240,11 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
               <span i18n>First platform access</span>
             </div>
             <div class="access-value">
-              <app-timestamp [value]="participant.firstAccessTs" />
+              {{
+                participant.firstAccessTs != null
+                  ? (participant.firstAccessTs | seconds: 'relative')
+                  : '-'
+              }}
             </div>
           </div>
 
@@ -250,7 +254,11 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
               <span i18n>Last platform access</span>
             </div>
             <div class="access-value">
-              <app-timestamp [value]="participant.lastAccessTs" />
+              {{
+                participant.lastAccessTs != null
+                  ? (participant.lastAccessTs | seconds: 'relative')
+                  : '-'
+              }}
             </div>
           </div>
 
@@ -260,7 +268,11 @@ import { TimestampComponent } from '@shared/components/timestamp.component';
               <span i18n>Last course access</span>
             </div>
             <div class="access-value">
-              <app-timestamp [value]="participant.lastCourseAccessTs" />
+              {{
+                participant.lastCourseAccessTs != null
+                  ? (participant.lastCourseAccessTs | seconds: 'relative')
+                  : '-'
+              }}
             </div>
           </div>
         </div>

@@ -10,16 +10,16 @@ import { User } from '@core/models/user';
 import { AuthService } from '@core/services/auth.service';
 import { SessionStore } from '@core/stores/session.store';
 import { SystemSettingsStore } from '@core/stores/system-settings.store';
-import { cleanUrl } from '@core/utils/string.util';
 import { environment as env } from '@env/environment';
 import {
-  patchState,
-  signalStore,
-  withComputed,
-  withMethods,
-  withProps,
-  withState,
+    patchState,
+    signalStore,
+    withComputed,
+    withMethods,
+    withProps,
+    withState,
 } from '@ngrx/signals';
+import { cleanUrl } from '@shared/utils/string.util';
 import { Observable, defer, finalize, tap } from 'rxjs';
 
 /******************************************************************************

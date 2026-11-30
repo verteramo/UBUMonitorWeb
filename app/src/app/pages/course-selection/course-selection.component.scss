@@ -4,9 +4,9 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-/*******************************************************************************
+/*********************************************************************
  * Host layout and main card container
- ******************************************************************************/
+ ********************************************************************/
 
 :host {
   display: flex;
@@ -32,9 +32,9 @@
   font-size: 13px;
 }
 
-/*******************************************************************************
+/*********************************************************************
  * Primary chrome header & user context subbar
- ******************************************************************************/
+ ********************************************************************/
 
 header {
   display: flex;
@@ -163,9 +163,9 @@ header {
   }
 }
 
-/*******************************************************************************
- * Form, flat filter toolbar, and courses table
- ******************************************************************************/
+/*********************************************************************
+ * Form and courses table
+ ********************************************************************/
 
 form {
   display: flex;
@@ -183,139 +183,6 @@ main {
   flex: 1;
   min-height: 0;
   background-color: var(--app-workspace-surface);
-
-  .filter-toolbar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-    padding: 7px 10px;
-    background-color: var(--app-subbar-surface);
-    border: 1px solid var(--app-card-border);
-    border-radius: var(--app-radius-sm);
-
-    ::ng-deep .mat-mdc-text-field-wrapper {
-      background-color: var(--app-workspace-surface);
-    }
-
-    .classification-chip {
-      box-sizing: border-box;
-      height: 36px;
-      padding: 3px;
-      border-radius: var(--app-radius-sm);
-      border: 1px solid var(--mat-sys-outline);
-      background-color: var(--app-workspace-surface);
-    }
-
-    .classification-toggle {
-      box-sizing: border-box;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 28px;
-      height: 28px;
-      padding: 0;
-      border: 1px solid transparent;
-      border-radius: calc(var(--app-radius-sm) - 1px);
-      background: transparent;
-      color: var(--mat-sys-on-surface-variant);
-      cursor: pointer;
-      transition:
-        background-color 130ms ease,
-        border-color 130ms ease,
-        color 130ms ease;
-
-      mat-icon {
-        font-size: 17px;
-        width: 17px;
-        height: 17px;
-        line-height: 17px;
-      }
-
-      &:hover {
-        background-color: var(--mat-sys-surface-container-low);
-        color: var(--mat-sys-on-surface);
-      }
-
-      &.active {
-        background-color: var(--app-selection-bg);
-        border-color: color-mix(in srgb, var(--app-selection-accent) 45%, transparent);
-        color: var(--app-selection-accent);
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--app-selection-accent);
-        outline-offset: 1px;
-      }
-    }
-
-    .search-field {
-      flex: 1 1 auto;
-      min-width: 160px;
-
-      ::ng-deep .mat-mdc-form-field-icon-suffix {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        height: 36px;
-      }
-
-      .search-suffix-icon,
-      .clear-search-btn {
-        box-sizing: border-box;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 24px;
-        height: 24px;
-        padding: 0;
-        line-height: 1;
-        color: var(--mat-sys-on-surface-variant);
-
-        mat-icon {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 17px;
-          width: 17px;
-          height: 17px;
-          line-height: 17px;
-        }
-      }
-
-      .clear-search-btn {
-        cursor: pointer;
-
-        ::ng-deep .mat-mdc-button-touch-target {
-          display: none;
-        }
-      }
-    }
-
-    .date-field {
-      width: 148px;
-      flex-shrink: 0;
-    }
-
-    .toolbar-badge {
-      --app-badge-border-color: var(--mat-sys-outline);
-      --app-badge-bg: var(--app-workspace-surface);
-      --app-badge-accent-color: var(--mat-sys-on-surface-variant);
-      color: var(--mat-sys-on-surface-variant);
-
-      &.filters-active {
-        --app-badge-accent-color: var(--mat-sys-primary);
-        color: var(--mat-sys-primary);
-      }
-
-      ::ng-deep {
-        span,
-        mat-icon {
-          color: inherit !important;
-        }
-      }
-    }
-  }
 
   .table-container {
     display: flex;
@@ -623,9 +490,9 @@ main {
   }
 }
 
-/*******************************************************************************
+/*********************************************************************
  * Course cells and temporal badges
- ******************************************************************************/
+ ********************************************************************/
 
 .star-favourite {
   display: inline-flex;
@@ -684,9 +551,9 @@ main {
   }
 }
 
-/*******************************************************************************
+/*********************************************************************
  * Footer, selected course summary, and right-aligned actions
- ******************************************************************************/
+ ********************************************************************/
 
 footer {
   display: flex;

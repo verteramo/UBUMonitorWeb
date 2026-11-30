@@ -31,13 +31,13 @@ import { ActivatedRoute, Params, Router } from '@angular/router';
 import { useSnack } from '@core/composables/snack';
 import { AppError } from '@core/interceptors/app-error';
 import { SiteConfig } from '@core/models/site-config';
-import { cleanUrl, getURIParam } from '@core/utils/string.util';
-import { url } from '@core/validators/url-validator';
 import { ExternalContentComponent } from '@shared/components/external-content.component';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import { PictureComponent } from '@shared/components/picture.component';
 import { StylingComponent } from '@shared/components/styling.component';
 import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
+import { cleanUrl, getURIParam } from '@shared/utils/string.util';
+import { url } from '@shared/validators/url.validator';
 import { Observable } from 'rxjs';
 import { LoginStore } from './login.store';
 

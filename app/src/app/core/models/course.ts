@@ -4,6 +4,9 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+/**
+ * Moodle course.
+ */
 export type Course = {
   id: number;
   name: string;

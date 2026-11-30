@@ -4,6 +4,9 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+/**
+ * Authenticated Moodle user and active site session context.
+ */
 export type User = {
   id: string;
   username: string;

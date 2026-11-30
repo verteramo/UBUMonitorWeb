@@ -9,13 +9,12 @@ import { CanActivateFn, Router } from '@angular/router';
 import { SessionStore } from '@core/stores/session.store';
 
 /**
- * Route guard that enforces application navigation flow by redirecting to
- * login screen, course selection page, or dashboard depending on whether a user
- * is authenticated and a course is currently selected.
+ * Route guard redirecting navigation to the expected session route (login, course selection,
+ * or dashboard) based on authentication and selected course state.
  *
- * @param route Activated route snapshot associated with route being guarded.
- * @param state Router state snapshot containing target URL.
- * @returns `true` if requested URL matches expected session location, or a `UrlTree` redirecting to it.
+ * @param route Activated route snapshot being evaluated.
+ * @param state Router state snapshot containing the target URL.
+ * @returns `true` if the target URL matches the expected session location, or a redirect `UrlTree`.
  */
 export const sessionGuard: CanActivateFn = (route, state) => {
   const router = inject(Router);

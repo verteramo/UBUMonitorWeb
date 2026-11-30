@@ -6,6 +6,9 @@
 
 import { Module } from './module';
 
+/**
+ * Structural section grouping modules within a Moodle course.
+ */
 export type Section = {
   id: number;
   name: string | null;

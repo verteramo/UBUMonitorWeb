@@ -7,32 +7,57 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  TemplateRef,
   computed,
+  inject,
   input,
-  linkedSignal,
   model,
+  signal,
+  viewChild,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NumberInputComponent } from '@shared/components/number-input.component';
 import * as echarts from 'echarts';
-import { ChartCanvasComponent, ChartControlsDirective } from './chart-canvas.component';
+import {
+  DistributionDataset,
+  formatStat,
+  resolveCohortBandGeometry,
+} from '../../queries/distribution.query';
+import { VisualAnalysisStore } from '../../vis.store';
+import {
+  ChartCanvasComponent,
+  ChartCanvasControlsDirective,
+} from '../chart-canvas/chart-canvas.component';
 import {
   ChartDisplayOptions,
-  DEFAULT_CHART_DISPLAY_OPTIONS, DistributionSummaryRow, EChartsDistributionDataset, resolveCategoryAxis,
-  resolveChartColors,
-  resolveChartGrid,
-  resolveChartTitle,
-  resolveValueAxis
-} from './chart.config';
+  DEFAULT_CHART_DISPLAY_OPTIONS,
+  buildDistributionBaseOption,
+} from '../chart-canvas/chart-canvas.config';
+import {
+  ChartCanvasTooltipRenderer,
+  buildDistributionStatsTooltip,
+} from '../chart-canvas/chart-canvas.tooltip';
 
-export type BoxplotOrientation = 'vertical' | 'horizontal';
+/*********************************************************************
+ * Component
+ ********************************************************************/
 
-type Segment = { x1: number; y1: number; x2: number; y2: number };
-
+/**
+ * Boxplot distribution visualization supporting both Element and Time axes,
+ * multi-cohort grouping, median notches, mean/±SD markers, and jittered user points
+ * with emphasized outlier markers.
+ */
 @Component({
   selector: 'app-boxplot-chart',
   standalone: true,
-  imports: [MatIconModule, MatTooltipModule, ChartCanvasComponent, ChartControlsDirective],
+  imports: [
+    MatIconModule,
+    MatTooltipModule,
+    ChartCanvasComponent,
+    ChartCanvasControlsDirective,
+    NumberInputComponent,
+  ],
   styles: `
     :host {
       display: flex;
@@ -41,411 +66,510 @@ type Segment = { x1: number; y1: number; x2: number; y2: number };
       min-height: 0;
     }
 
-    .horizontal-boxplot-icon {
+    .chart-icon-chip {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      gap: 1.5px;
+      height: 28px;
+      padding: 2px 3px;
+      border-radius: var(--app-radius-sm);
+      border: 1px solid var(--mat-sys-outline);
+      background-color: var(--app-workspace-surface);
+    }
+
+    .horizontal-bar-icon {
       transform: rotate(90deg);
     }
   `,
   template: `
-    <app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions">
-      <ng-template chartControls>
+    <ng-template appChartCanvasControls>
+      <div
+        class="app-icon-group chart-icon-chip"
+        role="group"
+        i18n-aria-label
+        aria-label="Boxplot options"
+      >
         <button
           type="button"
+          class="filterbar-toggle"
+          [class.active]="isTimeMode()"
+          [attr.aria-pressed]="isTimeMode()"
+          i18n-aria-label
+          aria-label="Group distribution by time"
+          i18n-matTooltip
+          matTooltip="Group by time"
+          (click)="toggleDistributionAxis()"
+        >
+          <mat-icon aria-hidden="true">schedule</mat-icon>
+        </button>
+
+        <button
+          type="button"
+          class="filterbar-toggle"
           [class.active]="isHorizontal()"
           [attr.aria-pressed]="isHorizontal()"
           i18n-aria-label
-          aria-label="Horizontal mode"
+          aria-label="Toggle horizontal orientation"
           i18n-matTooltip
-          matTooltip="Horizontal mode"
+          matTooltip="Toggle horizontal orientation"
           (click)="toggleOrientation()"
         >
-          <mat-icon class="horizontal-boxplot-icon" aria-hidden="true">candlestick_chart</mat-icon>
+          <mat-icon class="horizontal-bar-icon" aria-hidden="true">bar_chart</mat-icon>
         </button>
 
         <button
           type="button"
-          [class.active]="isStdDevVisible()"
-          [attr.aria-pressed]="isStdDevVisible()"
+          class="filterbar-toggle"
+          [class.active]="notched()"
+          [attr.aria-pressed]="notched()"
           i18n-aria-label
-          aria-label="Standard deviation"
+          aria-label="Toggle median notch"
           i18n-matTooltip
-          matTooltip="Standard deviation"
-          (click)="isStdDevVisible.set(!isStdDevVisible())"
+          matTooltip="Toggle median notch"
+          (click)="notched.set(!notched())"
         >
-          <mat-icon aria-hidden="true">straighten</mat-icon>
+          <mat-icon aria-hidden="true">compress</mat-icon>
         </button>
 
         <button
           type="button"
-          [class.active]="isNotched()"
-          [attr.aria-pressed]="isNotched()"
+          class="filterbar-toggle"
+          [class.active]="showStdDev()"
+          [attr.aria-pressed]="showStdDev()"
           i18n-aria-label
-          aria-label="Notch"
+          aria-label="Toggle mean and standard deviation"
           i18n-matTooltip
-          matTooltip="Notch"
-          (click)="isNotched.set(!isNotched())"
+          matTooltip="Toggle mean and ±SD"
+          (click)="showStdDev.set(!showStdDev())"
         >
-          <mat-icon aria-hidden="true">unfold_less</mat-icon>
+          <mat-icon aria-hidden="true">functions</mat-icon>
         </button>
-      </ng-template>
-    </app-chart-canvas>
+      </div>
+
+      <app-number-input
+        [(value)]="maxScale"
+        icon="vertical_align_top"
+        [min]="1"
+        [step]="1"
+        [nullable]="true"
+        [disabled]="!isTimeMode()"
+        i18n-placeholder
+        placeholder="Auto"
+        i18n-tooltip
+        tooltip="Suggested max scale"
+        i18n-ariaLabel
+        ariaLabel="Suggested max scale"
+      />
+    </ng-template>
+
+    <app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions" />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BoxplotChartComponent {
-  readonly dataset = input.required<EChartsDistributionDataset>();
+  private readonly visStore = inject(VisualAnalysisStore, { optional: true });
+  private readonly tooltipRenderer = inject(ChartCanvasTooltipRenderer);
+
+  /** Distribution statistics and jittered points grouped by cohort and category. */
+  readonly dataset = input.required<DistributionDataset>();
+
+  /** Active distribution grouping mode (`'element'` or `'time'`). */
+  readonly distributionAxis = model<'element' | 'time'>('element');
+
+  /** Optional upper scale bound used in time grouping mode. */
+  readonly maxScale = model<number | null>(null);
+
+  /** Optional chart title displayed above the plot area. */
   readonly title = input<string>('');
+
+  /** Label for the category axis. */
   readonly categoryAxisTitle = input<string>($localize`Category`);
+
+  /** Label for the numeric value axis. */
   readonly valueAxisTitle = input<string>($localize`Records`);
-  readonly orientation = input<BoxplotOrientation>('vertical');
-  readonly showStdDev = input<boolean>(false);
-  readonly notched = input<boolean>(false);
+
+  /** Shared chart visual display options. */
   readonly displayOptions = model<ChartDisplayOptions>({ ...DEFAULT_CHART_DISPLAY_OPTIONS });
 
-  protected readonly currentOrientation = linkedSignal<BoxplotOrientation>(() =>
-    this.orientation(),
-  );
-  protected readonly isHorizontal = computed(() => this.currentOrientation() === 'horizontal');
-  protected readonly isStdDevVisible = linkedSignal(() => this.showStdDev());
-  protected readonly isNotched = linkedSignal(() => this.notched());
+  /** Chart-specific toolbar controls projected into the workspace filterbar. */
+  readonly controlsTemplate = viewChild(ChartCanvasControlsDirective, { read: TemplateRef });
 
+  protected readonly isTimeMode = computed(() => this.distributionAxis() === 'time');
+  protected readonly isHorizontal = signal<boolean>(false);
+  protected readonly notched = signal<boolean>(false);
+  protected readonly showStdDev = signal<boolean>(false);
+
+  /** Switches between element and time distribution modes and syncs with the store. */
+  protected toggleDistributionAxis(): void {
+    const next = this.distributionAxis() === 'element' ? 'time' : 'element';
+    this.distributionAxis.set(next);
+    this.visStore?.patchOptions({ distributionAxis: next });
+  }
+
+  /** Toggles chart orientation between vertical and horizontal. */
+  protected toggleOrientation(): void {
+    this.isHorizontal.update((current) => !current);
+  }
+
+  /** Reactive ECharts option rendering boxplots, notches, ±SD markers, and user scatter points. */
   protected readonly chartOption = computed<echarts.EChartsOption>(() => {
-    const { categories, summaryDimensions, summarySource, samplesSource } = this.dataset();
+    const { categories, cohorts } = this.dataset();
     const options = this.displayOptions();
-    const [color] = resolveChartColors(options, 1);
-    const fillColor = applyHexAlpha(color, 0.28);
-    const horizontal = this.isHorizontal();
-    const showStdDev = this.isStdDevVisible();
-    const notched = this.isNotched();
-    const hasTitle = Boolean(this.title());
+    const isHorizontal = this.isHorizontal();
+    const isNotched = this.notched();
+    const includeSd = this.showStdDev();
+    const cohortNames = cohorts.map((c) => c.cohortName);
 
-    const jitterPoints = samplesSource.map(([catIdx, , value, userId], idx) => {
-      const jitter = (deterministicUnit(catIdx, userId, idx) - 0.5) * 0.42;
-      const catCoord = catIdx + jitter;
-      return horizontal ? [value, catCoord] : [catCoord, value];
+    const { colors, baseOption } = buildDistributionBaseOption({
+      categories,
+      cohortNames,
+      isHorizontal,
+      categoryAxisTitle: this.categoryAxisTitle(),
+      valueAxisTitle: this.valueAxisTitle(),
+      maxScale: this.isTimeMode() ? this.maxScale() : null,
+      title: this.title(),
+      displayOptions: options,
     });
 
-    const statsCols: [string, string, string, string, string] = [
-      'min',
-      'q1',
-      'median',
-      'q3',
-      'max',
-    ];
+    const cohortCount = Math.max(cohorts.length, 1);
+    const series: echarts.SeriesOption[] = [];
 
-    const series: echarts.SeriesOption[] = [
-      notched
-        ? {
-            type: 'custom',
-            datasetIndex: 0,
-            color,
-            itemStyle: { color: fillColor, borderColor: color },
-            renderItem: (_params, api) =>
-              renderNotchedBox(api, horizontal, color, fillColor, options.showDataLabels),
-            z: 2,
-          }
-        : {
-            type: 'boxplot',
-            datasetIndex: 0,
-            colorBy: 'series',
-            itemStyle: { color: fillColor, borderColor: color, borderWidth: 1.5 },
-            encode: horizontal ? { x: statsCols, y: 'catIdx' } : { x: 'catIdx', y: statsCols },
-            label: {
-              show: options.showDataLabels,
-              position: horizontal ? 'right' : 'top',
-              formatter: (params) => {
-                const row = params.value as DistributionSummaryRow;
-                return Number.isFinite(row?.[5]) ? formatStatValue(row[5]) : '';
-              },
-              color,
-              fontSize: 11,
-              fontWeight: 600,
-            },
-            z: 2,
-          },
-      {
-        type: 'scatter',
-        datasetIndex: 1,
-        silent: true,
-        symbolSize: 4.5,
-        itemStyle: { color: applyHexAlpha(color, 0.72) },
-        encode: { x: 0, y: 1 },
-        z: 3,
-      },
-    ];
+    cohorts.forEach((cohort, cohortIdx) => {
+      const color = colors[cohortIdx % colors.length];
+      const { centerOffset, halfWidth } = resolveCohortBandGeometry(cohortIdx, cohortCount);
 
-    if (showStdDev) {
+      const boxItems: { value: [number, number] }[] = [];
+      for (let catIdx = 0; catIdx < categories.length; catIdx++) {
+        const stats = cohort.statsByCategory[catIdx];
+        if (!stats) continue;
+        boxItems.push({
+          value: isHorizontal ? [stats.median, catIdx] : [catIdx, stats.median],
+        });
+      }
+
       series.push({
+        name: cohort.cohortName,
         type: 'custom',
-        datasetIndex: 0,
-        silent: true,
-        renderItem: (_params, api) => renderStdDevOverlay(api, horizontal, color),
-        z: 4,
+        coordinateSystem: 'cartesian2d',
+        z: 3,
+        itemStyle: { color },
+        tooltip: {
+          trigger: 'item',
+          formatter: (raw: unknown) => {
+            const dataIdx = (raw as { dataIndex?: number }).dataIndex;
+            if (dataIdx === undefined) return '';
+            const item = boxItems[dataIdx];
+            if (!item) return '';
+            const catIdx = isHorizontal ? item.value[1] : item.value[0];
+            const stats = cohort.statsByCategory[catIdx];
+            if (!stats) return '';
+
+            return this.tooltipRenderer.render(
+              buildDistributionStatsTooltip({
+                categoryLabel: categories[catIdx] ?? '',
+                cohortName: cohort.cohortName,
+                color,
+                stats,
+                includeWhiskersAndSd: true,
+              }),
+            );
+          },
+        },
+        renderItem: (params, api) => {
+          const catIdx = isHorizontal ? Number(api.value(1)) : Number(api.value(0));
+          const stats = cohort.statsByCategory[catIdx];
+          if (!stats) return null;
+
+          const toPixel = (val: number, bandOffset: number): [number, number] => {
+            const coord = api.coord(
+              isHorizontal ? [val, catIdx + bandOffset] : [catIdx + bandOffset, val],
+            );
+            return [coord[0], coord[1]];
+          };
+
+          const [pxWMin, pyWMin] = toPixel(stats.whiskerMin, centerOffset);
+          const [pxWMax, pyWMax] = toPixel(stats.whiskerMax, centerOffset);
+          const [pxQ1, pyQ1] = toPixel(stats.q1, centerOffset);
+          const [pxMed, pyMed] = toPixel(stats.median, centerOffset);
+          const [pxQ3, pyQ3] = toPixel(stats.q3, centerOffset);
+          const [pxNotchLow, pyNotchLow] = toPixel(stats.notchLow, centerOffset);
+          const [pxNotchHigh, pyNotchHigh] = toPixel(stats.notchHigh, centerOffset);
+
+          const [pxBandMin, pyBandMin] = toPixel(stats.median, centerOffset - halfWidth);
+          const [pxBandMax, pyBandMax] = toPixel(stats.median, centerOffset + halfWidth);
+
+          const children: NonNullable<echarts.CustomSeriesRenderItemReturn>[] = [];
+          if (isHorizontal) {
+            const yTop = Math.min(pyBandMin, pyBandMax);
+            const yBottom = Math.max(pyBandMin, pyBandMax);
+            const yCenter = (yTop + yBottom) / 2;
+            const yCapTop = yCenter - (yBottom - yTop) * 0.35;
+            const yCapBottom = yCenter + (yBottom - yTop) * 0.35;
+            const notchIndent = (yBottom - yTop) * 0.22;
+
+            const boxPoints = isNotched
+              ? [
+                  [pxQ1, yTop],
+                  [pxNotchLow, yTop],
+                  [pxMed, yTop + notchIndent],
+                  [pxNotchHigh, yTop],
+                  [pxQ3, yTop],
+                  [pxQ3, yBottom],
+                  [pxNotchHigh, yBottom],
+                  [pxMed, yBottom - notchIndent],
+                  [pxNotchLow, yBottom],
+                  [pxQ1, yBottom],
+                ]
+              : [
+                  [pxQ1, yTop],
+                  [pxQ3, yTop],
+                  [pxQ3, yBottom],
+                  [pxQ1, yBottom],
+                ];
+
+            children.push(
+              {
+                type: 'polygon',
+                shape: { points: boxPoints },
+                style: {
+                  fill: color,
+                  fillOpacity: 0.22,
+                  stroke: color,
+                  lineWidth: 1.3,
+                },
+              },
+              {
+                type: 'line',
+                shape: {
+                  x1: pxMed,
+                  y1: isNotched ? yTop + notchIndent : yTop,
+                  x2: pxMed,
+                  y2: isNotched ? yBottom - notchIndent : yBottom,
+                },
+                style: { stroke: color, lineWidth: 1.8 },
+              },
+              {
+                type: 'line',
+                shape: { x1: pxWMin, y1: yCenter, x2: pxQ1, y2: yCenter },
+                style: { stroke: color, lineWidth: 1.1 },
+              },
+              {
+                type: 'line',
+                shape: { x1: pxQ3, y1: yCenter, x2: pxWMax, y2: yCenter },
+                style: { stroke: color, lineWidth: 1.1 },
+              },
+              {
+                type: 'line',
+                shape: { x1: pxWMin, y1: yCapTop, x2: pxWMin, y2: yCapBottom },
+                style: { stroke: color, lineWidth: 1.1 },
+              },
+              {
+                type: 'line',
+                shape: { x1: pxWMax, y1: yCapTop, x2: pxWMax, y2: yCapBottom },
+                style: { stroke: color, lineWidth: 1.1 },
+              },
+            );
+
+            if (includeSd) {
+              const [pxMean] = toPixel(stats.mean, centerOffset);
+              const [pxSdLow] = toPixel(Math.max(0, stats.mean - stats.sd), centerOffset);
+              const [pxSdHigh] = toPixel(stats.mean + stats.sd, centerOffset);
+              const r = 4;
+
+              children.push(
+                {
+                  type: 'line',
+                  shape: { x1: pxSdLow, y1: yCenter, x2: pxSdHigh, y2: yCenter },
+                  style: { stroke: color, lineWidth: 1.3, lineDash: [3, 2] },
+                },
+                {
+                  type: 'polygon',
+                  shape: {
+                    points: [
+                      [pxMean, yCenter - r],
+                      [pxMean + r, yCenter],
+                      [pxMean, yCenter + r],
+                      [pxMean - r, yCenter],
+                    ],
+                  },
+                  style: { fill: 'none', stroke: color, lineWidth: 1.5 },
+                },
+              );
+            }
+          } else {
+            const xLeft = Math.min(pxBandMin, pxBandMax);
+            const xRight = Math.max(pxBandMin, pxBandMax);
+            const xCenter = (xLeft + xRight) / 2;
+            const xCapLeft = xCenter - (xRight - xLeft) * 0.35;
+            const xCapRight = xCenter + (xRight - xLeft) * 0.35;
+            const notchIndent = (xRight - xLeft) * 0.22;
+
+            const boxPoints = isNotched
+              ? [
+                  [xLeft, pyQ3],
+                  [xLeft, pyNotchHigh],
+                  [xLeft + notchIndent, pyMed],
+                  [xLeft, pyNotchLow],
+                  [xLeft, pyQ1],
+                  [xRight, pyQ1],
+                  [xRight, pyNotchLow],
+                  [xRight - notchIndent, pyMed],
+                  [xRight, pyNotchHigh],
+                  [xRight, pyQ3],
+                ]
+              : [
+                  [xLeft, pyQ3],
+                  [xLeft, pyQ1],
+                  [xRight, pyQ1],
+                  [xRight, pyQ3],
+                ];
+
+            children.push(
+              {
+                type: 'polygon',
+                shape: { points: boxPoints },
+                style: {
+                  fill: color,
+                  fillOpacity: 0.22,
+                  stroke: color,
+                  lineWidth: 1.3,
+                },
+              },
+              {
+                type: 'line',
+                shape: {
+                  x1: isNotched ? xLeft + notchIndent : xLeft,
+                  y1: pyMed,
+                  x2: isNotched ? xRight - notchIndent : xRight,
+                  y2: pyMed,
+                },
+                style: { stroke: color, lineWidth: 1.8 },
+              },
+              {
+                type: 'line',
+                shape: { x1: xCenter, y1: pyWMax, x2: xCenter, y2: pyQ3 },
+                style: { stroke: color, lineWidth: 1.1 },
+              },
+              {
+                type: 'line',
+                shape: { x1: xCenter, y1: pyQ1, x2: xCenter, y2: pyWMin },
+                style: { stroke: color, lineWidth: 1.1 },
+              },
+              {
+                type: 'line',
+                shape: { x1: xCapLeft, y1: pyWMax, x2: xCapRight, y2: pyWMax },
+                style: { stroke: color, lineWidth: 1.1 },
+              },
+              {
+                type: 'line',
+                shape: { x1: xCapLeft, y1: pyWMin, x2: xCapRight, y2: pyWMin },
+                style: { stroke: color, lineWidth: 1.1 },
+              },
+            );
+
+            if (includeSd) {
+              const [, pyMean] = toPixel(stats.mean, centerOffset);
+              const [, pySdLow] = toPixel(Math.max(0, stats.mean - stats.sd), centerOffset);
+              const [, pySdHigh] = toPixel(stats.mean + stats.sd, centerOffset);
+              const r = 4;
+
+              children.push(
+                {
+                  type: 'line',
+                  shape: { x1: xCenter, y1: pySdLow, x2: xCenter, y2: pySdHigh },
+                  style: { stroke: color, lineWidth: 1.3, lineDash: [3, 2] },
+                },
+                {
+                  type: 'polygon',
+                  shape: {
+                    points: [
+                      [xCenter, pyMean - r],
+                      [xCenter + r, pyMean],
+                      [xCenter, pyMean + r],
+                      [xCenter - r, pyMean],
+                    ],
+                  },
+                  style: { fill: 'none', stroke: color, lineWidth: 1.5 },
+                },
+              );
+            }
+          }
+
+          return { type: 'group', children };
+        },
+        data: boxItems,
       });
-    }
+
+      const scatterData: {
+        value: [number, number];
+        userName: string;
+        categoryLabel: string;
+        rawVal: number;
+        isOutlier: boolean;
+        symbolSize: number;
+      }[] = [];
+
+      for (let catIdx = 0; catIdx < categories.length; catIdx++) {
+        const points = cohort.pointsByCategory[catIdx] ?? [];
+        for (const pt of points) {
+          const jitteredCat = catIdx + centerOffset + pt.jitterOffset * halfWidth * 0.78;
+          scatterData.push({
+            value: isHorizontal ? [pt.value, jitteredCat] : [jitteredCat, pt.value],
+            userName: pt.userName,
+            categoryLabel: categories[catIdx] ?? '',
+            rawVal: pt.value,
+            isOutlier: pt.isOutlier,
+            symbolSize: pt.isOutlier ? 7 : 3.5,
+          });
+        }
+      }
+
+      series.push({
+        name: cohort.cohortName,
+        type: 'scatter',
+        z: 5,
+        itemStyle: { color, opacity: 0.9 },
+        tooltip: {
+          trigger: 'item',
+          formatter: (raw: unknown) => {
+            const data = (
+              raw as {
+                data?: {
+                  userName: string;
+                  categoryLabel: string;
+                  rawVal: number;
+                  isOutlier: boolean;
+                };
+              }
+            ).data;
+            if (!data) return '';
+
+            return this.tooltipRenderer.render({
+              title: data.categoryLabel,
+              sections: [
+                {
+                  rows: [
+                    {
+                      marker: { color, shape: 'circle' },
+                      label: data.userName,
+                      value: formatStat(data.rawVal),
+                      ...(data.isOutlier ? { suffix: `(${$localize`outlier`})` } : {}),
+                    },
+                  ],
+                },
+              ],
+            });
+          },
+        },
+        data: scatterData,
+      });
+    });
 
     return {
-      animationDurationUpdate: 260,
-      animationEasingUpdate: 'cubicOut',
-      title: resolveChartTitle(this.title()),
-      dataset: [{ dimensions: summaryDimensions, source: summarySource }, { source: jitterPoints }],
-      tooltip: {
-        trigger: 'item',
-        formatter: (rawParams) => formatBoxplotTooltip(rawParams, showStdDev),
-      },
-      legend: { show: false },
-      grid: resolveChartGrid({
-        legendPosition: options.legendPosition,
-        showLegend: false,
-        showAxisTitles: options.showAxisTitles,
-        hasTitle,
-      }),
-      xAxis: horizontal
-        ? resolveValueAxis({
-            title: this.valueAxisTitle(),
-            showTitle: options.showAxisTitles,
-            showGridLines: options.showGridLines,
-            isHorizontalAxis: true,
-          })
-        : resolveCategoryAxis({
-            categories,
-            title: this.categoryAxisTitle(),
-            showTitle: options.showAxisTitles,
-            isHorizontalAxis: true,
-          }),
-      yAxis: horizontal
-        ? {
-            ...resolveCategoryAxis({
-              categories,
-              title: this.categoryAxisTitle(),
-              showTitle: options.showAxisTitles,
-              isHorizontalAxis: false,
-            }),
-            inverse: true,
-          }
-        : resolveValueAxis({
-            title: this.valueAxisTitle(),
-            showTitle: options.showAxisTitles,
-            showGridLines: options.showGridLines,
-            isHorizontalAxis: false,
-          }),
+      ...baseOption,
+      tooltip: { trigger: 'item' },
       series,
     };
   });
-
-  protected toggleOrientation(): void {
-    this.currentOrientation.update((current) =>
-      current === 'vertical' ? 'horizontal' : 'vertical',
-    );
-  }
-}
-
-type RenderApi = Parameters<NonNullable<echarts.CustomSeriesOption['renderItem']>>[1];
-
-function renderNotchedBox(
-  api: RenderApi,
-  horizontal: boolean,
-  color: string,
-  fillColor: string,
-  showDataLabels: boolean,
-): echarts.CustomSeriesRenderItemReturn {
-  const catIdx = api.value(0) as number;
-  const [low, q1, median, q3, high, notchLow, notchHigh] = [3, 4, 5, 6, 7, 8, 9].map(
-    (i) => api.value(i) as number,
-  );
-  if (!Number.isFinite(q1) || !Number.isFinite(q3)) {
-    return null;
-  }
-
-  const boxWidth = computeBoxWidth(api, horizontal);
-  const halfW = boxWidth / 2;
-  const capHalf = Math.max(3, halfW * 0.55);
-  const notchInset = Math.min(halfW * 0.38, 7);
-  const medianSpan = halfW - notchInset;
-
-  const [pLow, pQ1, pMed, pQ3, pHigh, pNL, pNH] = [
-    low,
-    q1,
-    median,
-    q3,
-    high,
-    notchLow,
-    notchHigh,
-  ].map((v) => toScreenPoint(api, horizontal, catIdx, v));
-
-  const rawPoly: [number, number][] = [
-    [pQ1[0] - halfW, pQ1[1]],
-    [pNL[0] - halfW, pNL[1]],
-    [pMed[0] - medianSpan, pMed[1]],
-    [pNH[0] - halfW, pNH[1]],
-    [pQ3[0] - halfW, pQ3[1]],
-    [pQ3[0] + halfW, pQ3[1]],
-    [pNH[0] + halfW, pNH[1]],
-    [pMed[0] + medianSpan, pMed[1]],
-    [pNL[0] + halfW, pNL[1]],
-    [pQ1[0] + halfW, pQ1[1]],
-  ];
-
-  const rawSegments: { seg: Segment; width: number }[] = [
-    { seg: { x1: pLow[0], y1: pLow[1], x2: pQ1[0], y2: pQ1[1] }, width: 1.5 },
-    {
-      seg: { x1: pLow[0] - capHalf, y1: pLow[1], x2: pLow[0] + capHalf, y2: pLow[1] },
-      width: 1.5,
-    },
-    { seg: { x1: pQ3[0], y1: pQ3[1], x2: pHigh[0], y2: pHigh[1] }, width: 1.5 },
-    {
-      seg: { x1: pHigh[0] - capHalf, y1: pHigh[1], x2: pHigh[0] + capHalf, y2: pHigh[1] },
-      width: 1.5,
-    },
-    {
-      seg: { x1: pMed[0] - medianSpan, y1: pMed[1], x2: pMed[0] + medianSpan, y2: pMed[1] },
-      width: 2,
-    },
-  ];
-
-  const children: NonNullable<echarts.CustomSeriesRenderItemReturn>[] = [
-    {
-      type: 'polygon',
-      shape: { points: rawPoly.map(([x, y]) => (horizontal ? rotateAround(x, y, pMed) : [x, y])) },
-      style: { fill: fillColor, stroke: color, lineWidth: 1.5 },
-    },
-    ...rawSegments.map(({ seg, width }) => ({
-      type: 'line' as const,
-      shape: horizontal ? rotateSegmentAround(seg, pMed) : seg,
-      style: { stroke: color, lineWidth: width },
-    })),
-  ];
-
-  if (showDataLabels) {
-    children.push({
-      type: 'text',
-      x: horizontal ? pHigh[0] + 6 : pHigh[0],
-      y: horizontal ? pHigh[1] : pHigh[1] - 6,
-      style: {
-        text: formatStatValue(median),
-        align: horizontal ? 'left' : 'center',
-        verticalAlign: horizontal ? 'middle' : 'bottom',
-        fill: color,
-        fontSize: 11,
-        fontWeight: 600,
-      },
-    });
-  }
-
-  return { type: 'group', children };
-}
-
-function renderStdDevOverlay(
-  api: RenderApi,
-  horizontal: boolean,
-  color: string,
-): echarts.CustomSeriesRenderItemReturn {
-  const catIdx = api.value(0) as number;
-  const mean = api.value(10) as number;
-  const sdLow = api.value(11) as number;
-  const sdHigh = api.value(12) as number;
-  if (!Number.isFinite(mean)) {
-    return null;
-  }
-
-  const boxWidth = computeBoxWidth(api, horizontal);
-  const halfW = boxWidth * 0.42;
-  const capHalf = Math.max(3, boxWidth * 0.25);
-  const pMean = toScreenPoint(api, horizontal, catIdx, mean);
-  const pLow = toScreenPoint(api, horizontal, catIdx, sdLow);
-  const pHigh = toScreenPoint(api, horizontal, catIdx, sdHigh);
-
-  const rawShapes: Segment[] = [
-    { x1: pMean[0] - halfW, y1: pMean[1], x2: pMean[0] + halfW, y2: pMean[1] },
-    { x1: pLow[0], y1: pLow[1], x2: pHigh[0], y2: pHigh[1] },
-    { x1: pLow[0] - capHalf, y1: pLow[1], x2: pLow[0] + capHalf, y2: pLow[1] },
-    { x1: pHigh[0] - capHalf, y1: pHigh[1], x2: pHigh[0] + capHalf, y2: pHigh[1] },
-  ];
-
-  return {
-    type: 'group',
-    children: rawShapes.map((shape, idx) => ({
-      type: 'line',
-      shape: horizontal ? rotateSegmentAround(shape, pMean) : shape,
-      style: { stroke: color, lineWidth: 1.5, lineDash: idx === 0 ? [3, 2] : undefined },
-    })),
-  };
-}
-
-function toScreenPoint(
-  api: RenderApi,
-  horizontal: boolean,
-  catCoord: number,
-  valCoord: number,
-): [number, number] {
-  const [px, py] = api.coord(horizontal ? [valCoord, catCoord] : [catCoord, valCoord]);
-  return [px, py];
-}
-
-function rotateAround(x: number, y: number, [cx, cy]: [number, number]): [number, number] {
-  return [cx - (y - cy), cy + (x - cx)];
-}
-
-function rotateSegmentAround(seg: Segment, pivot: [number, number]): Segment {
-  const [x1, y1] = rotateAround(seg.x1, seg.y1, pivot);
-  const [x2, y2] = rotateAround(seg.x2, seg.y2, pivot);
-  return { x1, y1, x2, y2 };
-}
-
-function deterministicUnit(a: number, b: number, c: number): number {
-  const x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-function computeBoxWidth(api: RenderApi, horizontal: boolean): number {
-  const size = api.size!(horizontal ? [0, 1] : [1, 0]);
-  const categoryBandPx = Array.isArray(size) ? size[horizontal ? 1 : 0] : size;
-  return Math.max(8, Math.min(48, categoryBandPx * 0.52));
-}
-
-function applyHexAlpha(color: string, alpha: number): string {
-  if (!color.startsWith('#')) {
-    return color;
-  }
-  const hex = color.slice(1);
-  const fullHex =
-    hex.length === 3
-      ? hex
-          .split('')
-          .map((ch) => ch + ch)
-          .join('')
-      : hex.slice(0, 6);
-  const r = Number.parseInt(fullHex.slice(0, 2), 16);
-  const g = Number.parseInt(fullHex.slice(2, 4), 16);
-  const b = Number.parseInt(fullHex.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-function formatStatValue(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2);
-}
-
-function formatBoxplotTooltip(rawParams: unknown, showStdDev: boolean): string {
-  const params = rawParams as { value?: DistributionSummaryRow };
-  const row = params.value;
-  if (!row || row.length < 13) {
-    return '';
-  }
-
-  const [, category, count, min, q1, median, q3, max, , , mean, sdLow] = row;
-  const stdDev = mean - sdLow;
-
-  const lines = [
-    `<strong>${category}</strong> (n = ${count})`,
-    `Max: <b>${formatStatValue(max)}</b>`,
-    `Q3: <b>${formatStatValue(q3)}</b>`,
-    `Median: <b>${formatStatValue(median)}</b>`,
-    `Q1: <b>${formatStatValue(q1)}</b>`,
-    `Min: <b>${formatStatValue(min)}</b>`,
-  ];
-
-  if (showStdDev) {
-    lines.push(`Mean ± SD: <b>${formatStatValue(mean)} ± ${formatStatValue(stdDev)}</b>`);
-  }
-
-  return lines.join('<br/>');
 }

@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { computed, inject, Signal } from '@angular/core';
+import { computed, inject, signal, Signal } from '@angular/core';
 import { DatasetStore } from '@core/stores/dataset.store';
 import { SessionStore } from '@core/stores/session.store';
 import {
@@ -16,6 +16,7 @@ import {
   withComputed,
   withHooks,
   withMethods,
+  withProps,
   withState,
   WritableStateSource,
 } from '@ngrx/signals';
@@ -23,46 +24,56 @@ import { withSetters } from './setters.feature';
 import { withStorage } from './storage.feature';
 
 /**
- * Sort direction state for collection items (`null` preserves source order).
+ * Sort direction for collection items (`'none'` preserves source order).
  */
-export type SortDirection = 'asc' | 'desc' | null;
+export type SortDirection = 'asc' | 'desc' | 'none';
 
 /**
- * Base state shared across every collection store.
+ * Base state shared across collection stores.
  */
-type CollectionBaseState<Id> = {
+type CollectionBaseState = {
   term: string;
-  selectedIds: Id[];
-  isIntersected: boolean;
+  selectedIds: number[];
+  intersection: boolean;
   sortDirection: SortDirection;
 };
 
 /**
- * Utility type extracting public signals, computed properties, and methods
- * produced by `@ngrx/signals` {@link SignalStoreFeature}.
+ * Derived collection signals accessed internally by store methods.
  */
-type ExtractFeatureMembers<Feature> =
-  Feature extends SignalStoreFeature<infer _Input, infer Output>
-    ? StateSignals<Output['state']> & Output['props'] & Output['methods']
-    : never;
+type CollectionComputedSignals = {
+  filteredIds: Signal<number[]>;
+  filteredIdsSet: Signal<ReadonlySet<number>>;
+  selectedIdsSet: Signal<ReadonlySet<number>>;
+  isCompleteSelection: Signal<boolean>;
+};
 
 /**
- * Inferred public store contract produced by {@link withCollection}.
- * Derived automatically from `withCollection` return type to avoid manual type duplication.
+ * Default initial base state for collection stores.
  */
-export type CollectionStore<Id, Item = unknown> = ExtractFeatureMembers<
-  ReturnType<typeof withCollection<Item, Id>>
->;
+const initialBaseState: CollectionBaseState = {
+  term: '',
+  selectedIds: [],
+  intersection: true,
+  sortDirection: 'asc',
+};
 
 /**
- * Determines whether filter is currently active by comparing current value
- * against initial default value. Performs shallow element-by-element equality
- * checks when both values are arrays.
+ * Cyclic transition map for {@link SortDirection}.
+ */
+const SORT_NEXT: Record<SortDirection, SortDirection> = {
+  asc: 'desc',
+  desc: 'none',
+  none: 'asc',
+};
+
+/**
+ * Checks whether a filter value differs from its initial default value.
  *
  * @template T Type of filter value.
  * @param currentValue Current filter value in store state.
  * @param initialValue Initial default filter value.
- * @returns `true` if filter differs from initial value; otherwise `false`.
+ * @returns `true` if the filter differs from {@link initialValue}; otherwise `false`.
  */
 function isFilterActive<T>(currentValue: T, initialValue: T): boolean {
   if (Array.isArray(currentValue) && Array.isArray(initialValue)) {
@@ -76,91 +87,52 @@ function isFilterActive<T>(currentValue: T, initialValue: T): boolean {
 }
 
 /**
- * Unified store feature providing search, custom domain filters, persistent sorting,
- * selection, filtered-selection intersection scope, `sessionStorage` persistence, and
- * automatic course-change reset.
+ * Store feature providing search, custom domain filters, sorting, selection,
+ * filtered-selection intersection, transient hover highlighting, `sessionStorage`
+ * persistence, and automatic reset on course change.
  *
  * @template Item Type of collection item.
- * @template Id Type of unique item identifier.
  * @template Filters Shape of serializable custom filter state.
- * @template ComputedFilters Shape of derived filter properties computed from `Filters`.
- * @param config Configuration options for collection store feature.
+ * @template ComputedFilters Shape of derived filter properties computed from {@link Filters}.
+ * @param config Configuration options for the collection store feature.
  * @returns Signal store feature composed with collection state, computed signals, and methods.
  */
 export function withCollection<
   Item,
-  Id,
   Filters extends object = {},
   ComputedFilters extends object = {},
 >(config: {
-  /** Key used to persist search term, filter values, scope, sort order, and selection in `sessionStorage`. */
   storageKey: string;
-
-  /** Selector function returning reactive source items signal from {@link DatasetStore}. */
-  itemsFn: (dataset: InstanceType<typeof DatasetStore>) => Signal<Item[]>;
-
-  /** Function extracting unique identifier from item for selection and map lookups. */
-  idFn: (item: Item) => Id;
-
-  /** Function extracting searchable string from item for text-based filtering. */
-  searchFn: (item: Item) => string;
-
-  /** Optional function extracting display label for item (defaults to `searchFn`). */
-  labelFn?: (item: Item) => string;
-
-  /** Optional object containing initial serializable filter state specific to collection. */
+  itemMapFn: (dataset: InstanceType<typeof DatasetStore>) => Signal<ReadonlyMap<number, Item>>;
+  labelFn: (item: Item) => string;
   filters?: Filters;
-
-  /**
-   * Optional subset of filter keys managed inside the filter dropdown menu.
-   * Governs both `activeFiltersCount` (badge) and `cleanFilters()` reset scope,
-   * leaving standalone toolbar quick-filters (e.g. visibility toggle) untouched.
-   * Defaults to all keys in `filters`.
-   */
-  menuFilterKeys?: readonly (keyof Filters & string)[];
-
-  /**
-   * Optional memoized computation function deriving helper structures while keeping
-   * raw serializable values in store state (e.g., converting arrays into `Set` instances
-   * for $O(1)$ lookups).
-   */
+  countableFilters?: readonly (keyof Filters & string)[];
   computeFiltersFn?: (filters: StateSignals<Filters>) => ComputedFilters;
-
-  /**
-   * Optional domain predicate evaluated alongside search term, receiving destructurable
-   * filter signals merged with derived properties returned by `computeFiltersFn`.
-   */
   predicateFn?: (item: Item, filters: StateSignals<Filters> & ComputedFilters) => boolean;
 }) {
   const initialFilters = (config.filters ?? {}) as Filters;
-  const allFilterKeys = Object.keys(initialFilters) as (keyof Filters & string)[];
-  const menuKeys = config.menuFilterKeys ?? allFilterKeys;
-  const menuInitialFilters = Object.fromEntries(
-    menuKeys.map((key) => [key, initialFilters[key]]),
+  const fullInitialState = { ...initialFilters, ...initialBaseState };
+  const countableKeys =
+    config.countableFilters ?? (Object.keys(initialFilters) as (keyof Filters & string)[]);
+  const countableInitialFilters = Object.fromEntries(
+    countableKeys.map((key) => [key, initialFilters[key]]),
   ) as Partial<Filters>;
-  const getLabel = config.labelFn ?? config.searchFn;
+
+  const highlightedIdSource = signal<number | null>(null);
 
   return signalStoreFeature(
-    withState<CollectionBaseState<Id>>({
-      term: '',
-      selectedIds: [],
-      isIntersected: true,
-      sortDirection: 'asc',
-    }),
+    withState(fullInitialState),
+    withSetters(fullInitialState),
 
-    withState(initialFilters),
-
-    withSetters({
-      ...initialFilters,
-      term: '',
-      isIntersected: true,
-      sortDirection: 'asc' as SortDirection,
-    }),
+    withProps(() => ({
+      /** Transiently hovered or focused item identifier (not persisted). */
+      highlightedId: highlightedIdSource.asReadonly(),
+    })),
 
     withComputed((store) => {
       const dataset = inject(DatasetStore);
-      const items = config.itemsFn(dataset);
-      const baseSignals = store as unknown as StateSignals<CollectionBaseState<Id>>;
+      const itemMap = config.itemMapFn(dataset);
+      const base = store as unknown as StateSignals<CollectionBaseState>;
       const filterSignals = store as unknown as StateSignals<Filters> &
         Record<string, Signal<unknown>>;
 
@@ -168,216 +140,191 @@ export function withCollection<
         ? computed(() => config.computeFiltersFn!(filterSignals))
         : undefined;
 
-      /** Lookup map associating each item identifier with full item entity. */
-      const itemsById = computed(() => new Map(items().map((item) => [config.idFn(item), item])));
+      const filters = config.predicateFn
+        ? computed(
+            () =>
+              (computedFilters
+                ? Object.assign(Object.create(filterSignals), computedFilters())
+                : filterSignals) as StateSignals<Filters> & ComputedFilters,
+          )
+        : undefined;
 
-      /** Lookup map associating each item identifier with resolved display label. */
-      const labelsById = computed(
-        () => new Map(items().map((item) => [config.idFn(item), getLabel(item)])),
+      /** Lookup map associating each item identifier with its display label. */
+      const labelMap = computed<ReadonlyMap<number, string>>(
+        () => new Map([...itemMap()].map(([id, item]) => [id, config.labelFn(item)])),
       );
 
-      /**
-       * Identifiers matching active search term and domain predicate, ordered
-       * according to active `sortDirection`.
-       *
-       * Evaluation pipeline:
-       * 1. Case-insensitive substring filter against `searchFn`.
-       * 2. Custom `predicateFn` evaluated against prototype-linked `filterContext`
-       *    (combining `filterSignals` with memoized `computedFilters` without invoking
-       *    signal getters prematurely).
-       * 3. Locale-aware alphabetical sort on resolved labels when `sortDirection` is non-null.
-       */
-      const filteredIds = computed(() => {
-        let result = items();
+      /** Identifiers matching the active search term and predicate, ordered by `sortDirection`. */
+      const filteredIds = computed<number[]>(() => {
+        const normalizedTerm = base.term().trim().toLowerCase();
+        const predicate = config.predicateFn;
+        const activeFilters = filters?.();
+        const labels = labelMap();
 
-        const normalizedTerm = baseSignals.term().trim().toLowerCase();
-        if (normalizedTerm) {
-          result = result.filter((item) =>
-            config.searchFn(item).toLowerCase().includes(normalizedTerm),
-          );
+        const ids: number[] = [];
+        for (const [id, item] of itemMap()) {
+          const label = labels.get(id) ?? '';
+          if (normalizedTerm && !label.toLowerCase().includes(normalizedTerm)) continue;
+          if (predicate && !predicate(item, activeFilters!)) continue;
+          ids.push(id);
         }
 
-        if (config.predicateFn) {
-          // Prototype-inherit `filterSignals` so reactive signal getters remain intact
-          // while overlaying memoized `computedFilters` properties.
-          const filterContext = computedFilters
-            ? (Object.assign(
-                Object.create(filterSignals),
-                computedFilters(),
-              ) as StateSignals<Filters> & ComputedFilters)
-            : (filterSignals as StateSignals<Filters> & ComputedFilters);
+        const direction = base.sortDirection();
+        if (direction === 'none') return ids;
 
-          result = result.filter((item) => config.predicateFn!(item, filterContext));
-        }
-
-        const ids = result.map(config.idFn);
-        const dir = baseSignals.sortDirection();
-        if (!dir) {
-          return ids;
-        }
-
-        const labels = labelsById();
-        const factor = dir === 'asc' ? 1 : -1;
-
-        return ids.sort((a, b) => {
-          const labelA = labels.get(a) ?? String(a);
-          const labelB = labels.get(b) ?? String(b);
-          return factor * labelA.localeCompare(labelB);
-        });
+        const factor = direction === 'asc' ? 1 : -1;
+        return ids.sort(
+          (a, b) => factor * (labels.get(a) ?? '').localeCompare(labels.get(b) ?? ''),
+        );
       });
 
       const filteredIdsSet = computed(() => new Set(filteredIds()));
-      const selectedIdsSet = computed(() => new Set(baseSignals.selectedIds()));
+      const selectedIdsSet = computed(() => new Set(base.selectedIds()));
 
-      /**
-       * Effective selected identifiers accounting for whether selection is intersected
-       * with currently filtered (`filteredIds`) items. Preserves `filteredIds` sort order
-       * when intersected.
-       */
-      const effectiveIds = computed<Id[]>(() => {
-        const selected = baseSignals.selectedIds();
-        if (!baseSignals.isIntersected() || selected.length === 0) {
-          return selected;
-        }
+      /** Selected identifiers intersected with `filteredIds` when `intersection` is enabled. */
+      const effectiveIdsSet = computed<ReadonlySet<number>>(() => {
+        const selected = base.selectedIds();
+        if (!base.intersection() || selected.length === 0) return selectedIdsSet();
 
         const selectedSet = selectedIdsSet();
-        return filteredIds().filter((id) => selectedSet.has(id));
+        return new Set(filteredIds().filter((id) => selectedSet.has(id)));
       });
 
-      const effectiveIdsSet = computed(() => new Set(effectiveIds()));
+      /** Whether at least one item identifier is selected. */
+      const hasSelection = computed(() => base.selectedIds().length > 0);
 
-      /** `true` when filtered list is non-empty and every filtered item is selected. */
-      const isCompleteSelection = computed(
-        () => filteredIds().length > 0 && filteredIds().every((id) => selectedIdsSet().has(id)),
-      );
+      /** Whether the filtered list is non-empty and all filtered items are selected. */
+      const isCompleteSelection = computed(() => {
+        const filtered = filteredIds();
+        const selectedSet = selectedIdsSet();
+        return filtered.length > 0 && filtered.every((id) => selectedSet.has(id));
+      });
 
-      /** `true` when at least one—but not all—filtered item is selected (indeterminate checkbox state). */
-      const isPartialSelection = computed(
-        () =>
-          !isCompleteSelection() &&
-          filteredIds().length > 0 &&
-          filteredIds().some((id) => selectedIdsSet().has(id)),
+      /** Whether some—but not all—filtered items are selected. */
+      const isPartialSelection = computed(() => {
+        if (isCompleteSelection()) return false;
+        const filtered = filteredIds();
+        const selectedSet = selectedIdsSet();
+        return filtered.length > 0 && filtered.some((id) => selectedSet.has(id));
+      });
+
+      /** Count of countable domain filters differing from their initial defaults. */
+      const activeFiltersCount = computed(() =>
+        countableKeys.reduce(
+          (count, key) => count + Number(isFilterActive(filterSignals[key](), initialFilters[key])),
+          0,
+        ),
       );
 
       return {
-        items,
-        itemsById,
-        labelsById,
+        itemMap,
+        labelMap,
         filteredIds,
         filteredIdsSet,
         selectedIdsSet,
-        effectiveIds,
         effectiveIdsSet,
+        hasSelection,
         isCompleteSelection,
         isPartialSelection,
-        hasSelection: computed(() => baseSignals.selectedIds().length > 0),
-        activeFiltersCount: computed(() =>
-          menuKeys.reduce(
-            (count, key) =>
-              count + Number(isFilterActive(filterSignals[key](), initialFilters[key])),
-            0,
-          ),
-        ),
+        activeFiltersCount,
       };
     }),
 
     withMethods((store) => {
-      const stateSource = store as unknown as WritableStateSource<Record<string, unknown>>;
-      const baseStore = store as unknown as StateSignals<CollectionBaseState<Id>> & {
-        filteredIds: Signal<Id[]>;
-        filteredIdsSet: Signal<Set<Id>>;
-        selectedIdsSet: Signal<Set<Id>>;
-        isCompleteSelection: Signal<boolean>;
-      };
+      const target = store as unknown as WritableStateSource<Record<string, unknown>> &
+        StateSignals<CollectionBaseState> &
+        CollectionComputedSignals;
 
       return {
-        /** Clears active search term. */
-        clearTerm(): void {
-          patchState(stateSource, { term: '' });
-        },
-
         /**
-         * Toggles whether selected items are intersected with currently filtered items.
+         * Updates the transiently highlighted item identifier.
+         *
+         * @param id Item identifier to highlight, or `null` to clear.
          */
-        toggleIntersected(): void {
-          patchState(stateSource, { isIntersected: !baseStore.isIntersected() });
+        setHighlightedId(id: number | null): void {
+          highlightedIdSource.set(id);
         },
 
         /**
-         * Cycles persisted sort direction through `'asc' -> 'desc' -> null -> 'asc'`.
+         * Clears the active search term.
+         */
+        clearTerm(): void {
+          patchState(target, { term: '' });
+        },
+
+        /**
+         * Toggles whether selected items are intersected with filtered items.
+         */
+        toggleIntersection(): void {
+          patchState(target, { intersection: !target.intersection() });
+        },
+
+        /**
+         * Cycles sort direction through `'asc' -> 'desc' -> 'none' -> 'asc'`.
          */
         toggleSortDirection(): void {
-          const current = baseStore.sortDirection();
-          const next: SortDirection = current === null ? 'asc' : current === 'asc' ? 'desc' : null;
-          patchState(stateSource, { sortDirection: next });
+          patchState(target, { sortDirection: SORT_NEXT[target.sortDirection()] });
         },
 
         /**
-         * Checks whether given item identifier is currently selected.
+         * Checks whether a given item identifier is selected.
          *
          * @param id Item identifier to check.
-         * @returns `true` if item is selected; otherwise `false`.
+         * @returns `true` if selected; otherwise `false`.
          */
-        isSelected(id: Id): boolean {
-          return baseStore.selectedIdsSet().has(id);
+        isSelected(id: number): boolean {
+          return target.selectedIdsSet().has(id);
         },
 
         /**
-         * Toggles selection state of single item identifier.
+         * Toggles the selection state of a single item identifier.
          *
          * @param id Item identifier to toggle.
          */
-        toggleItem(id: Id): void {
-          const current = baseStore.selectedIds();
-          patchState(stateSource, {
-            selectedIds: baseStore.selectedIdsSet().has(id)
-              ? current.filter((currentId) => currentId !== id)
-              : [...current, id],
-          });
+        toggleSelection(id: number): void {
+          const current = target.selectedIds();
+          const selectedIds = target.selectedIdsSet().has(id)
+            ? current.filter((currentId) => currentId !== id)
+            : [...current, id];
+          patchState(target, { selectedIds });
         },
 
         /**
-         * Toggles selection across all currently filtered (`filteredIds`) items.
-         * Deselects filtered items if all are already selected; otherwise selects missing items
-         * while preserving existing out-of-filter selections.
+         * Toggles selection across all currently filtered items while preserving out-of-filter selections.
          */
-        toggleItems(): void {
-          const filtered = baseStore.filteredIds();
+        toggleFilteredSelection(): void {
+          const filtered = target.filteredIds();
           if (filtered.length === 0) return;
 
-          const current = baseStore.selectedIds();
+          const current = target.selectedIds();
+          const selectedIds = target.isCompleteSelection()
+            ? current.filter((id) => !target.filteredIdsSet().has(id))
+            : Array.from(new Set([...current, ...filtered]));
 
-          if (baseStore.isCompleteSelection()) {
-            const filteredSet = baseStore.filteredIdsSet();
-            patchState(stateSource, {
-              selectedIds: current.filter((id) => !filteredSet.has(id)),
-            });
-          } else {
-            const selectedSet = baseStore.selectedIdsSet();
-            const missing = filtered.filter((id) => !selectedSet.has(id));
-            patchState(stateSource, {
-              selectedIds: [...current, ...missing],
-            });
-          }
-        },
-
-        /** Clears all selected item identifiers. */
-        clearSelection(): void {
-          patchState(stateSource, { selectedIds: [] });
+          patchState(target, { selectedIds });
         },
 
         /**
-         * Merges partial set of domain filter updates into store state.
+         * Clears all selected item identifiers.
+         */
+        clearSelection(): void {
+          patchState(target, { selectedIds: [] });
+        },
+
+        /**
+         * Merges partial domain filter updates into store state.
          *
          * @param filters Partial filter values to apply.
          */
         patchFilters(filters: Partial<Filters>): void {
-          patchState(stateSource, filters);
+          patchState(target, filters);
         },
 
-        /** Resets filters managed inside the dropdown menu back to their initial values. */
-        cleanFilters(): void {
-          patchState(stateSource, menuInitialFilters);
+        /**
+         * Resets countable filters to their initial default values.
+         */
+        clearFilters(): void {
+          patchState(target, countableInitialFilters);
         },
       };
     }),
@@ -385,25 +332,30 @@ export function withCollection<
     withStorage(sessionStorage, config.storageKey),
 
     withHooks({
+      /**
+       * Resets collection state whenever the active course changes in {@link SessionStore}.
+       */
       onInit(store) {
         const sessionStore = inject(SessionStore);
-        const stateSource = store as unknown as WritableStateSource<Record<string, unknown>>;
+        const target = store as unknown as WritableStateSource<Record<string, unknown>>;
         let previousCourseId: number | undefined = sessionStore.currentCourse()?.id;
 
-        // Reset full collection state whenever active course changes in SessionStore.
         watchState(sessionStore, ({ course }) => {
           if (course?.id !== previousCourseId) {
             previousCourseId = course?.id;
-            patchState(stateSource, {
-              ...initialFilters,
-              term: '',
-              selectedIds: [],
-              isIntersected: true,
-              sortDirection: 'asc',
-            });
+            highlightedIdSource.set(null);
+            patchState(target, fullInitialState);
           }
         });
       },
     }),
   );
 }
+
+/**
+ * Inferred public store contract produced by {@link withCollection}.
+ */
+export type CollectionStore<Item = unknown> =
+  ReturnType<typeof withCollection<Item>> extends SignalStoreFeature<infer _Input, infer Output>
+    ? StateSignals<Output['state']> & Output['props'] & Output['methods']
+    : never;

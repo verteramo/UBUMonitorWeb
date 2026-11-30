@@ -7,12 +7,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Participant } from '@core/models/participant';
-import { TimeAgoPipe } from '@core/pipes/time-ago.pipe';
 import {
   LastActivityColorConfig,
   LastActivityRangeUnit,
 } from '@core/stores/features/styling.feature';
 import { AvatarComponent } from '@shared/components/avatar.component';
+import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 
 const SECONDS_PER_UNIT: Record<LastActivityRangeUnit, number> = {
   hours: 3600,
@@ -62,7 +62,7 @@ function resolveAccessColor(
 @Component({
   selector: 'app-participant-item',
   standalone: true,
-  imports: [MatTooltipModule, AvatarComponent, TimeAgoPipe],
+  imports: [MatTooltipModule, AvatarComponent, SecondsPipe],
   styles: `
     :host {
       display: flex;
@@ -159,7 +159,7 @@ function resolveAccessColor(
         <span>
           <ng-container i18n>Course:</ng-container>
           @if (participant().lastCourseAccessTs; as courseTs) {
-            {{ courseTs | timeAgo }}
+            {{ courseTs | seconds: 'relative' }}
           } @else {
             <ng-container i18n>Never</ng-container>
           }
@@ -173,7 +173,7 @@ function resolveAccessColor(
         <span>
           <ng-container i18n>Platform:</ng-container>
           @if (participant().lastAccessTs; as platformTs) {
-            {{ platformTs | timeAgo }}
+            {{ platformTs | seconds: 'relative' }}
           } @else {
             <ng-container i18n>Never</ng-container>
           }

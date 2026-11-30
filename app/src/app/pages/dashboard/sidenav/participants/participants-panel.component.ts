@@ -117,7 +117,7 @@ import { ParticipantsStore } from './participants.store';
         headerExtra
         [filteredCount]="participantsStore.filteredIdsSet().size"
         [effectiveCount]="participantsStore.effectiveIdsSet().size"
-        [isIntersected]="participantsStore.isIntersected()"
+        [isIntersected]="participantsStore.intersection()"
       />
 
       <main>
@@ -131,7 +131,7 @@ import { ParticipantsStore } from './participants.store';
                   i18n-placeholder
                   placeholder="All roles"
                   [value]="participantsStore.roles()"
-                  (selectionChange)="onRolesChange($event.value)"
+                  (selectionChange)="onSetRoles($event.value)"
                 >
                   @for (role of dataset.roles(); track role) {
                     <mat-option [value]="role">{{ role }}</mat-option>
@@ -148,7 +148,7 @@ import { ParticipantsStore } from './participants.store';
                   i18n-placeholder
                   placeholder="All groups"
                   [value]="participantsStore.groups()"
-                  (selectionChange)="onGroupsChange($event.value)"
+                  (selectionChange)="onSetGroups($event.value)"
                 >
                   @for (group of dataset.groups(); track group) {
                     <mat-option [value]="group">{{ group }}</mat-option>
@@ -161,8 +161,8 @@ import { ParticipantsStore } from './participants.store';
               mat-stroked-button
               type="button"
               class="clear-filters-btn"
-              [disabled]="participantsStore.activeFiltersCount() === 0 && !participantsStore.term()"
-              (click)="onCleanFilters()"
+              [disabled]="participantsStore.activeFiltersCount() === 0"
+              (click)="onClearFilters()"
               i18n
             >
               Clear filters
@@ -170,7 +170,7 @@ import { ParticipantsStore } from './participants.store';
           </ng-template>
 
           <ng-template filterableItem let-id let-selected="selected">
-            @if (dataset.participantsById().get(id); as participant) {
+            @if (participantsStore.itemMap().get(id); as participant) {
               <app-participant-item
                 [participant]="participant"
                 [selected]="selected"
@@ -199,7 +199,7 @@ export class ParticipantsPanelComponent {
    *
    * @param roles Selected role identifiers.
    */
-  protected onRolesChange(roles: string[]): void {
+  protected onSetRoles(roles: string[]): void {
     this.participantsStore.setRoles(roles);
   }
 
@@ -208,15 +208,15 @@ export class ParticipantsPanelComponent {
    *
    * @param groups Selected group identifiers.
    */
-  protected onGroupsChange(groups: string[]): void {
+  protected onSetGroups(groups: string[]): void {
     this.participantsStore.setGroups(groups);
   }
 
   /**
-   * Resets all participant domain filters and search term.
+   * Resets countable participant domain filters back to their initial values.
    */
-  protected onCleanFilters(): void {
-    this.participantsStore.cleanFilters();
+  protected onClearFilters(): void {
+    this.participantsStore.clearFilters();
   }
 
   /**

@@ -12,12 +12,10 @@ import { environment as env } from '@env/environment';
 import { Observable } from 'rxjs';
 
 /**
- * Request parameters for standard username and password authentication.
+ * Request payload for credential-based authentication.
  */
 export type CredentialsLoginRequest = {
-  /** Target Moodle site URL. */
   site: string;
-  /** User credentials payload. */
   payload: {
     username: string;
     password: string;
@@ -25,21 +23,19 @@ export type CredentialsLoginRequest = {
 };
 
 /**
- * Request parameters for Single Sign-On (SSO) token authentication.
+ * Request payload for Single Sign-On (SSO) token authentication.
  */
 export type SsoTokenLoginRequest = {
-  /** Target Moodle site URL. */
   site: string;
-  /** Encoded SSO token payload. */
   payload: {
     token: string;
   };
 };
 
 /**
- * HTTP context token used to attach target Moodle site URL to outgoing authentication requests.
+ * HTTP context token carrying the target Moodle site URL for outgoing authentication requests.
  */
-export const AuthToken = new HttpContextToken<string | null>(() => null);
+export const SiteToken = new HttpContextToken<string | null>(() => null);
 
 /**
  * Authentication service.
@@ -49,45 +45,45 @@ export class AuthService {
   private http = inject(HttpClient);
 
   /**
-   * Queries site discovery endpoint to retrieve site configuration.
+   * Retrieves public site configuration and available login methods.
    *
-   * @param site Base URL of target Moodle site.
-   * @returns Observable emitting available login options.
+   * @param site Target Moodle site URL.
+   * @returns Observable emitting the site configuration.
    */
   discover(site: string): Observable<SiteConfig> {
     return this.http.get<SiteConfig>(env.endpoints.auth.discover, {
-      context: new HttpContext().set(AuthToken, site),
+      context: new HttpContext().set(SiteToken, site),
     });
   }
 
   /**
-   * Authenticates user using credentials.
+   * Authenticates a user with username and password.
    *
-   * @param request Object containing target Moodle site URL and credentials.
-   * @returns Observable emitting authenticated user profile.
+   * @param request Site URL and user credentials.
+   * @returns Observable emitting the authenticated user.
    */
   login({ site, payload }: CredentialsLoginRequest): Observable<User> {
     return this.http.post<User>(env.endpoints.auth.login, payload, {
-      context: new HttpContext().set(AuthToken, site),
+      context: new HttpContext().set(SiteToken, site),
     });
   }
 
   /**
-   * Authenticates user using SSO token.
+   * Authenticates a user with an SSO token.
    *
-   * @param request Object containing target Moodle site URL and SSO token payload.
-   * @returns Observable emitting authenticated user profile.
+   * @param request Site URL and SSO token payload.
+   * @returns Observable emitting the authenticated user.
    */
   loginSso({ site, payload }: SsoTokenLoginRequest): Observable<User> {
     return this.http.post<User>(env.endpoints.auth.loginSso, payload, {
-      context: new HttpContext().set(AuthToken, site),
+      context: new HttpContext().set(SiteToken, site),
     });
   }
 
   /**
-   * Terminates active session in backend.
+   * Terminates the active backend session.
    *
-   * @returns Observable that completes once session has been terminated.
+   * @returns Observable completing once the session is closed.
    */
   logout(): Observable<void> {
     return this.http.get<void>(env.endpoints.auth.logout);

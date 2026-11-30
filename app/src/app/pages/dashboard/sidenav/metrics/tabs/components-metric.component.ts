@@ -4,13 +4,15 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { withCollection } from '@core/stores/features/collection.feature';
 import { signalStore } from '@ngrx/signals';
 import {
   FilterableCollectionComponent,
   FilterableItemDirective,
 } from '@shared/components/filterable-collection/filterable-collection.component';
+import { ComponentIconPipe } from '@shared/pipes/component-icon.pipe';
 
 /**
  * Collection store managing Moodle log component selection and search state.
@@ -19,9 +21,8 @@ export const ComponentsStore = signalStore(
   { providedIn: 'root' },
   withCollection({
     storageKey: 'metrics:components',
-    itemsFn: (dataset) => dataset.components,
-    idFn: (component) => component,
-    searchFn: (component) => component,
+    itemMapFn: ({ componentMap }) => componentMap,
+    labelFn: ({ name }) => name,
   }),
 );
 
@@ -30,13 +31,29 @@ export const ComponentsStore = signalStore(
  */
 @Component({
   selector: 'app-components-metric',
-  imports: [FilterableCollectionComponent, FilterableItemDirective],
+  imports: [
+    MatIconModule,
+    FilterableCollectionComponent,
+    FilterableItemDirective,
+    ComponentIconPipe,
+  ],
   styleUrl: '../metric-tab.scss',
   template: `
     <app-filterable-collection [store]="store">
       <ng-template filterableItem let-id>
+        @let name = store.labelMap().get(id) ?? '';
+        @let iconSrc = name | componentIcon;
         <div class="item-row">
-          <span class="item-title">{{ id }}</span>
+          @if (iconSrc && !failedIcons()[name]) {
+            <img class="item-icon" [src]="iconSrc" [alt]="name" (error)="markIconFailed(name)" />
+          } @else {
+            <mat-icon class="item-icon" fontSet="material-icons-outlined" aria-hidden="true">
+              extension
+            </mat-icon>
+          }
+          <div class="item-text">
+            <span class="item-title">{{ name }}</span>
+          </div>
         </div>
       </ng-template>
     </app-filterable-collection>
@@ -45,4 +62,9 @@ export const ComponentsStore = signalStore(
 })
 export class ComponentsMetricComponent {
   protected readonly store = inject(ComponentsStore);
+  protected readonly failedIcons = signal<Record<string, boolean>>({});
+
+  protected markIconFailed(key: string): void {
+    this.failedIcons.update((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  }
 }

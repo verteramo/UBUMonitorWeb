@@ -4,8 +4,9 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { DatasetStore } from '@core/stores/dataset.store';
 import { withCollection } from '@core/stores/features/collection.feature';
@@ -15,13 +16,14 @@ import {
   FilterableFiltersDirective,
   FilterableItemDirective,
 } from '@shared/components/filterable-collection/filterable-collection.component';
+import { ComponentIconPipe } from '@shared/pipes/component-icon.pipe';
 
 type EventsFilters = {
-  components: string[];
+  componentIds: number[];
 };
 
 const initialEventsFilters: EventsFilters = {
-  components: [],
+  componentIds: [],
 };
 
 /**
@@ -31,14 +33,14 @@ export const EventsStore = signalStore(
   { providedIn: 'root' },
   withCollection({
     storageKey: 'metrics:events',
-    itemsFn: (dataset) => dataset.events,
-    idFn: (item) => item.id,
-    searchFn: (item) => `${item.component} ${item.event}`,
+    itemMapFn: ({ eventMap }) => eventMap,
+    labelFn: ({ component, name }) => `${component.name} ${name}`,
     filters: initialEventsFilters,
-    computeFiltersFn: ({ components }) => ({
-      componentSet: new Set(components()),
+    computeFiltersFn: ({ componentIds }) => ({
+      componentIdSet: new Set(componentIds()),
     }),
-    predicateFn: (item, { componentSet }) => !componentSet.size || componentSet.has(item.component),
+    predicateFn: (item, { componentIdSet }) =>
+      !componentIdSet.size || componentIdSet.has(item.component.id),
   }),
 );
 
@@ -49,27 +51,29 @@ export const EventsStore = signalStore(
   selector: 'app-events-metric',
   imports: [
     MatButtonModule,
+    MatIconModule,
     MatSelectModule,
     FilterableCollectionComponent,
     FilterableItemDirective,
     FilterableFiltersDirective,
+    ComponentIconPipe,
   ],
   styleUrl: '../metric-tab.scss',
   template: `
     <app-filterable-collection [store]="store" [itemSize]="44">
       <ng-template filterableFilters>
-        @if (dataset.components().length > 0) {
+        @if (dataset.componentMap().size > 0) {
           <div class="filter-field">
             <label i18n>Components</label>
             <mat-select
               multiple
               i18n-placeholder
               placeholder="All components"
-              [value]="store.components()"
+              [value]="store.componentIds()"
               (selectionChange)="onComponentsChange($event.value)"
             >
-              @for (component of dataset.components(); track component) {
-                <mat-option [value]="component">{{ component }}</mat-option>
+              @for (component of dataset.componentMap().values(); track component.id) {
+                <mat-option [value]="component.id">{{ component.name }}</mat-option>
               }
             </mat-select>
           </div>
@@ -80,7 +84,7 @@ export const EventsStore = signalStore(
           type="button"
           class="clear-filters-btn"
           [disabled]="store.activeFiltersCount() === 0 && !store.term()"
-          (click)="onCleanFilters()"
+          (click)="onClearFilters()"
           i18n
         >
           Clear filters
@@ -88,13 +92,29 @@ export const EventsStore = signalStore(
       </ng-template>
 
       <ng-template filterableItem let-id>
-        @let item = dataset.eventsById().get(id);
+        @let item = store.itemMap().get(id);
+        @let componentName = item?.component?.name ?? '';
+        @let iconSrc = componentName | componentIcon;
         <div class="item-row">
+          @if (item) {
+            @if (iconSrc && !failedIcons()[componentName]) {
+              <img
+                class="item-icon"
+                [src]="iconSrc"
+                [alt]="componentName"
+                (error)="markIconFailed(componentName)"
+              />
+            } @else {
+              <mat-icon class="item-icon" fontSet="material-icons-outlined" aria-hidden="true">
+                bolt
+              </mat-icon>
+            }
+          }
           <div class="item-text">
             @if (item) {
-              <span class="item-subtitle">{{ item.component }}</span>
+              <span class="item-subtitle">{{ componentName }}</span>
             }
-            <span class="item-title">{{ item?.event }}</span>
+            <span class="item-title">{{ item?.name }}</span>
           </div>
         </div>
       </ng-template>
@@ -105,20 +125,17 @@ export const EventsStore = signalStore(
 export class EventsMetricComponent {
   protected readonly store = inject(EventsStore);
   protected readonly dataset = inject(DatasetStore);
+  protected readonly failedIcons = signal<Record<string, boolean>>({});
 
-  /**
-   * Updates the selected component filter criteria.
-   *
-   * @param components Selected component identifiers.
-   */
-  protected onComponentsChange(components: string[]): void {
-    this.store.setComponents(components);
+  protected markIconFailed(key: string): void {
+    this.failedIcons.update((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
   }
 
-  /**
-   * Resets active component and search filters.
-   */
-  protected onCleanFilters(): void {
-    this.store.cleanFilters();
+  protected onComponentsChange(componentIds: number[]): void {
+    this.store.setComponentIds(componentIds);
+  }
+
+  protected onClearFilters(): void {
+    this.store.clearFilters();
   }
 }

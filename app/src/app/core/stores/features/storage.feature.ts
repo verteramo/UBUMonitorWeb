@@ -7,20 +7,22 @@
 import { patchState, signalStoreFeature, watchState, withHooks } from '@ngrx/signals';
 
 /**
- * Configuration options for {@link withStorage}.
+ * Persistence lifecycle options for {@link withStorage}.
  */
 export type StorageOptions = {
-  /**
-   * Removes the storage entry when the owning store is destroyed (e.g., component-scoped stores).
-   *
-   * @default false
-   */
   clearOnDestroy?: boolean;
 };
 
-/** Tracks the active store instance owning each key per Storage object. */
+/** Tracks the active store instance owning each key per `Storage` object. */
 const activeKeyOwners = new WeakMap<Storage, Map<string, symbol>>();
 
+/**
+ * Registers the active store instance token as owner of {@link key} in {@link storage}.
+ *
+ * @param storage Target Web Storage instance.
+ * @param key Storage key identifier.
+ * @param owner Unique symbol identifying the owning store instance.
+ */
 function setActiveOwner(storage: Storage, key: string, owner: symbol): void {
   let owners = activeKeyOwners.get(storage);
   if (!owners) {
@@ -30,10 +32,25 @@ function setActiveOwner(storage: Storage, key: string, owner: symbol): void {
   owners.set(key, owner);
 }
 
+/**
+ * Checks whether {@link owner} is the current active owner of {@link key} in {@link storage}.
+ *
+ * @param storage Target Web Storage instance.
+ * @param key Storage key identifier.
+ * @param owner Unique symbol identifying the store instance.
+ * @returns `true` if {@link owner} currently owns {@link key}; otherwise `false`.
+ */
 function isActiveOwner(storage: Storage, key: string, owner: symbol): boolean {
   return activeKeyOwners.get(storage)?.get(key) === owner;
 }
 
+/**
+ * Releases ownership of {@link key} and removes its stored entry if {@link owner} is still active.
+ *
+ * @param storage Target Web Storage instance.
+ * @param key Storage key identifier.
+ * @param owner Unique symbol identifying the store instance being destroyed.
+ */
 function releaseOwner(storage: Storage, key: string, owner: symbol): void {
   const owners = activeKeyOwners.get(storage);
   if (owners?.get(key) === owner) {
@@ -43,7 +60,7 @@ function releaseOwner(storage: Storage, key: string, owner: symbol): void {
 }
 
 /**
- * SignalStore feature persisting entire store state in Web Storage and hydrating it on initialization.
+ * Store feature persisting store state in Web Storage and hydrating it on initialization.
  *
  * @param storage Target Web Storage instance (`sessionStorage`, `localStorage`, etc.).
  * @param key Storage key identifier.
@@ -69,7 +86,6 @@ export function withStorage(storage: Storage, key: string, options?: StorageOpti
             }
           }
 
-          // Persist every subsequent state change (including initial state) into storage.
           watchState(store, (state) => {
             if (!isDestroyed && isActiveOwner(storage, key, instanceToken)) {
               storage.setItem(key, JSON.stringify(state));

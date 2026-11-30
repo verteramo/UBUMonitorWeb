@@ -1,21 +1,27 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { ApplicationConfig, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
+import {
+  ApplicationConfig,
+  isDevMode,
+  LOCALE_ID,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
 import { provideRouter, withHashLocation } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
-import { authInterceptor } from '@core/interceptors/auth-interceptor';
-import { errorInterceptor } from '@core/interceptors/error-interceptor';
+import { authInterceptor } from '@core/interceptors/auth.interceptor';
+import { errorInterceptor } from '@core/interceptors/error.interceptor';
+import { localeInterceptor } from '@core/interceptors/locale.interceptor';
 import { provideEchartsCore } from 'ngx-echarts';
 import { routes } from './app.routes';
 
 /**
- * Configuración de la aplicación.
- * Aquí se pueden configurar proveedores, estrategías, interceptores, ...
+ * Application configuration.
+ * Configures global providers, routing strategy, HTTP interceptors, and localization.
  *
  * @see https://angular.dev/reference/configs/file-structure
  */
@@ -23,11 +29,15 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withHashLocation()),
-    provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
+    provideHttpClient(withInterceptors([localeInterceptor, authInterceptor, errorInterceptor])),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',
     }),
     provideEchartsCore({ echarts: () => import('echarts') }),
+    {
+      provide: LOCALE_ID,
+      useFactory: () => (document.documentElement.lang === 'es' ? 'es' : 'en'),
+    },
   ],
 };

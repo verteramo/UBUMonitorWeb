@@ -59,116 +59,7 @@
 
   <form novalidate (submit)="onSubmit($event)">
     <main>
-      <!-- Compact filter toolbar with fixed control dimensions -->
-      <div class="filter-toolbar">
-        <div
-          class="app-icon-group classification-chip"
-          role="group"
-          i18n-aria-label
-          aria-label="Filter by"
-        >
-          @for (option of classificationOptions; track option) {
-            @let isActive = isClassificationActive(option);
-            <button
-              type="button"
-              class="classification-toggle"
-              [class.active]="isActive"
-              [attr.aria-pressed]="isActive"
-              [matTooltip]="classifications.get(option) ?? ''"
-              [attr.aria-label]="classifications.get(option) ?? ''"
-              (click)="onToggleClassification(option)"
-            >
-              <mat-icon aria-hidden="true">{{ classificationIcons[option] }}</mat-icon>
-            </button>
-          }
-        </div>
-
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="app-compact-field search-field"
-        >
-          <input
-            matInput
-            i18n-placeholder
-            placeholder="Filter courses..."
-            [formField]="form.term"
-          />
-          @if (store.model().term) {
-            <button
-              matSuffix
-              matIconButton
-              type="button"
-              class="clear-search-btn"
-              matTooltip="Clear"
-              i18n-matTooltip
-              i18n-aria-label
-              aria-label="Clear search"
-              (click)="onClearTerm()"
-            >
-              <mat-icon aria-hidden="true">close</mat-icon>
-            </button>
-          } @else {
-            <span matSuffix class="search-suffix-icon" aria-hidden="true">
-              <mat-icon aria-hidden="true">search</mat-icon>
-            </span>
-          }
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="app-compact-field date-field"
-        >
-          <mat-label i18n>Start date</mat-label>
-          <input
-            matInput
-            [matDatepicker]="startPicker"
-            [max]="store.model().endDate"
-            [value]="store.model().startDate"
-            [matTooltip]="formatFilterDate(store.model().startDate)"
-            matTooltipPosition="above"
-            [matTooltipShowDelay]="400"
-            (dateChange)="onStartDateChange($event.value)"
-          />
-          <mat-datepicker-toggle matIconSuffix [for]="startPicker" />
-          <mat-datepicker #startPicker />
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="app-compact-field date-field"
-        >
-          <mat-label i18n>End date</mat-label>
-          <input
-            matInput
-            [matDatepicker]="endPicker"
-            [min]="store.model().startDate"
-            [value]="store.model().endDate"
-            [matTooltip]="formatFilterDate(store.model().endDate)"
-            matTooltipPosition="above"
-            [matTooltipShowDelay]="400"
-            (dateChange)="onEndDateChange($event.value)"
-          />
-          <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
-          <mat-datepicker #endPicker />
-        </mat-form-field>
-
-        <app-badge
-          class="toolbar-badge"
-          [class.filters-active]="store.hasActiveFilters()"
-          [value]="store.filteredCourses().length"
-          [total]="store.courses.value().length"
-          [icon]="store.hasActiveFilters() ? 'filter_alt' : 'filter_alt_off'"
-          [accent]="store.hasActiveFilters()"
-          [width]="82"
-          [height]="36"
-          [fontSize]="11.5"
-          i18n-aria-label
-          aria-label="Matching courses"
-        />
-      </div>
+      <app-course-filterbar />
 
       @let isLoading = store.courses.isLoading();
       @let isEmpty = !isLoading && store.filteredCourses().length === 0;
@@ -276,15 +167,8 @@
             >
               Last access
             </th>
-            <td
-              mat-cell
-              *matCellDef="let course"
-              class="col-last-access"
-              [matTooltip]="course.lastAccessTs | timeAgo"
-              matTooltipPosition="above"
-              [matTooltipShowDelay]="400"
-            >
-              {{ course.lastAccessTs | timeAgo }}
+            <td mat-cell *matCellDef="let course" class="col-last-access">
+              {{ course.lastAccessTs | seconds: 'relative' }}
             </td>
           </ng-container>
 
@@ -302,14 +186,7 @@
               Start date
             </th>
             <td mat-cell *matCellDef="let course" class="col-date">
-              @let formattedStart = course.startDateTs | unixTimestamp: courseDateFormat;
-              <span
-                [matTooltip]="formattedStart"
-                matTooltipPosition="above"
-                [matTooltipShowDelay]="400"
-              >
-                {{ formattedStart }}
-              </span>
+              {{ course.startDateTs != null ? (course.startDateTs | seconds: 'date') : '-' }}
             </td>
           </ng-container>
 
@@ -327,14 +204,7 @@
               End date
             </th>
             <td mat-cell *matCellDef="let course" class="col-date">
-              @let formattedEnd = course.endDateTs | unixTimestamp: courseDateFormat;
-              <span
-                [matTooltip]="formattedEnd"
-                matTooltipPosition="above"
-                [matTooltipShowDelay]="400"
-              >
-                {{ formattedEnd }}
-              </span>
+              {{ course.endDateTs != null ? (course.endDateTs | seconds: 'date') : '-' }}
             </td>
           </ng-container>
 
@@ -448,67 +318,6 @@
     </main>
 
     <!-- Bottom summary bar with selected course info, saved state selector, and submit CTA -->
-    <footer>
-      @let selected = store.selectedCourse();
-      <div class="selected-summary">
-        @if (selected) {
-          <div class="selected-content">
-            <span class="app-eyebrow-label" i18n>Selection</span>
-            @if (selected.category) {
-              <div
-                class="summary-line"
-                [matTooltip]="selected.category"
-                matTooltipPosition="above"
-                [matTooltipShowDelay]="400"
-              >
-                {{ selected.category }}
-              </div>
-            }
-            <div
-              class="summary-line strong"
-              [matTooltip]="selected.name"
-              matTooltipPosition="above"
-              [matTooltipShowDelay]="400"
-            >
-              {{ selected.name }}
-            </div>
-          </div>
-          <span class="footer-divider" aria-hidden="true"></span>
-        }
-      </div>
-
-      <div class="footer-actions">
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="app-compact-field snapshot-field"
-        >
-          <mat-label i18n>Saved state</mat-label>
-          <mat-select
-            [value]="selectedSnapshotId()"
-            (selectionChange)="onSnapshotChange($event.value)"
-            disabled
-          >
-            <mat-option [value]="null" i18n>Live (Moodle)</mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <button
-          mat-flat-button
-          color="primary"
-          type="submit"
-          [disabled]="!store.canProceed() || store.courses.isLoading()"
-        >
-          <span class="btn-inner">
-            <span class="btn-label" [class.is-loading]="store.courses.isLoading()" i18n
-              >Select</span
-            >
-            @if (store.courses.isLoading()) {
-              <mat-progress-spinner class="btn-spinner" diameter="18" mode="indeterminate" />
-            }
-          </span>
-        </button>
-      </div>
-    </footer>
+    <app-course-footer [(snapshotId)]="selectedSnapshotId" />
   </form>
 </div>

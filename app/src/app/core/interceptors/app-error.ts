@@ -7,49 +7,45 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 /**
- * Fallback error message used when underlying error cause cannot be determined.
+ * Fallback error message used when no specific error detail is available.
  */
 const MESSAGE_FALLBACK = $localize`Unknown error`;
 
 /**
- * Map of normalized, localized error messages keyed by HTTP status code.
+ * Error message used when the local backend service cannot be reached
+ * (`status === 0` or a proxy `502` lacking a backend `ProblemDetail` payload).
  */
-const MESSAGES: Record<number, string> = {
-  401: $localize`Invalid credentials`,
-  403: $localize`Access denied`,
-  502: $localize`Server unreachable`,
-};
+const MESSAGE_BACKEND_UNREACHABLE = $localize`Application backend service is unavailable`;
 
 /**
- * Application-level error class constructed from {@link HttpErrorResponse} and
- * extending {@link Error} to ensure compatibility with `rxResource`.
+ * Normalized application error wrapping an {@link HttpErrorResponse} for `rxResource` compatibility.
  *
- * When server is unreachable, `HttpErrorResponse` is instantiated with `status === 0`,
- * which is normalized internally as `502 Bad Gateway` error.
+ * Extracts localized error descriptions from RFC 9457 `ProblemDetail` (`response.error.detail`),
+ * falling back to {@link MESSAGE_BACKEND_UNREACHABLE} when the backend process is down.
  *
- * Because backend conforms to RFC 7807 `ProblemDetail` specification, any custom backend
- * error description is extracted from `response.error.detail` when no status mapping applies.
- *
- * @see https://datatracker.ietf.org/doc/html/rfc7807/#section-3.1
+ * @see https://datatracker.ietf.org/doc/html/rfc9457/#section-3.1
  */
 export class AppError extends Error {
   /**
-   * HTTP status code returned by failed request (`0` if network error occurred).
+   * HTTP status code returned by the failed request (`0` on network failure).
    */
   public readonly status: number;
 
   /**
-   * Request URL where HTTP error occurred, or `null` if unavailable.
+   * Request URL where the HTTP error occurred, or `null` if unavailable.
    */
   public readonly url: string | null;
 
   /**
-   * Creates {@link AppError} instance from Angular {@link HttpErrorResponse}.
+   * Creates an {@link AppError} instance from an Angular {@link HttpErrorResponse}.
    *
    * @param response HTTP error response to normalize.
    */
   constructor(response: HttpErrorResponse) {
-    super(MESSAGES[response.status || 502] || response.error?.detail || MESSAGE_FALLBACK);
+    const detail: string | undefined = response.error?.detail;
+    const isBackendUnreachable = response.status === 0 || (response.status === 502 && !detail);
+
+    super(isBackendUnreachable ? MESSAGE_BACKEND_UNREACHABLE : detail || MESSAGE_FALLBACK);
     this.status = response.status;
     this.url = response.url;
   }
