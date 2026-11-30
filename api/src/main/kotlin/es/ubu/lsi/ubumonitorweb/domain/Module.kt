@@ -16,7 +16,6 @@ package es.ubu.lsi.ubumonitorweb.domain
  * @property type internal module type identifier (e.g., `assign`, `forum`, `resource`).
  * @property plural localized plural display name of module type.
  * @property purpose pedagogical purpose category of module (e.g., `assessment`, `collaboration`, `content`).
- * @property picture URL of module icon.
  * @property completion completion tracking mode configured for module.
  * @property isVisible whether module is marked as visible in course structure.
  * @property isUserVisible whether module is accessible and visible to current user.
@@ -33,7 +32,6 @@ data class Module(
   val type: String,
   val plural: String,
   val purpose: String,
-  val picture: String,
   val completion: Int,
   val isVisible: Boolean,
   val isUserVisible: Boolean,

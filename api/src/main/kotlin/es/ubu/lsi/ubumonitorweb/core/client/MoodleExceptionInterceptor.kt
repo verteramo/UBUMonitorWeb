@@ -6,6 +6,7 @@
 
 package es.ubu.lsi.ubumonitorweb.core.client
 
+import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.hasMoodleKeyword
 import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.select
 import org.springframework.aot.hint.MemberCategory
 import org.springframework.aot.hint.annotation.RegisterReflection
@@ -49,12 +50,6 @@ class MoodleExceptionInterceptor(
   private val jsonMapper: ObjectMapper,
 ) : ClientHttpRequestInterceptor {
   /**
-   * Whether the response is an HTML frontend error page that may contain an embedded error message.
-   */
-  private val ClientHttpResponse.isScrapingErrorResponse: Boolean
-    get() = statusCode.is4xxClientError && MediaType.TEXT_HTML.includes(headers.contentType)
-
-  /**
    * Object mapper matching the media type, or `null` if unsupported.
    */
   private val MediaType.mapper: ObjectMapper?
@@ -79,45 +74,51 @@ class MoodleExceptionInterceptor(
     requestBody: ByteArray,
     requestExecution: ClientHttpRequestExecution,
   ): ClientHttpResponse =
-    // Inspect the response after execution.
     requestExecution.execute(request, requestBody).apply {
-      if (isScrapingErrorResponse) {
-        /*
-         * Scraping error handling:
-         * 1. Resolve the HTTP status code from the response.
-         * 2. Look up a configured scraping error mapping for that status.
-         * 3. Extract the error detail using the CSS selector and throw a ClientException.
-         */
-        val status = HttpStatus.resolve(statusCode.value())
-        properties.scrapingErrorMappings[status]?.let { mapping ->
-          val detail = body.select(mapping.detailSelector).text()
-
-          throw ClientException(mapping.status, detail)
+      when {
+        MediaType.TEXT_HTML.includes(headers.contentType) -> {
+          /*
+           * Scraping error handling:
+           * 1. Resolve the HTTP status code from the response.
+           * 2. Look up a configured scraping error mapping for that status.
+           * 3. Extract the error detail using the CSS selector and throw a ClientException.
+           */
+          takeIf { body.hasMoodleKeyword && statusCode.is4xxClientError }
+            ?.let { HttpStatus.resolve(statusCode.value()) }
+            ?.let { properties.scrapingErrorMappings[it] }
+            ?.let { mapping ->
+              body.select(mapping.detailSelector).text().trim().takeIf { it.isNotEmpty() }?.let { detail ->
+                throw ClientException(mapping.status, detail)
+              }
+            }
         }
-      }
 
-      headers.contentType?.mapper?.let { mapper ->
-        /*
-         * Web service error handling:
-         * 1. Parse the response body into a syntax tree.
-         * 2. Unwrap the first element if the root is an array (e.g., /lib/ajax/service.php).
-         * 3. Ensure the resulting node is an object.
-         * 4. Deserialize the node into a ClientError.
-         * 5. Verify that it represents a valid Moodle error.
-         * 6. Throw a ClientException with the mapped HTTP status code (defaulting to 500).
-         */
-        mapper
-          .readTree(body)
-          .let { if (it.isArray) it.firstOrNull() else it }
-          ?.takeIf { it.isObject }
-          ?.let { mapper.treeToValue<ClientError>(it) }
-          ?.takeIf { it.isValid }
-          ?.let {
-            throw ClientException(
-              properties.serviceErrorMappings[it.status] ?: HttpStatus.INTERNAL_SERVER_ERROR,
-              it.detail,
-            )
+        MediaType.APPLICATION_XML.includes(headers.contentType) ||
+          MediaType.APPLICATION_JSON.includes(headers.contentType) -> {
+          /*
+           * Web service error handling:
+           * 1. Parse the response body into a syntax tree.
+           * 2. Unwrap the first element if the root is an array (e.g., /lib/ajax/service.php).
+           * 3. Ensure the resulting node is an object.
+           * 4. Deserialize the node into a ClientError.
+           * 5. Verify that it represents a valid Moodle error.
+           * 6. Throw a ClientException with the mapped HTTP status code (defaulting to 500).
+           */
+          headers.contentType?.mapper?.let { mapper ->
+            runCatching { mapper.readTree(body) }
+              .getOrNull()
+              ?.let { if (it.isArray) it.firstOrNull() else it }
+              ?.takeIf { it.isObject }
+              ?.let { runCatching { mapper.treeToValue<ClientError>(it) }.getOrNull() }
+              ?.takeIf { it.isValid }
+              ?.let { error ->
+                throw ClientException(
+                  properties.serviceErrorMappings[error.status] ?: HttpStatus.INTERNAL_SERVER_ERROR,
+                  error.detail,
+                )
+              }
           }
+        }
       }
     }
 }

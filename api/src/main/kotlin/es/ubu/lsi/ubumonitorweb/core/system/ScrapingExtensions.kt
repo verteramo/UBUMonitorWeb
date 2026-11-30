@@ -136,4 +136,19 @@ object ScrapingExtensions {
    * and [Safelist.none], escaping HTML characters while preserving plain-text content.
    */
   val String.preformatted: String get() = "<pre>${Jsoup.clean(this, Safelist.none())}</pre>"
+
+  /**
+   * Whether this HTML input stream contains Moodle's standard `keywords` metadata marker
+   * (`<meta name="keywords" content="moodle, ...">`).
+   *
+   * @receiver input stream containing HTML content.
+   * @return `true` if the document declares Moodle in its keywords metadata; `false` otherwise.
+   */
+  val InputStream.hasMoodleKeyword: Boolean
+    get() =
+      select("meta[name=keywords]")
+        .first()
+        ?.attr("content")
+        ?.split(',')
+        ?.any { it.trim().equals("moodle", ignoreCase = true) } == true
 }

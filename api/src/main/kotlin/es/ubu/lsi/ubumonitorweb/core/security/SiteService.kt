@@ -6,13 +6,18 @@
 
 package es.ubu.lsi.ubumonitorweb.core.security
 
+import es.ubu.lsi.ubumonitorweb.core.locale.I18nService
+import es.ubu.lsi.ubumonitorweb.core.locale.Message
 import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.resolveRelativeUrls
 import es.ubu.lsi.ubumonitorweb.domain.LoginStatus
 import es.ubu.lsi.ubumonitorweb.domain.Passport
 import es.ubu.lsi.ubumonitorweb.domain.SiteConfig
 import es.ubu.lsi.ubumonitorweb.moodle.client.ToolMobileClient
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodlePublicConfig
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClientException
+import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.service.registry.ImportHttpServices
 
 /**
@@ -29,6 +34,7 @@ import org.springframework.web.service.registry.ImportHttpServices
   ToolMobileClient::class,
 )
 class SiteService(
+  private val i18n: I18nService,
   private val toolMobileClient: ToolMobileClient,
 ) {
   companion object {
@@ -110,12 +116,20 @@ class SiteService(
   /**
    * Queries and extracts the public configuration of the target Moodle site.
    *
-   * @return discovered [SiteConfig], or `null` if unavailable.
+   * @return discovered [SiteConfig].
+   * @throws ResponseStatusException with [HttpStatus.NOT_FOUND] if no valid Moodle site is found.
    */
-  fun discover(): SiteConfig? =
-    toolMobileClient
-      .getPublicConfig()
-      .firstOrNull()
-      ?.data
-      ?.toSiteConfig()
+  fun discover(): SiteConfig =
+    try {
+      toolMobileClient
+        .getPublicConfig()
+        .firstOrNull()
+        ?.data
+        ?.toSiteConfig()
+    } catch (_: RestClientException) {
+      null
+    } ?: throw ResponseStatusException(
+      HttpStatus.NOT_FOUND,
+      i18n(Message.ERROR_SITE_NOT_FOUND),
+    )
 }

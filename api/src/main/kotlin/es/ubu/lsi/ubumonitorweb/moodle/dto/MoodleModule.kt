@@ -56,7 +56,6 @@ data class MoodleModule(
       url = url,
       name = name,
       type = modname,
-      picture = modicon,
       purpose = purpose,
       plural = modplural,
       isVisible = visible == 1,

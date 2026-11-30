@@ -1,5 +1,13 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
 package es.ubu.lsi.ubumonitorweb.core.client
 
+import es.ubu.lsi.ubumonitorweb.core.locale.I18nService
+import es.ubu.lsi.ubumonitorweb.core.locale.Message
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpRequest
@@ -16,11 +24,14 @@ import java.net.NoRouteToHostException
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.net.http.HttpTimeoutException
 import javax.net.ssl.SSLException
 
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
-class NetworkExceptionInterceptor : ClientHttpRequestInterceptor {
+class NetworkExceptionInterceptor(
+  private val i18n: I18nService,
+) : ClientHttpRequestInterceptor {
   override fun intercept(
     request: HttpRequest,
     body: ByteArray,
@@ -40,25 +51,37 @@ class NetworkExceptionInterceptor : ClientHttpRequestInterceptor {
     cause: Throwable,
     original: Exception,
   ): ResponseStatusException {
-    val status =
-      when (cause) {
-        is SocketTimeoutException -> HttpStatus.GATEWAY_TIMEOUT
+    val host = request.uri.host ?: "upstream"
 
-        // 504
+    val (status, message) =
+      when (cause) {
+        is SocketTimeoutException,
+        is HttpTimeoutException,
+        -> {
+          // 504
+          HttpStatus.GATEWAY_TIMEOUT to Message.ERROR_NETWORK_TIMEOUT
+        }
+
         is UnknownHostException,
         is ConnectException,
         is NoRouteToHostException,
         is SocketException,
-        // 503
-        -> HttpStatus.SERVICE_UNAVAILABLE
+        -> {
+          // 503
+          HttpStatus.SERVICE_UNAVAILABLE to Message.ERROR_NETWORK_UNREACHABLE
+        }
 
-        // 502
-        is SSLException -> HttpStatus.BAD_GATEWAY
+        is SSLException -> {
+          // 502
+          HttpStatus.BAD_GATEWAY to Message.ERROR_NETWORK_SSL
+        }
 
-        // 502
-        else -> HttpStatus.BAD_GATEWAY
+        else -> {
+          // 502
+          HttpStatus.BAD_GATEWAY to Message.ERROR_NETWORK_BAD_GATEWAY
+        }
       }
 
-    return ResponseStatusException(status, "Host unreachable", original)
+    return ResponseStatusException(status, i18n(message, host), original)
   }
 }

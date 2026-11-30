@@ -19,35 +19,60 @@ enum class Message(
   /**
    * Error message when a required HTTP header is missing from the request.
    */
-  ERROR_HTTP_HEADER_MISSING("error.http_header_missing"),
+  ERROR_HTTP_HEADER_MISSING("error.http.header-missing"),
 
   /**
    * Error message when the Moodle session key (`sesskey`) is missing.
    */
-  ERROR_AUTH_SESSKEY_MISSING("error.auth_sesskey_missing"),
+  ERROR_AUTH_SESSKEY_MISSING("error.auth.sesskey-missing"),
 
   /**
    * Error message when a required authentication cookie is missing.
    */
-  ERROR_AUTH_COOKIE_MISSING("error.auth_cookie_missing"),
+  ERROR_AUTH_COOKIE_MISSING("error.auth.cookie-missing"),
 
   /**
    * Error message when an authentication token is missing.
    */
-  ERROR_AUTH_TOKEN_MISSING("error.auth_token_missing"),
+  ERROR_AUTH_TOKEN_MISSING("error.auth.token-missing"),
 
   /**
    * Error message when an authentication passport is missing.
    */
-  ERROR_AUTH_PASSPORT_MISSING("error.auth_passport_missing"),
+  ERROR_AUTH_PASSPORT_MISSING("error.auth.passport-missing"),
 
   /**
    * Error message when the provided authentication passport is invalid or expired.
    */
-  ERROR_AUTH_PASSPORT_INVALID("error.auth_passport_invalid"),
+  ERROR_AUTH_PASSPORT_INVALID("error.auth.passport-invalid"),
 
   /**
    * Error message when user authentication or login fails.
    */
-  ERROR_AUTH_LOGIN_FAILED("error.auth_login_failed"),
+  ERROR_AUTH_LOGIN_FAILED("error.auth.login-failed"),
+
+  /**
+   * Error message when no valid Moodle site was found.
+   */
+  ERROR_SITE_NOT_FOUND("error.site.not-found"),
+
+  /**
+   * Error message when an upstream request times out.
+   */
+  ERROR_NETWORK_TIMEOUT("error.network.timeout"),
+
+  /**
+   * Error message when an upstream host cannot be reached.
+   */
+  ERROR_NETWORK_UNREACHABLE("error.network.unreachable"),
+
+  /**
+   * Error message when a TLS/SSL handshake with the upstream host fails.
+   */
+  ERROR_NETWORK_SSL("error.network.ssl"),
+
+  /**
+   * Error message when an upstream host returns an invalid or incomplete response.
+   */
+  ERROR_NETWORK_BAD_GATEWAY("error.network.bad-gateway"),
 }
