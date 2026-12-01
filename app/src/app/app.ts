@@ -60,13 +60,13 @@ export class App {
 
     effect(() => {
       const activeLocale = this.storageStore.activeStore().locale();
+      if (activeLocale === this.bootLocale) return;
 
-      // Always mirror the active store locale into browser localStorage for future startups
       applyRuntimeTranslations(activeLocale);
 
-      // Reload once if the active store resolved a locale different from the bootstrapped one
-      if (activeLocale !== this.bootLocale && !this.reloadScheduled) {
+      if (!this.reloadScheduled) {
         this.reloadScheduled = true;
+        this.renderer.setStyle(this.document.documentElement, 'visibility', 'hidden');
         setTimeout(() => this.document.defaultView?.location.reload(), 150);
       }
     });

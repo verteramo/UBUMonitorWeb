@@ -133,7 +133,7 @@ export const VisualAnalysisStore = signalStore(
 
   withState<VisualAnalysisState>(() => ({
     dateRange: null,
-    timeGrouping: 'all',
+    timeGrouping: 'weekday',
     maxScale: null,
     sessionTimeoutMinutes: DEFAULT_SESSION_TIMEOUT_MINUTES,
     sessionSplitMode: 'inactivity',

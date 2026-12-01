@@ -64,7 +64,7 @@ export const VisToolbarStore = signalStore(
   withState<VisToolbarState>(() => ({
     category: 'components',
     selectedVisualizationId: VisualizationRegistry[0]?.id ?? 'table',
-    timeGrouping: 'all',
+    timeGrouping: 'weekday',
     startDate: null,
     endDate: null,
     minDate: null,
