@@ -1,4 +1,5 @@
 name: Build WAR
+
 on:
   workflow_call:
 
@@ -15,11 +16,13 @@ jobs:
       - name: Setup Environment
         id: setup
         uses: ./.github/actions/setup
+        with:
+          with-node: 'true'
 
       - name: Build Embedded WAR
-        run: ./gradlew bootPackage
+        run: ./gradlew serviceBootPackage
 
-      - name: Rename and Prepare WAR
+      - name: Prepare WAR
         shell: bash
         run: |
           mkdir -p dist

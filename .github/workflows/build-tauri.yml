@@ -15,13 +15,10 @@ jobs:
         target:
           - os: linux
             runner: ubuntu-latest
-            bundle_dir: src-tauri/target/release/bundle
           - os: windows
             runner: windows-latest
-            bundle_dir: src-tauri/target/release/bundle
           - os: macos
             runner: macos-latest
-            bundle_dir: src-tauri/target/release/bundle
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -53,14 +50,19 @@ jobs:
       - name: Build Tauri Package
         run: ./gradlew tauriPackage
 
-      - name: Compress Tauri Bundles
+      - name: Compress Tauri Standalone
         shell: bash
         run: |
-          mkdir -p dist
+          mkdir -p dist/package
           VERSION="${{ steps.setup.outputs.version }}"
           ZIP_NAME="$(pwd)/dist/ubumonitorweb-${VERSION}-tauri-${{ matrix.target.os }}.zip"
 
-          cd "${{ matrix.target.bundle_dir }}"
+          # Copia el ejecutable principal y cualquier librería/sidecar generado en target/release
+          find tauri/target/release -maxdepth 1 -type f \
+            ! -name "*.d" ! -name "*.pdb" ! -name "*.lib" ! -name "*.exp" \
+            -exec cp {} dist/package/ \;
+
+          cd dist/package
           if [ "$RUNNER_OS" == "Windows" ]; then
             7z a -tzip "$ZIP_NAME" ./*
           else
