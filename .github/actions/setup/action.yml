@@ -1,5 +1,5 @@
 name: 'Setup Environment & Gradle'
-description: 'Sets up Java, Gradle, Node.js, Rust, extracts version from tag, and ensures gradlew permissions'
+description: 'Sets up Java, Gradle, Node.js, Rust, Tauri CLI, extracts version from tag, and ensures gradlew permissions'
 
 inputs:
   distribution:
@@ -11,7 +11,7 @@ inputs:
     required: false
     default: 'false'
   with-rust:
-    description: 'Whether to set up Rust toolchain'
+    description: 'Whether to set up Rust toolchain and Tauri CLI'
     required: false
     default: 'false'
 
@@ -43,6 +43,12 @@ runs:
     - name: Set up Rust
       if: inputs.with-rust == 'true'
       uses: dtolnay/rust-toolchain@stable
+
+    - name: Install Tauri CLI
+      if: inputs.with-rust == 'true'
+      uses: taiki-e/install-action@v2
+      with:
+        tool: tauri-cli@^2
 
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v4
