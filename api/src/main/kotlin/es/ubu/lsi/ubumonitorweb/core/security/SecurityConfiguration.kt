@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.authentication.AuthenticationProvider
 import org.springframework.security.authentication.ProviderManager
-import org.springframework.security.config.Customizer
+import org.springframework.security.config.Customizer.withDefaults
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.web.SecurityFilterChain
@@ -66,41 +66,37 @@ class SecurityConfiguration(
     problemDetailAuthEntryPoint: ProblemDetailAuthEntryPoint,
   ): SecurityFilterChain =
     security
-      .cors(Customizer.withDefaults())
-      .csrf {
-        it.disable()
-      }.authorizeHttpRequests {
-        /*
-         * Permit the standard '/error' dispatcher route and all routes configured under 'public-routes'.
-         */
+      .cors(withDefaults())
+      .csrf { it.disable() }
+      .authorizeHttpRequests {
         it.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
         it.requestMatchers(*properties.publicRoutes.toTypedArray()).permitAll()
         it.anyRequest().authenticated()
       }.exceptionHandling {
-        /*
-         * Override Spring Boot's default Http403ForbiddenEntryPoint so unauthenticated requests
-         * receive a structured '401 Unauthorized' ProblemDetail response instead of 403.
-         */
         it.authenticationEntryPoint(problemDetailAuthEntryPoint)
       }.build()
 
+  /**
+   * Bean for configuring CORS rules for Tauri desktop clients and local Angular development.
+   *
+   * @return configured [CorsConfigurationSource].
+   */
   @Bean
-  fun corsConfigurationSource(): CorsConfigurationSource {
-    val config =
-      CorsConfiguration().apply {
-        allowedOrigins =
-          listOf(
-            "http://tauri.localhost",
-            "tauri://localhost",
-            "http://localhost:4200",
-          )
-        allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
-        allowedHeaders = listOf("*")
-        allowCredentials = true
-      }
-
-    return UrlBasedCorsConfigurationSource().apply {
-      registerCorsConfiguration("/api/**", config)
+  fun corsConfigurationSource(): CorsConfigurationSource =
+    UrlBasedCorsConfigurationSource().apply {
+      registerCorsConfiguration(
+        "/api/**",
+        CorsConfiguration().apply {
+          allowedOrigins =
+            listOf(
+              "https://tauri.localhost",
+              "tauri://localhost",
+              "http://localhost:4200",
+            )
+          allowedMethods = listOf("*")
+          allowedHeaders = listOf("*")
+          allowCredentials = true
+        },
+      )
     }
-  }
 }

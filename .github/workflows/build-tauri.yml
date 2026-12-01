@@ -1,0 +1,82 @@
+name: Build Tauri
+
+on:
+  workflow_call:
+
+jobs:
+  build-tauri:
+    name: Build Tauri (${{ matrix.target.os }})
+    runs-on: ${{ matrix.target.runner }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - os: linux
+            runner: ubuntu-latest
+            bundle_dir: src-tauri/target/release/bundle
+          - os: windows
+            runner: windows-latest
+            bundle_dir: src-tauri/target/release/bundle
+          - os: macos
+            runner: macos-latest
+            bundle_dir: src-tauri/target/release/bundle
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Dependencies (WebKitGTK)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev
+
+      - name: Setup Environment
+        id: setup
+        uses: ./.github/actions/setup
+        with:
+          distribution: 'graalvm'
+          with-node: 'true'
+          with-rust: 'true'
+
+      - name: Build Tauri Package
+        run: ./gradlew tauriPackage
+
+      - name: Compress Tauri Bundles
+        shell: bash
+        run: |
+          mkdir -p dist
+          VERSION="${{ steps.setup.outputs.version }}"
+          ZIP_NAME="$(pwd)/dist/ubumonitorweb-${VERSION}-tauri-${{ matrix.target.os }}.zip"
+
+          cd "${{ matrix.target.bundle_dir }}"
+          if [ "$RUNNER_OS" == "Windows" ]; then
+            7z a -tzip "$ZIP_NAME" ./*
+          else
+            zip -r "$ZIP_NAME" ./*
+          fi
+
+      - name: Upload Artifact (Manual Runs Only)
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-${{ matrix.target.os }}
+          path: dist/*.zip
+          retention-days: 7
+
+      - name: Upload Tauri ZIP to Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip

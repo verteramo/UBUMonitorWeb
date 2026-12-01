@@ -17,6 +17,7 @@ import { authInterceptor } from '@core/interceptors/auth.interceptor';
 import { errorInterceptor } from '@core/interceptors/error.interceptor';
 import { localeInterceptor } from '@core/interceptors/locale.interceptor';
 import { tauriInterceptor } from '@core/interceptors/tauri.interceptor';
+import { isTauri } from '@tauri-apps/api/core';
 import { provideEchartsCore } from 'ngx-echarts';
 import { routes } from './app.routes';
 
@@ -34,7 +35,7 @@ export const appConfig: ApplicationConfig = {
       withInterceptors([tauriInterceptor, localeInterceptor, authInterceptor, errorInterceptor]),
     ),
     provideServiceWorker('ngsw-worker.js', {
-      enabled: !isDevMode(),
+      enabled: !isDevMode() && !isTauri(),
       registrationStrategy: 'registerWhenStable:30000',
     }),
     provideEchartsCore({ echarts: () => import('echarts') }),

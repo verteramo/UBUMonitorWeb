@@ -151,55 +151,59 @@ tasks.named(cleanTaskName) {
  *****************************************************************************/
 
 /**
- * Configures a backend packaging task to embed the compiled Angular client
- * into static resources before packaging and clean up temporary assets afterward.
+ * Registers a backend packaging task that embeds the compiled Angular client
+ * into static resources before packaging and cleans up temporary assets afterward.
  *
+ * @param packagingTaskName Name of the root packaging task to register.
+ * @param packagingDescription Description for the registered root packaging task.
  * @param targetProjectName Gradle subproject name hosting the backend service.
  * @param targetTaskName Packaging task name in the target subproject (e.g., `bootWar`, `nativeCompile`).
  * @param copyTask Task provider that stages client assets into backend static resources.
  * @param cleanTask Task provider that removes temporary client assets once packaging finishes.
  */
-fun Task.configureClientEmbedding(
+fun registerClientEmbeddingTask(
+  packagingTaskName: String,
+  packagingDescription: String,
   targetProjectName: String,
   targetTaskName: String,
   copyTask: TaskProvider<Copy>,
   cleanTask: TaskProvider<Task>,
 ) {
-  group = "build"
-  dependsOn(copyTask, ":$targetProjectName:$targetTaskName")
+  project(":$targetProjectName")
+    .tasks
+    .matching {
+      it.name == processResourcesTaskName || it.name == targetTaskName
+    }.configureEach {
+      mustRunAfter(copyTask)
+    }
 
-  // Ensure client assets are copied before backend resources are processed or packaged
-  tasks.matching { it.path == ":$targetProjectName:$processResourcesTaskName" }.configureEach {
-    mustRunAfter(copyTask)
+  tasks.register(packagingTaskName) {
+    group = "build"
+    description = packagingDescription
+    dependsOn(copyTask, ":$targetProjectName:$targetTaskName")
+    finalizedBy(cleanTask)
   }
-  tasks.matching { it.path == ":$targetProjectName:$targetTaskName" }.configureEach {
-    mustRunAfter(copyTask)
-  }
-
-  finalizedBy(cleanTask)
 }
 
 // Packages the Spring Boot WAR with the compiled Angular frontend embedded
-tasks.register("serviceBootPackage") {
-  description = "Runs :${projectMetadata.serviceDir}:$bootWarTaskName with Angular client embedded."
-  configureClientEmbedding(
-    projectMetadata.serviceDir,
-    bootWarTaskName,
-    clientCopyTask,
-    serviceCleanStaticResourcesTask,
-  )
-}
+registerClientEmbeddingTask(
+  packagingTaskName = "serviceBootPackage",
+  packagingDescription = "Runs :${projectMetadata.serviceDir}:$bootWarTaskName with Angular client embedded.",
+  targetProjectName = projectMetadata.serviceDir,
+  targetTaskName = bootWarTaskName,
+  copyTask = clientCopyTask,
+  cleanTask = serviceCleanStaticResourcesTask,
+)
 
 // Compiles the GraalVM native executable with the compiled Angular frontend embedded
-tasks.register("serviceNativePackage") {
-  description = "Runs :${projectMetadata.serviceDir}:$nativeCompileTaskName with Angular client embedded."
-  configureClientEmbedding(
-    projectMetadata.serviceDir,
-    nativeCompileTaskName,
-    clientCopyTask,
-    serviceCleanStaticResourcesTask,
-  )
-}
+registerClientEmbeddingTask(
+  packagingTaskName = "serviceNativePackage",
+  packagingDescription = "Runs :${projectMetadata.serviceDir}:$nativeCompileTaskName with Angular client embedded.",
+  targetProjectName = projectMetadata.serviceDir,
+  targetTaskName = nativeCompileTaskName,
+  copyTask = clientCopyTask,
+  cleanTask = serviceCleanStaticResourcesTask,
+)
 
 /* ****************************************************************************
  * Tauri Standalone Packaging & Native Sidecar
@@ -212,10 +216,13 @@ val tauriPrepareSidecarTask =
     description = "Compiles native API binary and places it in ${projectMetadata.tauriDir}/binaries with target triple."
 
     val metadata = projectMetadata
+    val binariesDirectory = tauriBinariesDir
 
     dependsOn(syncProjectMetadataTaskName, ":${metadata.serviceDir}:$nativeCompileTaskName")
 
-    // Resolve host target triple required by Tauri externalBin convention
+    doFirst {
+      binariesDirectory.deleteRecursively()
+    } // Resolve host target triple required by Tauri externalBin convention
     val osName = System.getProperty("os.name").lowercase()
     val osArch = System.getProperty("os.arch").lowercase()
     val isWindows = osName.contains("win")

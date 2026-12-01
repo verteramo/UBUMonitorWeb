@@ -1,15 +1,23 @@
 name: 'Setup Environment & Gradle'
-description: 'Sets up Java, Gradle, extracts version from tag, and ensures gradlew permissions'
+description: 'Sets up Java, Gradle, Node.js, Rust, extracts version from tag, and ensures gradlew permissions'
 
 inputs:
   distribution:
     description: 'Java distribution (temurin, graalvm, etc.)'
     required: false
     default: 'temurin'
+  with-node:
+    description: 'Whether to set up Node.js'
+    required: false
+    default: 'false'
+  with-rust:
+    description: 'Whether to set up Rust toolchain'
+    required: false
+    default: 'false'
 
 outputs:
   version:
-    description: "Clean version extracted from the tag"
+    description: 'Clean version extracted from the tag'
     value: ${{ steps.version.outputs.VERSION }}
 
 runs:
@@ -26,10 +34,20 @@ runs:
         distribution: ${{ inputs.distribution }}
         java-version: '25'
 
+    - name: Set up Node.js
+      if: inputs.with-node == 'true'
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+
+    - name: Set up Rust
+      if: inputs.with-rust == 'true'
+      uses: dtolnay/rust-toolchain@stable
+
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v4
 
     - name: Make gradlew executable (Unix)
       if: runner.os != 'Windows'
-      run: chmod +x gradlew
       shell: bash
+      run: chmod +x gradlew
