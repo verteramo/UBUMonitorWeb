@@ -16,7 +16,7 @@ import { catchError, EMPTY } from 'rxjs';
 /**
  * HTTP interceptor handling authentication headers and session expiration.
  *
- * - **Request:** Attaches the Moodle site URL (`env.siteHeader`) when {@link SiteToken} is present in context.
+ * - **Request:** Attaches the Moodle site URL (`env.serviceSiteHeader`) when {@link SiteToken} is present in context.
  * - **Response:** Clears session state, notifies the user, and completes with {@link EMPTY} on unauthenticated `401` errors.
  *
  * @param req Outgoing HTTP request to intercept.
@@ -28,7 +28,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const token = req.context.get(SiteToken);
   const snack = useSnack();
 
-  const request = token ? req.clone({ setHeaders: { [env.siteHeader]: token } }) : req;
+  const request = token ? req.clone({ setHeaders: { [env.serviceSiteHeader]: token } }) : req;
 
   return next(request).pipe(
     catchError((error: AppError) => {

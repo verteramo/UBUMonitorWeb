@@ -1,5 +1,7 @@
+import org.springframework.boot.gradle.tasks.run.BootRun
+
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -69,4 +71,8 @@ kotlin {
 
 tasks.withType<Test>().configureEach {
   useJUnitPlatform()
+}
+
+tasks.named<BootRun>("bootRun") {
+  args("--spring.profiles.active=dev")
 }

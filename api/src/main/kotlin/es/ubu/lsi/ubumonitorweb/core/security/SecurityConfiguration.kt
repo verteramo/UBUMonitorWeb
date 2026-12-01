@@ -12,11 +12,15 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.authentication.AuthenticationProvider
 import org.springframework.security.authentication.ProviderManager
+import org.springframework.security.config.Customizer
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
 import org.springframework.security.web.context.SecurityContextRepository
+import org.springframework.web.cors.CorsConfiguration
+import org.springframework.web.cors.CorsConfigurationSource
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 
 /**
  * Configuration for defining web security filter chains, authentication managers, and HTTP access rules.
@@ -62,6 +66,7 @@ class SecurityConfiguration(
     problemDetailAuthEntryPoint: ProblemDetailAuthEntryPoint,
   ): SecurityFilterChain =
     security
+      .cors(Customizer.withDefaults())
       .csrf {
         it.disable()
       }.authorizeHttpRequests {
@@ -78,4 +83,24 @@ class SecurityConfiguration(
          */
         it.authenticationEntryPoint(problemDetailAuthEntryPoint)
       }.build()
+
+  @Bean
+  fun corsConfigurationSource(): CorsConfigurationSource {
+    val config =
+      CorsConfiguration().apply {
+        allowedOrigins =
+          listOf(
+            "http://tauri.localhost",
+            "tauri://localhost",
+            "http://localhost:4200",
+          )
+        allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
+        allowedHeaders = listOf("*")
+        allowCredentials = true
+      }
+
+    return UrlBasedCorsConfigurationSource().apply {
+      registerCorsConfiguration("/api/**", config)
+    }
+  }
 }

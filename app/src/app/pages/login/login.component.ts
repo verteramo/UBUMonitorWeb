@@ -27,10 +27,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute, Params, Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { useSnack } from '@core/composables/snack';
 import { AppError } from '@core/interceptors/app-error';
 import { SiteConfig } from '@core/models/site-config';
+import { TauriService } from '@core/services/tauri.service';
+import { environment as env } from '@env/environment';
 import { ExternalContentComponent } from '@shared/components/external-content.component';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import { PictureComponent } from '@shared/components/picture.component';
@@ -95,6 +97,7 @@ export class LoginComponent {
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly tauri = inject(TauriService);
 
   protected readonly store = inject(LoginStore);
   protected readonly isDevMode = isDevMode;
@@ -141,10 +144,11 @@ export class LoginComponent {
       }
     });
 
-    // Listen for SSO return query parameters containing the authentication token
-    this.route.queryParams
+    // Listen for SSO return callbacks from both Web/PWA query params and Tauri deep-links
+    this.tauri
+      .ssoCallbackLinks$(this.route.queryParams)
       .pipe(takeUntilDestroyed())
-      .subscribe((params) => this.onSsoLoginReturn(params));
+      .subscribe((link) => this.handleSsoCallbackLink(link));
   }
 
   /**
@@ -208,7 +212,7 @@ export class LoginComponent {
   protected onRedirectToLogout(): void {
     const logoutUrl = this.store.siteConfig()?.logoutUrl;
     if (logoutUrl) {
-      window.location.href = logoutUrl;
+      void this.tauri.openExternalUrl(logoutUrl);
     }
   }
 
@@ -272,21 +276,6 @@ export class LoginComponent {
   }
 
   /**
-   * Opens the shared fixed-size modal window for Moodle notices.
-   *
-   * @param data Context data rendered inside the modal template.
-   * @returns Reference to the opened Material dialog.
-   */
-  private openNoticeDialog(data: NoticeDialogContext): MatDialogRef<unknown> {
-    return this.dialog.open(this.externalNoticeDialog(), {
-      width: '90vw',
-      maxWidth: '480px',
-      maxHeight: '82vh',
-      data,
-    });
-  }
-
-  /**
    * Submits the Moodle site URL for configuration discovery.
    *
    * @param event Form submission event.
@@ -316,6 +305,21 @@ export class LoginComponent {
   }
 
   /**
+   * Opens the shared fixed-size modal window for Moodle notices.
+   *
+   * @param data Context data rendered inside the modal template.
+   * @returns Reference to the opened Material dialog.
+   */
+  private openNoticeDialog(data: NoticeDialogContext): MatDialogRef<unknown> {
+    return this.dialog.open(this.externalNoticeDialog(), {
+      width: '90vw',
+      maxWidth: '480px',
+      maxHeight: '82vh',
+      data,
+    });
+  }
+
+  /**
    * Guards form submission against duplicate requests while loading and reports errors via snackbar.
    *
    * @param event Form submission event.
@@ -328,12 +332,12 @@ export class LoginComponent {
   }
 
   /**
-   * Processes the SSO callback query parameter containing the authentication token.
+   * Processes an incoming SSO callback URL containing the authentication token.
    *
-   * @param params Active route query parameters.
+   * @param link Callback URL received from query parameters or a Tauri deep link.
    */
-  private onSsoLoginReturn(params: Params): void {
-    const token = getURIParam(params['link'], 'token');
+  private handleSsoCallbackLink(link: string): void {
+    const token = getURIParam(link, 'token');
     if (!token) return;
 
     this.store.loginSso(token).subscribe({
@@ -346,7 +350,7 @@ export class LoginComponent {
 
         this.router.navigate([], {
           relativeTo: this.route,
-          queryParams: { link: null },
+          queryParams: { [env.callbackParam]: null },
           queryParamsHandling: 'merge',
           replaceUrl: true,
         });

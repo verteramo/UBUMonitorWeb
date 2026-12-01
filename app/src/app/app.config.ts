@@ -16,6 +16,7 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { authInterceptor } from '@core/interceptors/auth.interceptor';
 import { errorInterceptor } from '@core/interceptors/error.interceptor';
 import { localeInterceptor } from '@core/interceptors/locale.interceptor';
+import { tauriInterceptor } from '@core/interceptors/tauri.interceptor';
 import { provideEchartsCore } from 'ngx-echarts';
 import { routes } from './app.routes';
 
@@ -29,7 +30,9 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withHashLocation()),
-    provideHttpClient(withInterceptors([localeInterceptor, authInterceptor, errorInterceptor])),
+    provideHttpClient(
+      withInterceptors([tauriInterceptor, localeInterceptor, authInterceptor, errorInterceptor]),
+    ),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',

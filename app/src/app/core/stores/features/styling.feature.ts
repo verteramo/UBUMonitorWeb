@@ -146,17 +146,17 @@ export function withStyling() {
 
     withMethods((store) => ({
       /**
-       * Updates the persisted UI `locale` and reloads the view so static template `i18n`
-       * blocks and `$localize` constants re-evaluate in the new language.
+       * Updates the persisted UI `locale` and mirrors it immediately to browser `localStorage`
+       * so the root {@link App} locale synchronization effect applies the reload cleanly
+       * after remote storage persistence is dispatched.
        *
        * @param locale Target UI locale identifier.
        */
       setLocale(locale: AppLocale): void {
         if (store.locale() === locale) return;
 
-        patchState(store, { locale });
         applyRuntimeTranslations(locale);
-        window.location.reload();
+        patchState(store, { locale });
       },
 
       /**

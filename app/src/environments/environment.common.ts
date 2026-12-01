@@ -1,29 +1,38 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
+import metadata from './metadata.json';
+
+const serviceBaseUrl = metadata.serviceBaseUrl;
+
 /**
- * Propiedades de entorno comunes para desarrollo y producción.
+ * Shared environment properties for both development and production builds.
  */
 export const environment = {
-  scheme: 'web+umw',
-  siteHeader: 'Moodle-Site',
+  serviceBaseUrl,
+  pwaScheme: metadata.pwaScheme,
+  desktopScheme: metadata.desktopScheme,
+  callbackEvent: metadata.callbackEvent,
+  callbackComponent: metadata.callbackComponent,
+  callbackParam: metadata.callbackParam,
+  serviceSiteHeader: metadata.serviceSiteHeader,
   endpoints: {
     auth: {
-      login: '/api/auth/login',
-      loginSso: '/api/auth/login-sso',
-      logout: '/api/auth/logout',
-      discover: '/api/auth/discover',
+      login: `${serviceBaseUrl}/auth/login`,
+      loginSso: `${serviceBaseUrl}/auth/login-sso`,
+      logout: `${serviceBaseUrl}/auth/logout`,
+      discover: `${serviceBaseUrl}/auth/discover`,
     },
     session: {
-      user: '/api/session/user',
-      storage: '/api/session/storage',
+      user: `${serviceBaseUrl}/session/user`,
+      storage: `${serviceBaseUrl}/session/storage`,
     },
     system: {
-      settings: '/api/system/settings',
+      settings: `${serviceBaseUrl}/system/settings`,
     },
-    courses: '/api/courses',
+    courses: `${serviceBaseUrl}/courses`,
   },
 };

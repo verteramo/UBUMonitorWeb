@@ -9,24 +9,30 @@ package es.ubu.lsi.ubumonitorweb.core.system
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.aop.SpringProxy
 import org.springframework.aop.framework.Advised
+import org.springframework.aot.hint.BindingReflectionHintsRegistrar
 import org.springframework.aot.hint.MemberCategory
 import org.springframework.aot.hint.RuntimeHints
 import org.springframework.aot.hint.RuntimeHintsRegistrar
 import org.springframework.aot.hint.TypeReference
 import org.springframework.beans.factory.InitializingBean
 import org.springframework.context.MessageSourceAware
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider
 import org.springframework.core.DecoratingProxy
+import org.springframework.core.type.filter.RegexPatternTypeFilter
 import org.springframework.security.authentication.AuthenticationManager
+import java.util.regex.Pattern
 
 /**
- * Runtime hints registrar for registering JDK dynamic proxies and reflection metadata required
- * by GraalVM native image compilation.
+ * Runtime hints registrar for registering JDK dynamic proxies, reflection metadata,
+ * and classpath resources required by GraalVM native image compilation.
  *
  * @see RuntimeHintsRegistrar
  */
 class NativeProxyHintsRegistrar : RuntimeHintsRegistrar {
+  private val bindingRegistrar = BindingReflectionHintsRegistrar()
+
   /**
-   * Registers dynamic proxy definitions and reflection rules for runtime-generated classes.
+   * Registers dynamic proxy definitions, reflection rules, and resources for runtime-generated classes.
    *
    * @param hints central registry for AOT runtime hints.
    * @param classLoader application class loader, or `null` if using the default loader.
@@ -35,6 +41,11 @@ class NativeProxyHintsRegistrar : RuntimeHintsRegistrar {
     hints: RuntimeHints,
     classLoader: ClassLoader?,
   ) {
+    /*
+     * Register classpath resources required at runtime.
+     */
+    hints.resources().registerPattern("log-templates.yaml")
+
     /*
      * Register JDK dynamic proxies for interfaces required in the native binary.
      */
@@ -62,6 +73,29 @@ class NativeProxyHintsRegistrar : RuntimeHintsRegistrar {
         MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS,
       )
     }
+
+    /*
+     * Register full binding reflection metadata for Jackson/YAML/CSV DTOs, domain models, and payloads.
+     */
+    val scanner =
+      ClassPathScanningCandidateComponentProvider(false).apply {
+        addIncludeFilter(RegexPatternTypeFilter(Pattern.compile(".*")))
+      }
+
+    val packagesToScan =
+      listOf(
+        "es.ubu.lsi.ubumonitorweb.moodle.dto",
+        "es.ubu.lsi.ubumonitorweb.domain",
+        "es.ubu.lsi.ubumonitorweb.core.security",
+        "es.ubu.lsi.ubumonitorweb.core.client",
+        "es.ubu.lsi.ubumonitorweb.core.logs",
+      )
+
+    packagesToScan
+      .flatMap { scanner.findCandidateComponents(it) }
+      .mapNotNull { it.beanClassName }
+      .map { Class.forName(it, false, classLoader) }
+      .forEach { bindingRegistrar.registerReflectionHints(hints.reflection(), it) }
 
     /*
      * Reflection rule for Springdoc's CGLIB proxy:

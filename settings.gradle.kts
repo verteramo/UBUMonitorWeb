@@ -1,13 +1,11 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
-rootProject.name = "UBUMonitorWeb"
-include("api", "app")
-
 pluginManagement {
+  includeBuild("gradle")
   repositories {
     gradlePluginPortal()
     mavenCentral()
@@ -16,3 +14,9 @@ pluginManagement {
     kotlin("plugin.jpa") version "2.3.21"
   }
 }
+
+val projectDisplayName = providers.gradleProperty("project.displayName").get()
+val projectServiceDir = providers.gradleProperty("project.serviceDir").get()
+
+rootProject.name = projectDisplayName
+include(projectServiceDir)

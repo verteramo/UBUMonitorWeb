@@ -1,0 +1,23 @@
+{
+  "name" : "ubumonitorweb",
+  "displayName" : "UBUMonitorWeb",
+  "shortName" : "umw",
+  "version" : "0.0.3",
+  "group" : "es.ubu.lsi",
+  "description" : "UBUMonitorWeb desktop client for Moodle log and course analytics",
+  "license" : "MIT",
+  "repository" : "https://github.com/verteramo/UBUMonitorWeb",
+  "author" : "Marcelo Verteramo Pérsico",
+  "serviceDir" : "api",
+  "clientDir" : "app",
+  "tauriDir" : "tauri",
+  "serviceBaseUrl" : "/api",
+  "serviceSiteHeader" : "Moodle-Site",
+  "callbackEvent" : "sso-callback",
+  "callbackComponent" : "/#/login",
+  "callbackParam" : "link",
+  "desktopScheme" : "umw",
+  "identifier" : "es.ubu.lsi.ubumonitorweb",
+  "pwaScheme" : "web+umw",
+  "sidecarName" : "umw-api"
+}

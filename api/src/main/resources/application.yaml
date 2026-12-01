@@ -10,38 +10,39 @@ spring:
       include-message: always
   messages:
     fallback-to-system-locale: false
-  # Por defecto, se asume el perfil de desarrollo,
-  # que en determinados casos puede habilitar un
-  # logging más completo de todo lo que ocurre en
-  # cada momento
+  # Por defecto se ejecuta en perfil de producción;
+  # para desarrollo local se activa explícitamente --spring.profiles.active=dev
   profiles:
-    default: dev
+    default: prod
   # Se utiliza la convención ProblemDetail para
-  # la generación de errores de este backend,
-  # esto implica que cualquier error será presentado
-  # en forma de objeto ProblemDetail:
+  # la generación de errores de este backend:
   # https://www.rfc-editor.org/rfc/rfc9457.html
   mvc:
     problemdetails:
       enabled: true
   # Configuración de la base de datos y repositorios
   # que almacenan los datos de los usuarios
-
   datasource:
-    url: jdbc:h2:file:~/.umw/database;AUTO_SERVER=TRUE
+    url: jdbc:h2:file:~/.umw/database;DB_CLOSE_DELAY=-1
     driver-class-name: org.h2.Driver
     username: sa
     password: ''
+    hikari:
+      minimum-idle: 1
+      maximum-pool-size: 3
   jpa:
+    open-in-view: false
+    database: h2
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
       ddl-auto: update
     show-sql: false
-  # Consola H2
-#  h2:
-#    console:
-#      enabled: true
-#      path: /h2-console
+    properties:
+      hibernate:
+        boot:
+          allow_jdbc_metadata_access: false
+        temp:
+          use_jdbc_metadata_defaults: false
 
 # Configuración de las cookies de sesión
 server:
@@ -49,7 +50,7 @@ server:
     session:
       cookie:
         http-only: true
-        same-site: strict
+        same-site: lax
 
 umw:
   logs:

@@ -10,16 +10,22 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { AppLocale } from '@core/services/locale.service';
+import {
+  LocaleOptions,
+  Palette,
+  PaletteOptions,
+  Theme,
+} from '@core/stores/features/styling.feature';
 import { UserStorageStore } from '@core/stores/user-storage.store';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import {
-    DEFAULT_SHORTCUTS,
-    formatShortcut,
-    SHORTCUT_DESCRIPTORS,
-    ShortcutAction,
-    ShortcutConfig,
+  DEFAULT_SHORTCUTS,
+  formatShortcut,
+  SHORTCUT_DESCRIPTORS,
+  ShortcutAction,
+  ShortcutConfig,
 } from '@shared/utils/shortcut.util';
-import { Palette, PaletteOptions, Theme } from '@shared/utils/styling.util';
 
 /**
  * Application preferences dialog for configuring theme, color palette, display language, and shortcuts.
@@ -231,11 +237,12 @@ import { Palette, PaletteOptions, Theme } from '@shared/utils/styling.util';
             >
               <mat-label i18n>Language</mat-label>
               <mat-select
-                [value]="userStorageStore.language()"
+                [value]="userStorageStore.locale()"
                 (selectionChange)="onLanguageChange($event.value)"
               >
-                <mat-option value="en">English</mat-option>
-                <mat-option value="es">Español</mat-option>
+                @for (option of locales; track option.id) {
+                  <mat-option [value]="option.id">{{ option.label }}</mat-option>
+                }
               </mat-select>
             </mat-form-field>
           </div>
@@ -305,6 +312,9 @@ export class PreferencesComponent {
 
   /** Available application color palette definitions. */
   protected readonly palettes = PaletteOptions;
+
+  /** Available application UI language definitions. */
+  protected readonly locales = LocaleOptions;
 
   /** Descriptors of configurable shortcut actions. */
   protected readonly shortcutDescriptors = SHORTCUT_DESCRIPTORS;
@@ -388,9 +398,9 @@ export class PreferencesComponent {
   /**
    * Updates the selected application display language.
    *
-   * @param language Locale code ('en', 'es').
+   * @param locale Locale code ('en', 'es').
    */
-  protected onLanguageChange(language: string): void {
-    this.userStorageStore.setLanguage(language);
+  protected onLanguageChange(locale: AppLocale): void {
+    this.userStorageStore.setLocale(locale);
   }
 }

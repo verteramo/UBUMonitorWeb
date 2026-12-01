@@ -8,16 +8,17 @@ import { computed, inject, linkedSignal } from '@angular/core';
 import { SiteConfig } from '@core/models/site-config';
 import { User } from '@core/models/user';
 import { AuthService } from '@core/services/auth.service';
+import { TauriService } from '@core/services/tauri.service';
 import { SessionStore } from '@core/stores/session.store';
 import { SystemSettingsStore } from '@core/stores/system-settings.store';
 import { environment as env } from '@env/environment';
 import {
-    patchState,
-    signalStore,
-    withComputed,
-    withMethods,
-    withProps,
-    withState,
+  patchState,
+  signalStore,
+  withComputed,
+  withMethods,
+  withProps,
+  withState,
 } from '@ngrx/signals';
 import { cleanUrl } from '@shared/utils/string.util';
 import { Observable, defer, finalize, tap } from 'rxjs';
@@ -79,15 +80,16 @@ export const LoginStore = signalStore(
    * Dependencies
    ****************************************************************************/
   withProps(() => ({
-    _authService: inject(AuthService),
-    _sessionStore: inject(SessionStore),
-    _systemSettings: inject(SystemSettingsStore),
+    authService: inject(AuthService),
+    sessionStore: inject(SessionStore),
+    systemSettings: inject(SystemSettingsStore),
+    tauriService: inject(TauriService),
   })),
 
   /****************************************************************************
    * Model Hydration & Binding
    ****************************************************************************/
-  withComputed(({ _systemSettings }) => ({
+  withComputed(({ systemSettings: _systemSettings }) => ({
     /**
      * Initial form model state hydrated with saved user preferences.
      */
@@ -110,7 +112,7 @@ export const LoginStore = signalStore(
   /****************************************************************************
    * Derived State (Validation & Saved Candidates)
    ****************************************************************************/
-  withComputed(({ model, _systemSettings }) => {
+  withComputed(({ model, systemSettings: _systemSettings }) => {
     const cleanSite = computed(() => cleanUrl(model().site.trim().toLowerCase()));
 
     return {
@@ -135,7 +137,7 @@ export const LoginStore = signalStore(
    * Store Operations
    ****************************************************************************/
   withMethods((store) => {
-    const { _authService, _sessionStore, _systemSettings } = store;
+    const { authService, sessionStore, systemSettings, tauriService } = store;
 
     /**
      * Wraps an asynchronous request with loading state tracking, success handling,
@@ -235,8 +237,8 @@ export const LoginStore = signalStore(
       discover(updateState = true): Observable<SiteConfig> {
         const { site, rememberSite } = store.model();
 
-        return executeRequest(_authService.discover(site), (siteConfig) => {
-          _systemSettings.setSitePreferences(site, rememberSite);
+        return executeRequest(authService.discover(site), (siteConfig) => {
+          systemSettings.setSitePreferences(site, rememberSite);
           if (updateState) {
             patchState(store, { siteConfig });
           }
@@ -252,24 +254,25 @@ export const LoginStore = signalStore(
         const { site, username, password, rememberUsername } = store.model();
 
         return executeRequest(
-          _authService.login({ site, payload: { username, password } }),
+          authService.login({ site, payload: { username, password } }),
           (user) => {
-            _sessionStore.setUser(user);
-            _systemSettings.setUsernamePreferences(username, rememberUsername);
+            sessionStore.setUser(user);
+            systemSettings.setUsernamePreferences(username, rememberUsername);
           },
         );
       },
 
       /**
-       * Redirects the browser to the Moodle SSO launch URL with the application return scheme.
+       * Launches the Moodle SSO flow using the desktop (`umw`) or web (`env.scheme`) return scheme.
        */
       startSsoLogin(): void {
         const loginUrl = store.siteConfig()?.loginUrl;
+        if (!loginUrl) return;
 
-        if (loginUrl) {
-          const urlscheme = encodeURIComponent(env.scheme);
-          window.location.href = `${loginUrl}&urlscheme=${urlscheme}`;
-        }
+        const scheme = tauriService.isTauri ? env.desktopScheme : env.pwaScheme;
+        const ssoLaunchUrl = `${loginUrl}&urlscheme=${encodeURIComponent(scheme)}`;
+
+        void tauriService.openExternalUrl(ssoLaunchUrl);
       },
 
       /**
@@ -281,8 +284,8 @@ export const LoginStore = signalStore(
       loginSso(token: string): Observable<User> {
         const { site } = store.model();
 
-        return executeRequest(_authService.loginSso({ site, payload: { token } }), (user) => {
-          _sessionStore.setUser(user);
+        return executeRequest(authService.loginSso({ site, payload: { token } }), (user) => {
+          sessionStore.setUser(user);
         });
       },
     };

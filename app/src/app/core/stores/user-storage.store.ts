@@ -30,12 +30,11 @@ const KEY = 'user-storage';
  * State slice specific to user storage beyond shared {@link StylingState}.
  */
 type UserSpecificState = {
-  language: string;
   shortcuts: ShortcutsState;
 };
 
 /**
- * Persisted user storage state combining styling, language, and shortcut preferences.
+ * Persisted user storage state combining styling and shortcut preferences.
  */
 export type UserStorageState = StylingState & UserSpecificState;
 
@@ -43,7 +42,6 @@ export type UserStorageState = StylingState & UserSpecificState;
  * Default state slice specific to user storage.
  */
 const specificInitialState: UserSpecificState = {
-  language: 'en',
   shortcuts: { ...DEFAULT_SHORTCUTS },
 };
 
