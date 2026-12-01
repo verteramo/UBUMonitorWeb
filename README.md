@@ -41,6 +41,35 @@ The final technology stack consists of Spring Boot (Kotlin DSL), Angular, and Ta
 - [UBUMonitor: An Open-Source Desktop Application for Visual E-Learning Analysis with Moodle](https://doi.org/10.3390/ELECTRONICS11060954)
 - [Monitoring of Student Learning in Learning Management Systems: An Application of Educational Data Mining Techniques](https://doi.org/10.3390/APP11062677)
 
+## Using UBUMonitorWeb (WAR Format)
+
+### 1. Requirements
+
+- **Java 25** installed (`java -version`).
+
+### 2. Running application
+
+Open a terminal in the folder where you downloaded the `.war` file and run:
+
+```bash
+java -jar ubumonitorweb-<version>.war
+```
+
+*(If port `8080` is already in use, append `--server.port=8081`)*.
+
+### 3. Open and install the PWA (Required for SSO)
+
+1. Go to **`http://localhost:8080`** in your browser.
+2. Click the **Install** icon in the address bar (or open the browser menu: **Apps** → **Install UBUMonitorWeb**).
+
+> **Important:** Installing the PWA is mandatory to log in via **SSO**, as it allows the browser to capture the authentication redirect (`web+umw://`) from Moodle.
+
+## 4. Start using the application
+
+1. Open **UBUMonitorWeb** from the installed PWA shortcut.
+2. Enter the URL of your Moodle platform (for example, `https://ubuvirtual.ubu.es`) and log in.
+3. Select a course to view its data and charts.
+
 ## Build & packaging (Gradle)
 
 ```shell
