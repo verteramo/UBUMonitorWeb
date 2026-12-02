@@ -1,12 +1,21 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+//! Core Tauri application runtime, deep-link routing, and backend sidecar lifecycle management.
+
 use serde::Deserialize;
 use std::sync::{Arc, Mutex};
-use tauri::{Emitter, Manager, RunEvent, State};
+use tauri::{Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_shell::{
   ShellExt,
   process::{CommandChild, CommandEvent},
 };
 
+/// Shared project configuration embedded from `src/metadata.json`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct AppMetadata {
@@ -15,19 +24,38 @@ struct AppMetadata {
   callback_event: String,
 }
 
+/// Raw JSON content of the shared project metadata file.
 const METADATA_JSON: &str = include_str!("metadata.json");
+
+/// Default local port used by the Spring Boot API during debug builds.
 const DEV_API_PORT: u16 = 8080;
 
+/// Thread-safe state storing the bound API HTTP port and spawned sidecar process.
 struct BackendState {
   port: Arc<Mutex<Option<u16>>>,
-  child: Arc<Mutex<Option<CommandChild>>>,
+  child: Mutex<Option<CommandChild>>,
 }
 
+/// Returns the local TCP port assigned to the embedded Spring Boot server.
+///
+/// # Arguments
+///
+/// * `state` - Managed [`BackendState`] holding the detected port.
 #[tauri::command]
 fn get_api_port(state: State<'_, BackendState>) -> Option<u16> {
   *state.port.lock().unwrap()
 }
 
+/// Extracts the dynamically bound HTTP port from Tomcat's startup log line.
+///
+/// # Arguments
+///
+/// * `line` - A stdout or stderr log line emitted by the backend sidecar.
+///
+/// # Returns
+///
+/// * `Some(u16)` if the `"Tomcat started on port "` marker and a valid port were found.
+/// * `None` otherwise.
 fn extract_tomcat_port(line: &str) -> Option<u16> {
   let marker = "Tomcat started on port ";
   let idx = line.find(marker)?;
@@ -36,17 +64,28 @@ fn extract_tomcat_port(line: &str) -> Option<u16> {
   digits.parse().ok()
 }
 
+/// Terminates the backend sidecar process if it is currently active.
+///
+/// # Arguments
+///
+/// * `child_mutex` - Mutex guarding the active [`CommandChild`] handle.
+fn kill_sidecar(child_mutex: &Mutex<Option<CommandChild>>) {
+  if let Ok(mut guard) = child_mutex.lock() {
+    if let Some(child) = guard.take() {
+      let _ = child.kill();
+    }
+  }
+}
+
+/// Initializes and runs the Tauri application lifecycle.
+///
+/// # Panics
+///
+/// Panics if `src/metadata.json` is invalid or the Tauri context fails to build.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let app_meta: AppMetadata =
     serde_json::from_str(METADATA_JSON).expect("Failed to parse src/metadata.json");
-
-  let port_state = Arc::new(Mutex::new(None));
-  let child_state = Arc::new(Mutex::new(None));
-
-  let port_setup = Arc::clone(&port_state);
-  let child_setup = Arc::clone(&child_state);
-  let child_exit = Arc::clone(&child_state);
 
   let mut builder = tauri::Builder::default();
 
@@ -57,25 +96,34 @@ pub fn run() {
 
   #[cfg(desktop)]
   {
-    builder = builder.plugin(tauri_plugin_single_instance::init(move |app, argv, _cwd| {
-      if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-      }
-      if let Some(url) = argv.get(1) {
-        let _ = app.emit(&callback_event_single, url.clone());
-      }
-    }));
+    builder = builder.plugin(tauri_plugin_single_instance::init(
+      move |app, argv, _cwd| {
+        if let Some(window) = app.get_webview_window("main") {
+          let _ = window.unminimize();
+          let _ = window.set_focus();
+        }
+        if let Some(url) = argv.get(1) {
+          let _ = app.emit(&callback_event_single, url.clone());
+        }
+      },
+    ));
   }
 
   builder
     .plugin(tauri_plugin_deep_link::init())
     .plugin(tauri_plugin_shell::init())
     .manage(BackendState {
-      port: port_state,
-      child: child_state,
+      port: Arc::new(Mutex::new(None)),
+      child: Mutex::new(None),
     })
     .invoke_handler(tauri::generate_handler![get_api_port])
+    .on_window_event(|window, event| {
+      if let WindowEvent::CloseRequested { .. } = event {
+        if window.label() == "main" {
+          kill_sidecar(&window.state::<BackendState>().child);
+        }
+      }
+    })
     .setup(move |app| {
       #[cfg(desktop)]
       {
@@ -93,8 +141,10 @@ pub fn run() {
         });
       }
 
+      let state = app.state::<BackendState>();
+
       if cfg!(debug_assertions) {
-        *port_setup.lock().unwrap() = Some(DEV_API_PORT);
+        *state.port.lock().unwrap() = Some(DEV_API_PORT);
         return Ok(());
       }
 
@@ -104,9 +154,9 @@ pub fn run() {
         .args(["--server.port=0"]);
 
       let (mut rx, child) = sidecar_cmd.spawn()?;
-      *child_setup.lock().unwrap() = Some(child);
+      *state.child.lock().unwrap() = Some(child);
 
-      let port_target = Arc::clone(&port_setup);
+      let port_target = Arc::clone(&state.port);
       tauri::async_runtime::spawn(async move {
         while let Some(event) = rx.recv().await {
           let bytes = match event {
@@ -127,11 +177,9 @@ pub fn run() {
     })
     .build(tauri::generate_context!())
     .expect("error while building tauri application")
-    .run(move |_app_handle, event| {
+    .run(|app_handle, event| {
       if let RunEvent::Exit = event {
-        if let Some(child) = child_exit.lock().unwrap().take() {
-          let _ = child.kill();
-        }
+        kill_sidecar(&app_handle.state::<BackendState>().child);
       }
     });
 }

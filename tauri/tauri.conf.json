@@ -38,7 +38,7 @@
       "debugApplicationIdSuffix" : ".debug"
     },
     "externalBin" : [
-      "binaries/umw-api"
+      "binaries/ubumonitorweb-api"
     ]
   },
   "plugins" : {
