@@ -89,7 +89,7 @@ val clientBuildTask =
     commandLine(
       if (isWindows) "cmd" else "sh",
       if (isWindows) "/c" else "-c",
-      "$npmCommand install && $npmCommand run build",
+      "$npmCommand ci && $npmCommand run build",
     )
   }
 
@@ -222,7 +222,9 @@ val tauriPrepareSidecarTask =
 
     doFirst {
       binariesDirectory.deleteRecursively()
-    } // Resolve host target triple required by Tauri externalBin convention
+    }
+
+    // Resolve host target triple required by Tauri externalBin convention
     val osName = System.getProperty("os.name").lowercase()
     val osArch = System.getProperty("os.arch").lowercase()
     val isWindows = osName.contains("win")
@@ -258,7 +260,7 @@ tasks.register<Exec>("tauriPackage") {
   group = "build"
   description = "Builds standalone Tauri executable with the native API sidecar (no installer)."
 
-  dependsOn(syncProjectMetadataTaskName, tauriPrepareSidecarTask)
+  dependsOn(syncProjectMetadataTaskName, clientBuildTask, tauriPrepareSidecarTask)
 
   workingDir = tauriDir
   commandLine("cargo", "tauri", "build", "--no-bundle")

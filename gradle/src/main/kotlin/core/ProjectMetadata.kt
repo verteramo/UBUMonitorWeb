@@ -60,8 +60,8 @@ data class ProjectMetadata(
   /** Reverse-DNS application identifier used by Tauri (`<group>.<name>`). */
   val identifier: String = "$group.$name"
 
-  /** Base binary name for the native backend sidecar (`<shortName>-<serviceDir>`). */
-  val sidecarName: String = "$shortName-$serviceDir"
+  /** Base binary name for the native backend sidecar (`<name>-<serviceDir>`). */
+  val sidecarName: String = "$name-$serviceDir"
 
   /** Custom URI scheme registered for desktop deep linking. */
   val desktopScheme: String = shortName

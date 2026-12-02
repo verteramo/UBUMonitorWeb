@@ -44,7 +44,7 @@ tasks.register("syncProjectMetadata") {
 
   doLast {
     /* ****************************************************************************
-     * App: package.json
+     * Client: package.json
      *****************************************************************************/
     JsonPatcher.patchFile(
       clientPackageJson,
@@ -55,7 +55,7 @@ tasks.register("syncProjectMetadata") {
     )
 
     /* ****************************************************************************
-     * App: angular.json
+     * Client: angular.json
      *****************************************************************************/
     JsonPatcher.patchFile(
       clientAngularJson,
@@ -65,7 +65,7 @@ tasks.register("syncProjectMetadata") {
     )
 
     /* ****************************************************************************
-     * App: manifest.webmanifest
+     * Client: manifest.webmanifest
      *****************************************************************************/
     JsonPatcher.patchFile(
       clientManifestJson,
@@ -78,7 +78,7 @@ tasks.register("syncProjectMetadata") {
     )
 
     /* ****************************************************************************
-     * App: metadata.json
+     * Client: metadata.json
      *****************************************************************************/
     JsonPatcher.writeJsonFile(clientMetadataJson, metadata)
 
