@@ -6,7 +6,7 @@
 
 import { DestroyRef, inject, Injector, runInInjectionContext } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { getState, patchState, signalStoreFeature, watchState, withHooks } from '@ngrx/signals';
+import { patchState, signalStoreFeature, watchState, withHooks } from '@ngrx/signals';
 import { Observable, take } from 'rxjs';
 
 /**
@@ -31,24 +31,34 @@ export function withRemoteStorage<T extends object>(config: {
       return {
         onInit(): void {
           /**
-           * Watches store mutations and persists changes to local storage and remote backend.
+           * Watches store mutations and persists changes to Web Storage and remote backend.
            *
-           * @param persistInitial Whether to write the initial hydrated snapshot to local storage.
+           * @param initialSerialized Serialized snapshot of the hydrated state to avoid redundant initial saves.
            */
-          function watch(persistInitial = true): void {
-            const snapshot = getState(store);
+          function watch(initialSerialized: string | null): void {
+            let isInitialRun = true;
+            let lastSerialized = initialSerialized;
 
             runInInjectionContext(injector, () => {
               watchState(store, (state) => {
                 const typedState = { ...config.initialState, ...state } as T;
+                const serialized = JSON.stringify(typedState);
 
-                if (persistInitial || state !== snapshot) {
-                  config.storage.setItem(config.key, JSON.stringify(typedState));
+                if (isInitialRun) {
+                  isInitialRun = false;
+                  if (lastSerialized === null) {
+                    lastSerialized = serialized;
+                  }
+                  return;
                 }
 
-                if (state !== snapshot) {
-                  config.save(typedState);
+                if (serialized === lastSerialized) {
+                  return;
                 }
+
+                lastSerialized = serialized;
+                config.storage.setItem(config.key, serialized);
+                config.save(typedState);
               });
             });
           }
@@ -56,20 +66,25 @@ export function withRemoteStorage<T extends object>(config: {
           const cached = config.storage.getItem(config.key);
 
           if (cached !== null) {
-            patchState(store, { ...config.initialState, ...JSON.parse(cached) });
-            watch();
+            const hydrated = { ...config.initialState, ...JSON.parse(cached) } as T;
+            const serialized = JSON.stringify(hydrated);
+            patchState(store, hydrated);
+            watch(serialized);
           } else {
             config
               .load()
               .pipe(take(1), takeUntilDestroyed(destroyRef))
               .subscribe({
                 next(remoteState): void {
-                  patchState(store, { ...config.initialState, ...remoteState });
-                  watch();
+                  const hydrated = { ...config.initialState, ...remoteState } as T;
+                  const serialized = JSON.stringify(hydrated);
+                  config.storage.setItem(config.key, serialized);
+                  patchState(store, hydrated);
+                  watch(serialized);
                 },
                 error(e): void {
                   console.error(`Failed to load remote state for key "${config.key}":`, e);
-                  watch(false);
+                  watch(null);
                 },
               });
           }

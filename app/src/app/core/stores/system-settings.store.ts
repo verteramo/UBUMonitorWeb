@@ -6,11 +6,7 @@
 
 import { computed, inject } from '@angular/core';
 import { SystemService } from '@core/services/system.service';
-import {
-  stylingInitialState,
-  StylingState,
-  withStyling,
-} from '@core/stores/features/styling.feature';
+import { SettingsState, settingsInitialState, withSettings } from '@core/settings';
 import {
   patchState,
   signalStore,
@@ -20,16 +16,11 @@ import {
   withState,
 } from '@ngrx/signals';
 import { cleanUrl } from '@shared/utils/string.util';
+import { finalize } from 'rxjs';
 import { withRemoteStorage } from './features/remote-storage.feature';
 
-/**
- * Storage key used to cache system settings state in `sessionStorage`.
- */
 const KEY = 'system-settings';
 
-/**
- * State slice specific to system settings beyond shared {@link StylingState}.
- */
 type SystemSettingsSpecificState = {
   sites: string[];
   usernames: string[];
@@ -37,14 +28,8 @@ type SystemSettingsSpecificState = {
   rememberUsername: boolean;
 };
 
-/**
- * Persisted system settings state combining styling and login history preferences.
- */
-export type SystemSettingsState = StylingState & SystemSettingsSpecificState;
+export type SystemSettingsState = SettingsState & SystemSettingsSpecificState;
 
-/**
- * Default state slice specific to system settings.
- */
 const specificInitialState: SystemSettingsSpecificState = {
   sites: [],
   usernames: [],
@@ -58,19 +43,23 @@ const specificInitialState: SystemSettingsSpecificState = {
 export const SystemSettingsStore = signalStore(
   { providedIn: 'root' },
 
-  withStyling(),
+  withSettings(),
 
   withState<SystemSettingsSpecificState>(specificInitialState),
 
-  withFeature(() => {
+  withFeature((store) => {
     const systemService = inject(SystemService);
 
     return withRemoteStorage({
-      initialState: { ...stylingInitialState, ...specificInitialState },
+      initialState: { ...settingsInitialState, ...specificInitialState },
       storage: sessionStorage,
       key: KEY,
       load: () => systemService.getSettings<SystemSettingsState>(),
-      save: (state) => systemService.setSettings(state).subscribe(),
+      save: (state) =>
+        systemService
+          .setSettings(state)
+          .pipe(finalize(() => store.onSettingsPersisted()))
+          .subscribe(),
     });
   }),
 

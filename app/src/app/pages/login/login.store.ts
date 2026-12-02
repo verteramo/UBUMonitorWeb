@@ -7,11 +7,10 @@
 import { computed, inject, linkedSignal } from '@angular/core';
 import { SiteConfig } from '@core/models/site-config';
 import { User } from '@core/models/user';
+import { PlatformService } from '@core/platform';
 import { AuthService } from '@core/services/auth.service';
-import { TauriService } from '@core/services/tauri.service';
 import { SessionStore } from '@core/stores/session.store';
 import { SystemSettingsStore } from '@core/stores/system-settings.store';
-import { environment as env } from '@env/environment';
 import {
   patchState,
   signalStore,
@@ -83,22 +82,22 @@ export const LoginStore = signalStore(
     authService: inject(AuthService),
     sessionStore: inject(SessionStore),
     systemSettings: inject(SystemSettingsStore),
-    tauriService: inject(TauriService),
+    platformService: inject(PlatformService),
   })),
 
   /****************************************************************************
    * Model Hydration & Binding
    ****************************************************************************/
-  withComputed(({ systemSettings: _systemSettings }) => ({
+  withComputed(({ systemSettings }) => ({
     /**
      * Initial form model state hydrated with saved user preferences.
      */
     loadedState: computed<LoginModelState>(() => ({
       ...initialModelState,
-      site: _systemSettings.site(),
-      rememberSite: _systemSettings.rememberSite(),
-      username: _systemSettings.username(),
-      rememberUsername: _systemSettings.rememberUsername(),
+      site: systemSettings.site(),
+      rememberSite: systemSettings.rememberSite(),
+      username: systemSettings.username(),
+      rememberUsername: systemSettings.rememberUsername(),
     })),
   })),
 
@@ -112,7 +111,7 @@ export const LoginStore = signalStore(
   /****************************************************************************
    * Derived State (Validation & Saved Candidates)
    ****************************************************************************/
-  withComputed(({ model, systemSettings: _systemSettings }) => {
+  withComputed(({ model, systemSettings }) => {
     const cleanSite = computed(() => cleanUrl(model().site.trim().toLowerCase()));
 
     return {
@@ -124,12 +123,12 @@ export const LoginStore = signalStore(
       /**
        * All persisted site URLs.
        */
-      savedSites: _systemSettings.sites,
+      savedSites: systemSettings.sites,
 
       /**
        * All persisted usernames.
        */
-      savedUsernames: _systemSettings.usernames,
+      savedUsernames: systemSettings.usernames,
     };
   }),
 
@@ -137,7 +136,7 @@ export const LoginStore = signalStore(
    * Store Operations
    ****************************************************************************/
   withMethods((store) => {
-    const { authService, sessionStore, systemSettings, tauriService } = store;
+    const { authService, sessionStore, systemSettings, platformService } = store;
 
     /**
      * Wraps an asynchronous request with loading state tracking, success handling,
@@ -263,16 +262,14 @@ export const LoginStore = signalStore(
       },
 
       /**
-       * Launches the Moodle SSO flow using the desktop (`umw`) or web (`env.scheme`) return scheme.
+       * Launches the Moodle SSO flow using the active platform's return URL scheme.
        */
       startSsoLogin(): void {
         const loginUrl = store.siteConfig()?.loginUrl;
         if (!loginUrl) return;
 
-        const scheme = tauriService.isTauri ? env.desktopScheme : env.pwaScheme;
-        const ssoLaunchUrl = `${loginUrl}&urlscheme=${encodeURIComponent(scheme)}`;
-
-        void tauriService.openExternalUrl(ssoLaunchUrl);
+        const scheme = encodeURIComponent(platformService.callbackScheme);
+        void platformService.openExternalUrl(`${loginUrl}&urlscheme=${scheme}`);
       },
 
       /**

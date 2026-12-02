@@ -19,5 +19,5 @@
   "desktopScheme" : "umw",
   "identifier" : "es.ubu.lsi.ubumonitorweb",
   "pwaScheme" : "web+umw",
-  "sidecarName" : "umw-api"
+  "sidecarName" : "ubumonitorweb-api"
 }

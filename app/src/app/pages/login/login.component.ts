@@ -31,12 +31,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { useSnack } from '@core/composables/snack';
 import { AppError } from '@core/interceptors/app-error';
 import { SiteConfig } from '@core/models/site-config';
-import { TauriService } from '@core/services/tauri.service';
+import { PlatformService } from '@core/platform';
 import { environment as env } from '@env/environment';
+import { AppearanceComponent } from '@shared/components/appearance.component';
 import { ExternalContentComponent } from '@shared/components/external-content.component';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import { PictureComponent } from '@shared/components/picture.component';
-import { StylingComponent } from '@shared/components/styling.component';
 import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
 import { cleanUrl, getURIParam } from '@shared/utils/string.util';
 import { url } from '@shared/validators/url.validator';
@@ -81,7 +81,7 @@ type CardHeaderContext = {
     MatIconModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
-    StylingComponent,
+    AppearanceComponent,
     ModalWindowComponent,
     PictureComponent,
     ExternalContentComponent,
@@ -97,7 +97,7 @@ export class LoginComponent {
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly tauri = inject(TauriService);
+  private readonly platformService = inject(PlatformService);
 
   protected readonly store = inject(LoginStore);
   protected readonly isDevMode = isDevMode;
@@ -144,8 +144,8 @@ export class LoginComponent {
       }
     });
 
-    // Listen for SSO return callbacks from both Web/PWA query params and Tauri deep-links
-    this.tauri
+    // Listen for SSO return callbacks from route query parameters and platform deep-links
+    this.platformService
       .ssoCallbackLinks$(this.route.queryParams)
       .pipe(takeUntilDestroyed())
       .subscribe((link) => this.handleSsoCallbackLink(link));
@@ -212,7 +212,7 @@ export class LoginComponent {
   protected onRedirectToLogout(): void {
     const logoutUrl = this.store.siteConfig()?.logoutUrl;
     if (logoutUrl) {
-      void this.tauri.openExternalUrl(logoutUrl);
+      void this.platformService.openExternalUrl(logoutUrl);
     }
   }
 
@@ -334,7 +334,7 @@ export class LoginComponent {
   /**
    * Processes an incoming SSO callback URL containing the authentication token.
    *
-   * @param link Callback URL received from query parameters or a Tauri deep link.
+   * @param link Callback URL received from query parameters or a platform deep link.
    */
   private handleSsoCallbackLink(link: string): void {
     const token = getURIParam(link, 'token');

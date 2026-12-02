@@ -45,6 +45,25 @@ export class CourseService {
   }
 
   /**
+   * Evicts all cached courses and datasets for the current user on the backend.
+   *
+   * @returns Observable completing once the backend cache has been evicted.
+   */
+  refreshCourses(): Observable<void> {
+    return this.http.post<void>(`${env.endpoints.courses}/refresh`, null);
+  }
+
+  /**
+   * Evicts all cached datasets for a specific course on the backend.
+   *
+   * @param id Course identifier.
+   * @returns Observable completing once the course cache has been evicted.
+   */
+  refreshCourse(id: number): Observable<void> {
+    return this.http.post<void>(`${env.endpoints.courses}/${id}/refresh`, null);
+  }
+
+  /**
    * Retrieves participants enrolled in a course.
    *
    * @param id Course identifier.

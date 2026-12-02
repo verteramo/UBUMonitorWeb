@@ -5,19 +5,12 @@
  */
 
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import {
-  ApplicationConfig,
-  isDevMode,
-  LOCALE_ID,
-  provideBrowserGlobalErrorListeners,
-} from '@angular/core';
+import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withHashLocation } from '@angular/router';
-import { provideServiceWorker } from '@angular/service-worker';
 import { authInterceptor } from '@core/interceptors/auth.interceptor';
 import { errorInterceptor } from '@core/interceptors/error.interceptor';
-import { localeInterceptor } from '@core/interceptors/locale.interceptor';
-import { tauriInterceptor } from '@core/interceptors/tauri.interceptor';
-import { isTauri } from '@tauri-apps/api/core';
+import { platform } from '@core/platform';
+import { localeInterceptor, provideSettings } from '@core/settings';
 import { provideEchartsCore } from 'ngx-echarts';
 import { routes } from './app.routes';
 
@@ -29,19 +22,18 @@ import { routes } from './app.routes';
  */
 export const appConfig: ApplicationConfig = {
   providers: [
+    platform.asEnvironmentProviders(),
+    provideSettings(),
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withHashLocation()),
     provideHttpClient(
-      withInterceptors([tauriInterceptor, localeInterceptor, authInterceptor, errorInterceptor]),
+      withInterceptors([
+        ...platform.interceptors,
+        localeInterceptor,
+        authInterceptor,
+        errorInterceptor,
+      ]),
     ),
-    provideServiceWorker('ngsw-worker.js', {
-      enabled: !isDevMode() && !isTauri(),
-      registrationStrategy: 'registerWhenStable:30000',
-    }),
     provideEchartsCore({ echarts: () => import('echarts') }),
-    {
-      provide: LOCALE_ID,
-      useFactory: () => (document.documentElement.lang === 'es' ? 'es' : 'en'),
-    },
   ],
 };

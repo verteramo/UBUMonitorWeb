@@ -4,25 +4,17 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+import { HttpInterceptorFn } from '@angular/common/http';
+import { inject, LOCALE_ID } from '@angular/core';
 import { clearTranslations, loadTranslations } from '@angular/localize';
-import esMessages from '../../../locale/messages.es.json';
-
-/*********************************************************************
- * Types & Constants
- ********************************************************************/
-
-/** Supported application UI locales. */
-export type AppLocale = 'en' | 'es';
+import esMessages from '@locale/messages.es.json';
+import { AppLocale } from './settings.model';
 
 const LOCALE_STORAGE_KEY = 'ubumonitor.locale';
 
-/*********************************************************************
- * Helpers
- ********************************************************************/
-
 /**
- * Persists the locale, loads or clears runtime `@angular/localize` translations,
- * and updates the document language attribute.
+ * Persists the locale in `localStorage`, loads or clears runtime `@angular/localize`
+ * translations, and updates `<html lang="...">`.
  *
  * @param locale Target application locale.
  */
@@ -50,3 +42,17 @@ export function initLocaleFromStorage(): AppLocale {
   applyRuntimeTranslations(locale);
   return locale;
 }
+
+/**
+ * Returns the active {@link AppLocale} derived from `<html lang>`.
+ */
+export function resolveDocumentLocale(): AppLocale {
+  return document.documentElement.lang === 'es' ? 'es' : 'en';
+}
+
+/**
+ * HTTP interceptor that attaches the active {@link LOCALE_ID} as the `Accept-Language`
+ * header on every outgoing request.
+ */
+export const localeInterceptor: HttpInterceptorFn = (req, next) =>
+  next(req.clone({ setHeaders: { 'Accept-Language': inject(LOCALE_ID) } }));

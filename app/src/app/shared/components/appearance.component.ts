@@ -10,14 +10,18 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
-import { AppLocale } from '@core/services/locale.service';
-import { LocaleOptions, PaletteOptions, Theme } from '@core/stores/features/styling.feature';
-import { StorageStore } from '@core/stores/storage.store';
-import { Palette } from '@shared/utils/styling.util';
+import {
+  AppLocale,
+  LocaleOptions,
+  Palette,
+  PaletteOptions,
+  SettingsStore,
+  Theme,
+} from '@core/settings';
 
 /**
- * Combined component to switch UI language, toggle application visual theme,
- * and select color palette through the active preferences store.
+ * Compact toolbar control to switch UI language, toggle application visual theme,
+ * and select color palette through {@link SettingsStore}.
  */
 @Component({
   selector: 'app-appearance-toggle',
@@ -43,8 +47,6 @@ import { Palette } from '@shared/utils/styling.util';
     }
   `,
   template: `
-    @let activePrefs = storageStore.activeStore();
-
     <!-- Language selector -->
     <button
       #languageTrigger="matMenuTrigger"
@@ -68,15 +70,15 @@ import { Palette } from '@shared/utils/styling.util';
         <button
           mat-menu-item
           role="menuitemradio"
-          [attr.aria-checked]="activePrefs.locale() === option.id"
-          [class.active-menu-item]="activePrefs.locale() === option.id"
+          [attr.aria-checked]="settings.locale() === option.id"
+          [class.active-menu-item]="settings.locale() === option.id"
           (click)="onSelectLocale(option.id)"
         >
           <span class="app-menu-item-row">
             <span class="app-menu-item-left">
               <span class="palette-label">{{ option.label }}</span>
             </span>
-            @if (activePrefs.locale() === option.id) {
+            @if (settings.locale() === option.id) {
               <mat-icon class="app-menu-check" aria-hidden="true">check</mat-icon>
             }
           </span>
@@ -107,8 +109,8 @@ import { Palette } from '@shared/utils/styling.util';
         <button
           mat-menu-item
           role="menuitemradio"
-          [attr.aria-checked]="activePrefs.palette() === option.id"
-          [class.active-menu-item]="activePrefs.palette() === option.id"
+          [attr.aria-checked]="settings.palette() === option.id"
+          [class.active-menu-item]="settings.palette() === option.id"
           (click)="onSelectPalette(option.id)"
         >
           <span class="app-menu-item-row">
@@ -120,7 +122,7 @@ import { Palette } from '@shared/utils/styling.util';
               ></span>
               <span class="palette-label">{{ option.label }}</span>
             </span>
-            @if (activePrefs.palette() === option.id) {
+            @if (settings.palette() === option.id) {
               <mat-icon class="app-menu-check" aria-hidden="true">check</mat-icon>
             }
           </span>
@@ -137,13 +139,13 @@ import { Palette } from '@shared/utils/styling.util';
       [matTooltip]="nextThemeLabel()"
       [attr.aria-label]="nextThemeLabel()"
     >
-      <mat-icon aria-hidden="true">{{ themeIcons[activePrefs.theme()] }}</mat-icon>
+      <mat-icon aria-hidden="true">{{ themeIcons[settings.theme()] }}</mat-icon>
     </button>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class StylingComponent {
-  protected readonly storageStore = inject(StorageStore);
+export class AppearanceComponent {
+  protected readonly settings = inject(SettingsStore);
   protected readonly localeOptions = LocaleOptions;
   protected readonly paletteOptions = PaletteOptions;
 
@@ -157,7 +159,7 @@ export class StylingComponent {
    * Localized accessible label and tooltip describing the next theme in the cycle.
    */
   protected readonly nextThemeLabel = computed(() => {
-    switch (this.storageStore.activeStore().nextTheme()) {
+    switch (this.settings.nextTheme()) {
       case 'light':
         return $localize`Switch to light mode`;
       case 'dark':
@@ -173,7 +175,7 @@ export class StylingComponent {
    * @param locale Selected UI locale identifier.
    */
   protected onSelectLocale(locale: AppLocale): void {
-    this.storageStore.activeStore().setLocale(locale);
+    this.settings.setLocale(locale);
   }
 
   /**
@@ -182,7 +184,7 @@ export class StylingComponent {
    * @param tooltip Reference to the button's Material tooltip directive.
    */
   protected onToggleTheme(tooltip: MatTooltip): void {
-    this.storageStore.activeStore().toggleTheme();
+    this.settings.toggleTheme();
     queueMicrotask(() => tooltip.show(0));
   }
 
@@ -192,6 +194,6 @@ export class StylingComponent {
    * @param paletteId Selected color palette identifier.
    */
   protected onSelectPalette(paletteId: Palette): void {
-    this.storageStore.activeStore().setPalette(paletteId);
+    this.settings.setPalette(paletteId);
   }
 }

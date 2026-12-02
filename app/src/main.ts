@@ -9,7 +9,7 @@
 import { registerLocaleData } from '@angular/common';
 import localeEs from '@angular/common/locales/es';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { initLocaleFromStorage } from '@core/services/locale.service';
+import { initLocaleFromStorage } from '@core/settings';
 
 registerLocaleData(localeEs, 'es');
 initLocaleFromStorage();

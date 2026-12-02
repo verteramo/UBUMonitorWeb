@@ -7,7 +7,7 @@
 /**
  * Identifiers for all configurable keyboard shortcut actions.
  */
-export type ShortcutAction = 'toggleSidenav' | 'openPreferences';
+export type ShortcutAction = 'toggleSidenav' | 'openSettings';
 
 /**
  * Key combination definition for keyboard shortcut.
@@ -31,7 +31,7 @@ export type ShortcutConfig = {
 export type ShortcutsState = Record<ShortcutAction, ShortcutConfig>;
 
 /**
- * Metadata descriptor for displaying keyboard shortcut in UI and preferences.
+ * Metadata descriptor for displaying keyboard shortcut in UI and settings.
  */
 export type ShortcutDescriptor = {
   id: ShortcutAction;
@@ -49,9 +49,9 @@ export const SHORTCUT_DESCRIPTORS: readonly ShortcutDescriptor[] = [
     description: $localize`Show or hide the navigation sidebar`,
   },
   {
-    id: 'openPreferences',
-    label: $localize`Open preferences`,
-    description: $localize`Open the preferences dialog`,
+    id: 'openSettings',
+    label: $localize`Open settings`,
+    description: $localize`Open the settings dialog`,
   },
 ];
 
@@ -60,7 +60,7 @@ export const SHORTCUT_DESCRIPTORS: readonly ShortcutDescriptor[] = [
  */
 export const DEFAULT_SHORTCUTS: ShortcutsState = {
   toggleSidenav: { key: 'b', ctrlKey: true },
-  openPreferences: { key: ',', ctrlKey: true },
+  openSettings: { key: ',', ctrlKey: true },
 };
 
 /**
