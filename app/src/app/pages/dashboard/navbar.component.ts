@@ -12,8 +12,8 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { User } from '@core/models/user';
+import { AppearanceComponent } from '@shared/components/appearance.component';
 import { AvatarComponent } from '@shared/components/avatar.component';
-import { StylingComponent } from '@shared/components/styling.component';
 
 /**
  * Dashboard navigation bar component built with a standard Angular Material toolbar.
@@ -27,7 +27,7 @@ import { StylingComponent } from '@shared/components/styling.component';
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
-    StylingComponent,
+    AppearanceComponent,
     AvatarComponent,
   ],
   host: {
@@ -91,8 +91,8 @@ import { StylingComponent } from '@shared/components/styling.component';
           <mat-icon aria-hidden="true">save</mat-icon> Save
         </button>
 
-        <button matButton type="button" (click)="onOpenPreferences()" i18n>
-          <mat-icon aria-hidden="true">tune</mat-icon> Preferences
+        <button matButton type="button" (click)="onOpenSettings()" i18n>
+          <mat-icon aria-hidden="true">settings</mat-icon> Settings
         </button>
 
         <span class="app-bar-divider" aria-hidden="true"></span>
@@ -143,8 +143,8 @@ export class NavbarComponent {
   /** Sidebar toggle event. */
   readonly toggleSidebar = output<void>();
 
-  /** Open user preferences event. */
-  readonly openPreferences = output<void>();
+  /** Open user settings event. */
+  readonly openSettings = output<void>();
 
   /** Save current state event. */
   readonly save = output<void>();
@@ -152,40 +152,23 @@ export class NavbarComponent {
   protected readonly openSidebarLabel = $localize`Open sidebar`;
   protected readonly closeSidebarLabel = $localize`Close sidebar`;
 
-  /**
-   * Emits the sidebar toggle event and refreshes the tooltip label if needed.
-   *
-   * @param tooltip Reference to the sidebar toggle button's Material tooltip directive.
-   */
   protected onToggleSidebar(tooltip: MatTooltip): void {
     this.toggleSidebar.emit();
     queueMicrotask(() => tooltip.show(0));
   }
 
-  /**
-   * Emits the save state event.
-   */
   protected onSave(): void {
     this.save.emit();
   }
 
-  /**
-   * Emits the open preferences event.
-   */
-  protected onOpenPreferences(): void {
-    this.openPreferences.emit();
+  protected onOpenSettings(): void {
+    this.openSettings.emit();
   }
 
-  /**
-   * Emits the change course event.
-   */
   protected onChangeCourse(): void {
     this.changeCourse.emit();
   }
 
-  /**
-   * Emits the logout event.
-   */
   protected onLogout(): void {
     this.logout.emit();
   }

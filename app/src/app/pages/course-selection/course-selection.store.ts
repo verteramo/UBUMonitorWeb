@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { computed, effect, inject, linkedSignal, untracked } from '@angular/core';
+import { computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Course } from '@core/models/course';
 import { CourseService } from '@core/services/course.service';
@@ -19,6 +19,7 @@ import {
   withState,
 } from '@ngrx/signals';
 import { dateToBoundaryMs, secondsToMs } from '@shared/utils/date.util';
+import { catchError, finalize, of } from 'rxjs';
 
 /*********************************************************************
  * Domain Types & Constants
@@ -198,10 +199,13 @@ const matchesDateRange = (
 export const CourseSelectionStore = signalStore(
   withState<CourseSelectionPersistedState>(initialPersistedState),
   withStorage(sessionStorage, STORAGE_KEY, { clearOnDestroy: true }),
-  withProps((store, courseService = inject(CourseService)) => {
+  withProps((store) => {
+    const courseService = inject(CourseService);
+    const isEvicting = signal(false);
+
     const courses = rxResource({
       defaultValue: [],
-      stream: () => courseService.getCourses(),
+      stream: () => courseService.getCourses().pipe(catchError(() => of([]))),
     });
 
     const model = linkedSignal<CourseSelectionModel>(() => ({
@@ -213,11 +217,16 @@ export const CourseSelectionStore = signalStore(
     }));
 
     return {
+      courseService,
+      isEvicting,
       courses,
       model,
     };
   }),
   withComputed((store) => {
+    /** Whether enrolled courses are currently loading or evicting remote cache. */
+    const isLoading = computed(() => store.isEvicting() || store.courses.isLoading());
+
     /** Precomputed temporal status map indexed by course ID. */
     const courseStatuses = computed<ReadonlyMap<number, CourseStatus>>(() => {
       const nowMs = Date.now();
@@ -305,6 +314,7 @@ export const CourseSelectionStore = signalStore(
     });
 
     return {
+      isLoading,
       courseStatuses,
       dateBounds,
       filteredCourses,
@@ -377,10 +387,25 @@ export const CourseSelectionStore = signalStore(
     },
 
     /**
-     * Reloads the enrolled courses resource from the backend.
+     * Evicts all cached courses and datasets for the current user on the backend
+     * and reloads the enrolled courses list from Moodle.
      */
     refresh(): void {
-      store.courses.reload();
+      if (store.isLoading()) return;
+
+      store.isEvicting.set(true);
+      store.courseService
+        .refreshCourses()
+        .pipe(
+          finalize(() => {
+            store.isEvicting.set(false);
+          }),
+        )
+        .subscribe({
+          next: () => {
+            store.courses.reload();
+          },
+        });
     },
   })),
   withHooks((store) => ({

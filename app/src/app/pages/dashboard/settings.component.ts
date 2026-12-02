@@ -10,14 +10,15 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { AppLocale } from '@core/services/locale.service';
 import {
+  AppLocale,
   LocaleOptions,
   Palette,
   PaletteOptions,
+  SettingsStore,
   Theme,
-} from '@core/stores/features/styling.feature';
-import { UserStorageStore } from '@core/stores/user-storage.store';
+} from '@core/settings';
+import { UserSettingsStore } from '@core/stores/user-settings.store';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import {
   DEFAULT_SHORTCUTS,
@@ -28,11 +29,10 @@ import {
 } from '@shared/utils/shortcut.util';
 
 /**
- * Application preferences dialog for configuring theme, color palette, display language, and shortcuts.
+ * Application settings dialog for configuring theme, color palette, display language, and shortcuts.
  */
 @Component({
-  selector: 'app-preferences',
-  standalone: true,
+  selector: 'app-settings',
   imports: [
     ModalWindowComponent,
     MatFormFieldModule,
@@ -42,12 +42,12 @@ import {
     MatTooltipModule,
   ],
   styles: `
-    .prefs-grid {
+    .settings-grid {
       columns: 2 380px;
       column-gap: 20px;
     }
 
-    .preferences-section {
+    .settings-section {
       display: flex;
       flex-direction: column;
       break-inside: avoid;
@@ -192,9 +192,9 @@ import {
     }
   `,
   template: `
-    <app-modal-window i18n-title title="Preferences" icon="tune">
-      <div class="prefs-grid">
-        <section class="preferences-section">
+    <app-modal-window i18n-title title="Settings" icon="settings">
+      <div class="settings-grid">
+        <section class="settings-section">
           <h3 class="app-section-label" i18n>Appearance</h3>
 
           <div class="app-card fields-group">
@@ -205,7 +205,7 @@ import {
             >
               <mat-label i18n>Theme</mat-label>
               <mat-select
-                [value]="userStorageStore.theme()"
+                [value]="settings.theme()"
                 (selectionChange)="onThemeChange($event.value)"
               >
                 <mat-option value="system" i18n>System</mat-option>
@@ -221,7 +221,7 @@ import {
             >
               <mat-label i18n>Palette</mat-label>
               <mat-select
-                [value]="userStorageStore.palette()"
+                [value]="settings.palette()"
                 (selectionChange)="onPaletteChange($event.value)"
               >
                 @for (palette of palettes; track palette.id) {
@@ -237,7 +237,7 @@ import {
             >
               <mat-label i18n>Language</mat-label>
               <mat-select
-                [value]="userStorageStore.locale()"
+                [value]="settings.locale()"
                 (selectionChange)="onLanguageChange($event.value)"
               >
                 @for (option of locales; track option.id) {
@@ -248,7 +248,7 @@ import {
           </div>
         </section>
 
-        <section class="preferences-section">
+        <section class="settings-section">
           <h3 class="app-section-label" i18n>Shortcuts</h3>
 
           <div class="app-card shortcuts-list">
@@ -306,9 +306,9 @@ import {
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PreferencesComponent {
-  /** Store managing persistent user appearance, locale, and shortcuts preferences. */
-  readonly userStorageStore = inject(UserStorageStore);
+export class SettingsDialogComponent {
+  protected readonly settings = inject(SettingsStore);
+  private readonly userSettings = inject(UserSettingsStore);
 
   /** Available application color palette definitions. */
   protected readonly palettes = PaletteOptions;
@@ -327,7 +327,7 @@ export class PreferencesComponent {
   protected readonly clickToChangeMsg = $localize`Click to change shortcut`;
 
   protected getShortcutDisplay(action: ShortcutAction): string {
-    const config = this.userStorageStore.shortcuts()?.[action] ?? DEFAULT_SHORTCUTS[action];
+    const config = this.userSettings.shortcuts()?.[action] ?? DEFAULT_SHORTCUTS[action];
     return formatShortcut(config);
   }
 
@@ -340,7 +340,6 @@ export class PreferencesComponent {
       return;
     }
 
-    // Ignore standalone modifier presses
     if (['Control', 'Shift', 'Alt', 'Meta'].includes(event.key)) {
       return;
     }
@@ -348,7 +347,6 @@ export class PreferencesComponent {
     event.preventDefault();
     event.stopPropagation();
 
-    // Escape cancels recording without remapping
     if (event.key === 'Escape') {
       this.recordingAction.set(null);
       return;
@@ -361,46 +359,31 @@ export class PreferencesComponent {
       shiftKey: event.shiftKey,
     };
 
-    this.userStorageStore.setShortcut(action, newConfig);
+    this.userSettings.setShortcut(action, newConfig);
     this.recordingAction.set(null);
   }
 
   protected onResetSingleShortcut(action: ShortcutAction): void {
-    this.userStorageStore.setShortcut(action, DEFAULT_SHORTCUTS[action]);
+    this.userSettings.setShortcut(action, DEFAULT_SHORTCUTS[action]);
     if (this.recordingAction() === action) {
       this.recordingAction.set(null);
     }
   }
 
   protected onResetAllShortcuts(): void {
-    this.userStorageStore.resetShortcuts();
+    this.userSettings.resetShortcuts();
     this.recordingAction.set(null);
   }
 
-  /**
-   * Updates the selected application visual theme.
-   *
-   * @param theme Theme identifier ('system', 'light', 'dark').
-   */
   protected onThemeChange(theme: Theme): void {
-    this.userStorageStore.setTheme(theme);
+    this.settings.setTheme(theme);
   }
 
-  /**
-   * Updates the selected application color palette.
-   *
-   * @param palette Palette identifier.
-   */
   protected onPaletteChange(palette: Palette): void {
-    this.userStorageStore.setPalette(palette);
+    this.settings.setPalette(palette);
   }
 
-  /**
-   * Updates the selected application display language.
-   *
-   * @param locale Locale code ('en', 'es').
-   */
   protected onLanguageChange(locale: AppLocale): void {
-    this.userStorageStore.setLocale(locale);
+    this.settings.setLocale(locale);
   }
 }

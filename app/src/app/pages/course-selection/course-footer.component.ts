@@ -151,13 +151,11 @@ import { CourseSelectionStore } from './course-selection.store';
           mat-flat-button
           color="primary"
           type="submit"
-          [disabled]="!store.canProceed() || store.courses.isLoading()"
+          [disabled]="!store.canProceed() || store.isLoading()"
         >
           <span class="btn-inner">
-            <span class="btn-label" [class.is-loading]="store.courses.isLoading()" i18n>
-              Select
-            </span>
-            @if (store.courses.isLoading()) {
+            <span class="btn-label" [class.is-loading]="store.isLoading()" i18n>Select</span>
+            @if (store.isLoading()) {
               <mat-progress-spinner class="btn-spinner" diameter="18" mode="indeterminate" />
             }
           </span>

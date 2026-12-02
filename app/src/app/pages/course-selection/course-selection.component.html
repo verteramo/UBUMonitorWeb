@@ -20,7 +20,7 @@
       <button
         matIconButton
         type="button"
-        [disabled]="store.courses.isLoading()"
+        [disabled]="store.isLoading()"
         (click)="onRefresh()"
         matTooltip="Refresh"
         i18n-matTooltip
@@ -61,7 +61,7 @@
     <main>
       <app-course-filterbar />
 
-      @let isLoading = store.courses.isLoading();
+      @let isLoading = store.isLoading();
       @let isEmpty = !isLoading && store.filteredCourses().length === 0;
       <!-- Sortable courses table with sticky header, row recycling, and expandable details -->
       <div class="table-container" [class.is-empty]="isLoading || isEmpty" tabindex="0">

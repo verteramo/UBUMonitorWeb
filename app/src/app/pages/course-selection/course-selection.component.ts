@@ -23,10 +23,10 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { Course } from '@core/models/course';
 import { SessionStore } from '@core/stores/session.store';
+import { AppearanceComponent } from '@shared/components/appearance.component';
 import { AvatarComponent } from '@shared/components/avatar.component';
 import { ExternalContentComponent } from '@shared/components/external-content.component';
 import { PictureComponent } from '@shared/components/picture.component';
-import { StylingComponent } from '@shared/components/styling.component';
 import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 import { CourseFilterbarComponent } from './course-filterbar.component';
 import { CourseFooterComponent } from './course-footer.component';
@@ -50,7 +50,7 @@ import { CourseSelectionStore, CourseStatus, getCourseStatus } from './course-se
     MatSortModule,
     MatTableModule,
     MatTooltipModule,
-    StylingComponent,
+    AppearanceComponent,
     AvatarComponent,
     PictureComponent,
     ExternalContentComponent,
@@ -119,17 +119,10 @@ export class CourseSelectionComponent {
     });
 
     effect(() => {
-      this.dataSource.data = this.store.courses.isLoading()
-        ? []
-        : [...this.store.filteredCourses()];
+      this.dataSource.data = this.store.isLoading() ? [] : [...this.store.filteredCourses()];
     });
   }
 
-  /**
-   * Announces table sort direction changes to assistive technologies.
-   *
-   * @param sortState Active column and direction reported by `MatSort`.
-   */
   protected onSortChange(sortState: Sort): void {
     const message = sortState.direction
       ? $localize`Sorted ${sortState.direction}ending`
@@ -137,63 +130,30 @@ export class CourseSelectionComponent {
     void this.liveAnnouncer.announce(message);
   }
 
-  /**
-   * Resolves the temporal lifecycle status of a course.
-   *
-   * @param course Course entity to evaluate.
-   * @returns Computed {@link CourseStatus} (`'past'`, `'current'`, or `'future'`).
-   */
   protected getStatus(course: Course): CourseStatus {
     return this.store.courseStatuses().get(course.id) ?? getCourseStatus(course, Date.now());
   }
 
-  /**
-   * Checks whether a course detail row is currently expanded.
-   *
-   * @param course Course entity to check.
-   * @returns `true` if expanded; otherwise `false`.
-   */
   protected isExpanded(course: Course): boolean {
     return this.expandedCourseId() === course.id;
   }
 
-  /**
-   * Toggles the expandable detail row for a course.
-   *
-   * @param course Course entity to expand or collapse.
-   */
   protected onToggleExpand(course: Course): void {
     this.expandedCourseId.update((current) => (current === course.id ? null : course.id));
   }
 
-  /**
-   * Selects a course by its identifier.
-   *
-   * @param courseId Target course identifier.
-   */
   protected onSelectCourse(courseId: number): void {
     this.store.setCourseId(courseId);
   }
 
-  /**
-   * Reloads the enrolled courses list.
-   */
   protected onRefresh(): void {
     this.store.refresh();
   }
 
-  /**
-   * Logs out the current user session.
-   */
   protected onLogout(): void {
     this.session.logout();
   }
 
-  /**
-   * Confirms the selected course and navigates to the dashboard view.
-   *
-   * @param event Form submit event.
-   */
   protected onSubmit(event: Event): void {
     event.preventDefault();
     const course = this.store.selectedCourse();

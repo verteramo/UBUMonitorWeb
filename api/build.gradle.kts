@@ -46,6 +46,9 @@ dependencies {
 
   implementation(libs.h2)
 
+  implementation(libs.spring.boot.starter.cache)
+  implementation(libs.caffeine)
+
   implementation(libs.commonmark)
   implementation(libs.commonmark.ext.gfm.tables)
   implementation(libs.commonmark.ext.autolink)

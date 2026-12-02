@@ -4,14 +4,12 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { DOCUMENT } from '@angular/common';
-import { DestroyRef, computed, inject } from '@angular/core';
-import { StorageStore } from '@core/stores/storage.store';
+import { computed, inject } from '@angular/core';
+import { SettingsStore } from '@core/settings';
 import {
   patchState,
   signalStore,
   withComputed,
-  withHooks,
   withMethods,
   withProps,
   withState,
@@ -29,22 +27,20 @@ import {
  * Types & Constants
  ********************************************************************/
 
-/* Toggleable boolean display options available in chart controls. */
+/** Toggleable boolean display options available in chart controls. */
 export type ToggleableDisplayOptionKey =
   'showLegend' | 'showAxisTitles' | 'showDataLabels' | 'showGridLines';
 
-/* Customizable color keys within ChartDisplayOptions. */
+/** Customizable color keys within ChartDisplayOptions. */
 export type CustomColorKey = 'primaryColor' | 'secondaryColor';
 
-/* Internal state shape for ChartCanvasStore. */
+/** Internal state shape for ChartCanvasStore. */
 type ChartCanvasState = {
   displayOptions: ChartDisplayOptions;
-  prefersDarkScheme: boolean;
 };
 
 const INITIAL_CHART_CANVAS_STATE: ChartCanvasState = {
   displayOptions: { ...DEFAULT_CHART_DISPLAY_OPTIONS },
-  prefersDarkScheme: false,
 };
 
 /*********************************************************************
@@ -57,23 +53,12 @@ const INITIAL_CHART_CANVAS_STATE: ChartCanvasState = {
 export const ChartCanvasStore = signalStore(
   withState<ChartCanvasState>(INITIAL_CHART_CANVAS_STATE),
   withProps(() => ({
-    document: inject(DOCUMENT),
-    storageStore: inject(StorageStore),
-    destroyRef: inject(DestroyRef),
+    settings: inject(SettingsStore),
   })),
-  withComputed(({ prefersDarkScheme, storageStore }) => {
-    const isDarkTheme = computed<boolean>(() => {
-      const theme = storageStore.activeStore().theme();
-      return theme === 'dark' || (theme === 'system' && prefersDarkScheme());
-    });
-
-    const activeTheme = computed<ThemeOption>(() => buildEChartsTheme(isDarkTheme()));
-
-    return {
-      isDarkTheme,
-      activeTheme,
-    };
-  }),
+  withComputed(({ settings }) => ({
+    isDarkTheme: settings.isDarkTheme,
+    activeTheme: computed<ThemeOption>(() => buildEChartsTheme(settings.isDarkTheme())),
+  })),
   withMethods((store) => ({
     /**
      * Replaces the full chart display configuration with a cloned object.
@@ -150,20 +135,4 @@ export const ChartCanvasStore = signalStore(
       });
     },
   })),
-  withHooks({
-    onInit(store) {
-      const mediaQuery = store.document.defaultView?.matchMedia?.('(prefers-color-scheme: dark)');
-      if (!mediaQuery) {
-        return;
-      }
-
-      patchState(store, { prefersDarkScheme: mediaQuery.matches });
-      const onChange = (event: MediaQueryListEvent): void => {
-        patchState(store, { prefersDarkScheme: event.matches });
-      };
-
-      mediaQuery.addEventListener('change', onChange);
-      store.destroyRef.onDestroy(() => mediaQuery.removeEventListener('change', onChange));
-    },
-  }),
 );

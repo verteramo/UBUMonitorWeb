@@ -6,6 +6,7 @@
 
 package es.ubu.lsi.ubumonitorweb.core.security
 
+import es.ubu.lsi.ubumonitorweb.core.cache.DatasetCacheService
 import es.ubu.lsi.ubumonitorweb.core.locale.I18nService
 import es.ubu.lsi.ubumonitorweb.core.locale.Message
 import es.ubu.lsi.ubumonitorweb.domain.SiteConfig
@@ -27,13 +28,16 @@ import org.springframework.web.server.ResponseStatusException
 /**
  * REST controller for managing user authentication lifecycles and HTTP sessions.
  *
+ * @param i18n internationalization service used to format error messages.
  * @param authService service for managing user authentication and Moodle session lifecycles.
  * @param siteService service for discovering Moodle site configurations and SSO passports.
  * @param securityContextService service for creating and destroying HTTP security contexts.
+ * @param datasetCacheService service for evicting cached user datasets on logout.
  *
  * @see AuthService
  * @see SiteService
  * @see SecurityContextService
+ * @see DatasetCacheService
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -42,6 +46,7 @@ class AuthController(
   private val authService: AuthService,
   private val siteService: SiteService,
   private val securityContextService: SecurityContextService,
+  private val datasetCacheService: DatasetCacheService,
 ) {
   /**
    * Request payload for standard username and password authentication.
@@ -111,11 +116,10 @@ class AuthController(
     @RequestBody ssoToken: SsoTokenLoginRequest,
   ): User {
     val passport =
-      siteService.passport
-        ?: throw ResponseStatusException(
-          HttpStatus.BAD_REQUEST,
-          i18n(Message.ERROR_AUTH_PASSPORT_MISSING),
-        )
+      siteService.passport ?: throw ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        i18n(Message.ERROR_AUTH_PASSPORT_MISSING),
+      )
 
     request.setAttribute("Site", passport.url)
 
@@ -137,20 +141,24 @@ class AuthController(
   }
 
   /**
-   * Clears the local cookie store and invalidates the current HTTP security context.
+   * Evicts cached user datasets, clears the local cookie store, and invalidates the current
+   * HTTP security context.
    *
-   * @param authentication current authentication token.
+   * @param authentication current authentication token, or `null` if already anonymous.
    * @param request incoming HTTP servlet request.
    * @param response HTTP servlet response used to propagate cookie invalidation.
    */
   @GetMapping("/logout")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   fun logout(
-    authentication: Authentication,
+    authentication: Authentication?,
     request: HttpServletRequest,
     response: HttpServletResponse,
   ) {
+    (authentication?.principal as? User)?.let { datasetCacheService.evictUser(it) }
     authService.logout()
-    securityContextService.destroy(authentication, request, response)
+    if (authentication != null) {
+      securityContextService.destroy(authentication, request, response)
+    }
   }
 }

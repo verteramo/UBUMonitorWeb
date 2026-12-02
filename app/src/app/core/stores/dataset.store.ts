@@ -4,16 +4,23 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { computed, inject } from '@angular/core';
+import { computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { IndexedLogRecord, LogRecord } from '@core/models/log-record';
 import { Module } from '@core/models/module';
 import { Participant } from '@core/models/participant';
 import { Section } from '@core/models/section';
 import { CourseService } from '@core/services/course.service';
-import { signalStore, withComputed, withMethods, withProps } from '@ngrx/signals';
+import {
+  patchState,
+  signalStore,
+  withComputed,
+  withMethods,
+  withProps,
+  withState,
+} from '@ngrx/signals';
 import { fnv1aHash } from '@shared/utils/string.util';
-import { forkJoin } from 'rxjs';
+import { catchError, finalize, forkJoin, of, tap } from 'rxjs';
 import { SessionStore } from './session.store';
 
 /**
@@ -52,17 +59,27 @@ const initialState: DatasetState = {
 };
 
 /**
- * Root signal store holding the active course dataset, $O(1)$ entity maps,
- * and derived domain indices.
+ * Root signal store holding the active course dataset in memory (without client storage
+ * persistence), $O(1)$ entity maps, derived domain indices, and backend cache synchronization.
  */
 export const DatasetStore = signalStore(
   { providedIn: 'root' },
 
-  withProps(() => {
+  withState({
+    /** Unix timestamp (in seconds) of the most recent successful dataset synchronization. */
+    lastUpdatedAt: Math.floor(Date.now() / 1000),
+  }),
+
+  withProps((store) => {
     const sessionStore = inject(SessionStore);
     const courseService = inject(CourseService);
+    const isRefreshing = signal(false);
 
     return {
+      sessionStore,
+      courseService,
+      isRefreshing,
+
       /**
        * Reactive resource loading participants, sections, and log records in parallel
        * whenever `sessionStore.currentCourse` changes.
@@ -76,14 +93,19 @@ export const DatasetStore = signalStore(
             participants: courseService.getParticipants(course.id),
             sections: courseService.getSections(course.id),
             logRecords: courseService.getLogRecords(course.id),
-          }),
+          }).pipe(
+            tap(() => {
+              patchState(store, { lastUpdatedAt: Math.floor(Date.now() / 1000) });
+            }),
+            catchError(() => of(initialState)),
+          ),
       }),
     };
   }),
 
-  withComputed(({ data }) => {
-    /** Whether the course dataset resource is currently loading. */
-    const isLoading = computed(() => data.isLoading());
+  withComputed(({ data, isRefreshing }) => {
+    /** Whether the course dataset is currently loading or evicting remote cache. */
+    const isLoading = computed(() => isRefreshing() || data.isLoading());
 
     /** Single-pass indexing of participants, unique roles, and unique groups. */
     const participantIndex = computed<{
@@ -216,12 +238,28 @@ export const DatasetStore = signalStore(
     };
   }),
 
-  withMethods(({ data }) => ({
+  withMethods(({ data, sessionStore, courseService, isRefreshing, isLoading }) => ({
     /**
-     * Reloads the course dataset from the backend.
+     * Evicts the backend in-memory cache for the active course and reloads fresh
+     * dataset resources from Moodle.
      */
     refresh(): void {
-      data.reload();
+      const course = sessionStore.currentCourse();
+      if (!course || isLoading()) return;
+
+      isRefreshing.set(true);
+      courseService
+        .refreshCourse(course.id)
+        .pipe(
+          finalize(() => {
+            isRefreshing.set(false);
+          }),
+        )
+        .subscribe({
+          next: () => {
+            data.reload();
+          },
+        });
     },
   })),
 );

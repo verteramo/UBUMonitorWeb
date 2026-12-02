@@ -6,6 +6,7 @@
 
 package es.ubu.lsi.ubumonitorweb.feature.course
 
+import es.ubu.lsi.ubumonitorweb.core.cache.CacheRegion
 import es.ubu.lsi.ubumonitorweb.core.system.MarkdownService
 import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.preformatted
 import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.resolveRelativeUrls
@@ -15,6 +16,7 @@ import es.ubu.lsi.ubumonitorweb.domain.Event
 import es.ubu.lsi.ubumonitorweb.domain.Grade
 import es.ubu.lsi.ubumonitorweb.domain.Participant
 import es.ubu.lsi.ubumonitorweb.domain.Section
+import es.ubu.lsi.ubumonitorweb.domain.User
 import es.ubu.lsi.ubumonitorweb.moodle.client.CoreCalendarClient
 import es.ubu.lsi.ubumonitorweb.moodle.client.CoreCompletionClient
 import es.ubu.lsi.ubumonitorweb.moodle.client.CoreCourseClient
@@ -22,22 +24,25 @@ import es.ubu.lsi.ubumonitorweb.moodle.client.CoreEnrolClient
 import es.ubu.lsi.ubumonitorweb.moodle.client.GradereportUserClient
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleCategory
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleCourse
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import org.springframework.web.service.registry.ImportHttpServices
 
 /**
- * Service for fetching and normalizing Moodle course data and related resources.
+ * Service for fetching, normalizing, and caching Moodle course data and related resources.
  *
- * Maintains an in-memory cache of resolved Moodle categories indexed by ID and name to enrich course
- * records without redundant web service requests.
+ * All cached entries are isolated per authenticated user via [User.uid] to prevent cross-user
+ * data leakage across concurrent sessions.
  *
  * @param coreEnrolClient HTTP client for enrollment and participant endpoints.
  * @param coreCourseClient HTTP client for core course and category endpoints.
  * @param coreCompletionClient HTTP client for activity completion endpoints.
  * @param coreCalendarClient HTTP client for calendar event endpoints.
  * @param gradereportUserClient HTTP client for user gradebook report endpoints.
+ * @param markdownService service for rendering Markdown course summaries to HTML.
  *
  * @see CourseController
+ * @see CacheRegion
  */
 @Service
 @ImportHttpServices(
@@ -61,7 +66,7 @@ class CourseService(
    * against [siteUrl] when applicable.
    *
    * @param siteUrl base URL of the Moodle site used to resolve relative links and media.
-   * @return normalized HTML summary string, or an empty string if the summary is blank.
+   * @return normalized HTML summary string, or `null` if the summary is blank.
    */
   private fun MoodleCourse.resolveSummary(siteUrl: String): String? =
     takeIf { summary.isNotBlank() }?.let {
@@ -104,25 +109,32 @@ class CourseService(
       url = "$siteUrl/course/view.php?id=$id",
     )
 
+  /**
+   * Fetches and indexes Moodle course categories referenced by [courses].
+   *
+   * @param courses list of raw Moodle course DTOs.
+   * @return map of category identifiers to [MoodleCategory] instances.
+   */
   private fun getCategories(courses: List<MoodleCourse>): Map<Int, MoodleCategory> =
     courses.mapNotNull { it.category }.distinct().takeIf { it.isNotEmpty() }?.joinToString(",")?.let { ids ->
       coreCourseClient.getCategories(listOf("ids" to ids)).associateBy { it.id }
     } ?: emptyMap()
 
   /**
-   * Retrieves all courses in which the specified user is enrolled, enriched with their category names.
+   * Retrieves all courses in which [user] is enrolled, enriched with their category names.
    *
-   * @param userId user identifier in Moodle
-   * @return list of enrolled courses with resolved category names
+   * @param user authenticated domain user.
+   * @return list of enrolled courses with resolved category names.
    */
-  fun getUserCourses(
-    userId: Int,
-    siteUrl: String,
-  ): List<Course> =
-    coreEnrolClient.getUsersCourses(userId).let { courses ->
+  @Cacheable(
+    cacheNames = [CacheRegion.Names.USER_COURSES],
+    key = "new es.ubu.lsi.ubumonitorweb.core.cache.UserScopeKey(#user.uid)",
+  )
+  fun getUserCourses(user: User): List<Course> =
+    coreEnrolClient.getUsersCourses(user.id).let { courses ->
       getCategories(courses).let { categories ->
         courses.map { course ->
-          course.toDomain(siteUrl, course.category?.let { categories[it] }?.name)
+          course.toDomain(user.siteUrl, course.category?.let { categories[it] }?.name)
         }
       }
     }
@@ -130,44 +142,81 @@ class CourseService(
   /**
    * Retrieves the participants enrolled in the specified course.
    *
+   * @param user authenticated domain user.
    * @param id Moodle course identifier.
    * @return list of normalized [Participant] instances.
    */
-  fun getParticipants(id: Int): List<Participant> = coreEnrolClient.getEnrolledUsers(id).map { it.toParticipant() }
+  @Cacheable(
+    cacheNames = [CacheRegion.Names.COURSE_PARTICIPANTS],
+    key = "new es.ubu.lsi.ubumonitorweb.core.cache.CourseScopeKey(#user.uid, #id)",
+  )
+  fun getParticipants(
+    user: User,
+    id: Int,
+  ): List<Participant> = coreEnrolClient.getEnrolledUsers(id).map { it.toParticipant() }
 
   /**
    * Retrieves the sections and modules of the specified course.
    *
+   * @param user authenticated domain user.
    * @param id Moodle course identifier.
    * @return list of normalized [Section] instances.
    */
-  fun getSections(id: Int): List<Section> = coreCourseClient.getContents(id).map { it.toSection() }
+  @Cacheable(
+    cacheNames = [CacheRegion.Names.COURSE_SECTIONS],
+    key = "new es.ubu.lsi.ubumonitorweb.core.cache.CourseScopeKey(#user.uid, #id)",
+  )
+  fun getSections(
+    user: User,
+    id: Int,
+  ): List<Section> = coreCourseClient.getContents(id).map { it.toSection() }
 
   /**
    * Retrieves the gradebook reports for all users in the specified course.
    *
+   * @param user authenticated domain user.
    * @param id Moodle course identifier.
    * @return list of normalized [Grade] instances.
    */
-  fun getGrades(id: Int): List<Grade> = gradereportUserClient.getGradeItems(id).usergrades.map { it.toGrade() }
+  @Cacheable(
+    cacheNames = [CacheRegion.Names.COURSE_GRADES],
+    key = "new es.ubu.lsi.ubumonitorweb.core.cache.CourseScopeKey(#user.uid, #id)",
+  )
+  fun getGrades(
+    user: User,
+    id: Int,
+  ): List<Grade> = gradereportUserClient.getGradeItems(id).usergrades.map { it.toGrade() }
 
   /**
    * Retrieves the calendar events associated with the specified course.
    *
+   * @param user authenticated domain user.
    * @param id Moodle course identifier.
    * @return list of normalized [Event] instances.
    */
-  fun getEvents(id: Int): List<Event> =
-    coreCalendarClient.getCalendarEvents(mapOf("courseids" to listOf(id))).events.map { it.toEvent() }
+  @Cacheable(
+    cacheNames = [CacheRegion.Names.COURSE_EVENTS],
+    key = "new es.ubu.lsi.ubumonitorweb.core.cache.CourseScopeKey(#user.uid, #id)",
+  )
+  fun getEvents(
+    user: User,
+    id: Int,
+  ): List<Event> = coreCalendarClient.getCalendarEvents(mapOf("courseids" to listOf(id))).events.map { it.toEvent() }
 
   /**
    * Retrieves the activity completion statuses for a user within a course.
    *
+   * @param user authenticated domain user.
    * @param courseId Moodle course identifier.
-   * @param userId Moodle user identifier.
+   * @param userId target Moodle user identifier.
    * @return list of normalized [Completion] instances.
    */
+  @Cacheable(
+    cacheNames = [CacheRegion.Names.COURSE_COMPLETION],
+    key = "new es.ubu.lsi.ubumonitorweb.core.cache.CompletionScopeKey(#user.uid, #courseId, #userId)",
+  )
   fun getCompletion(
+    user: User,
     courseId: Int,
     userId: Int,
   ): List<Completion> =

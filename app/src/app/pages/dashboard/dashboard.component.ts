@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -15,17 +15,16 @@ import { SessionStore } from '@core/stores/session.store';
 import { DashboardStore } from './dashboard.store';
 import { VisualAnalysisComponent } from './main/visual-analysis/vis.component';
 import { NavbarComponent } from './navbar.component';
-import { PreferencesComponent } from './preferences.component';
+import { SettingsDialogComponent } from './settings.component';
 import { MetricsPanelComponent } from './sidenav/metrics/metrics-panel.component';
 import { ParticipantsPanelComponent } from './sidenav/participants/participants-panel.component';
 import { StatusbarComponent } from './statusbar.component';
 
 /**
- * Componente del dashboard.
+ * Main course dashboard component coordinating navigation, side panels, and analysis tabs.
  */
 @Component({
   selector: 'app-dashboard',
-  standalone: true,
   imports: [
     NavbarComponent,
     StatusbarComponent,
@@ -37,7 +36,7 @@ import { StatusbarComponent } from './statusbar.component';
     MetricsPanelComponent,
   ],
   templateUrl: './dashboard.component.html',
-  styleUrls: ['./dashboard.component.scss'],
+  styleUrl: './dashboard.component.scss',
   providers: [DashboardStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -55,13 +54,13 @@ export class DashboardComponent {
       this.onToggleSidebar();
     });
 
-    const unregisterPreferences = this.shortcutsService.register('openPreferences', () => {
-      this.onOpenPreferences();
+    const unregisterSettings = this.shortcutsService.register('openSettings', () => {
+      this.onOpenSettings();
     });
 
     this.destroyRef.onDestroy(() => {
       unregisterSidenav();
-      unregisterPreferences();
+      unregisterSettings();
     });
   }
 
@@ -69,8 +68,8 @@ export class DashboardComponent {
     this.shortcutsService.handleKeyDown(event);
   }
 
-  protected onOpenPreferences(): void {
-    this.dialog.open(PreferencesComponent, {
+  protected onOpenSettings(): void {
+    this.dialog.open(SettingsDialogComponent, {
       width: '900px',
       maxWidth: '95vw',
       height: '85vh',
@@ -80,7 +79,7 @@ export class DashboardComponent {
   }
 
   /**
-   * Sincroniza y guarda el estado actual del dataset en el servidor.
+   * Synchronizes and persists the current dataset state on the server.
    */
   protected onSave(): void {}
 

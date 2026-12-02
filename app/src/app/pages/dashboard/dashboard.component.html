@@ -11,7 +11,7 @@
     (changeCourse)="onChangeCourse()"
     (logout)="onLogout()"
     (toggleSidebar)="onToggleSidebar()"
-    (openPreferences)="onOpenPreferences()"
+    (openSettings)="onOpenSettings()"
     (save)="onSave()"
   />
 </header>
@@ -68,6 +68,8 @@
   <app-statusbar
     [user]="session.currentUser()"
     [course]="session.currentCourse()"
+    [lastUpdate]="dataset.lastUpdatedAt()"
+    [isRefreshing]="dataset.isLoading()"
     (refresh)="dataset.refresh()"
   />
 </footer>

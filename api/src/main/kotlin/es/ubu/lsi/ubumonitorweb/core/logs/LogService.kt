@@ -6,28 +6,32 @@
 
 package es.ubu.lsi.ubumonitorweb.core.logs
 
+import es.ubu.lsi.ubumonitorweb.core.cache.CacheRegion
+import es.ubu.lsi.ubumonitorweb.core.cache.CachedOutcome
+import es.ubu.lsi.ubumonitorweb.core.cache.catchForbidden
 import es.ubu.lsi.ubumonitorweb.domain.LogEntry
+import es.ubu.lsi.ubumonitorweb.domain.User
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleLogEntry
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.aot.hint.MemberCategory
 import org.springframework.aot.hint.annotation.RegisterReflection
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Service
 import org.springframework.web.service.registry.ImportHttpServices
 import tools.jackson.dataformat.csv.CsvMapper
 import tools.jackson.dataformat.csv.CsvSchema
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.regex.Pattern
 
 /**
- * Service responsible for retrieving, parsing, and transforming Moodle logs into domain entries.
+ * Service responsible for retrieving, parsing, transforming, and caching Moodle logs into domain entries.
  *
  * Fetches raw CSV logs via [LogClient], deserializes entries into [MoodleLogEntry] objects,
- * extracts structured attributes via [LogMapper], and logs a summary warning report for any
- * unmapped log events encountered during processing.
+ * extracts structured attributes via [LogMapper], caches parsed entries isolated per user via
+ * [User.uid], and logs a summary warning report for any unmapped log events encountered.
  *
  * @property logClient HTTP client for fetching raw Moodle logs.
  * @property logMapper mapper for extracting typed attributes from log descriptions.
@@ -36,6 +40,7 @@ import java.util.regex.Pattern
  * @see LogClient
  * @see LogMapper
  * @see LogEntry
+ * @see CacheRegion
  */
 @Service
 @RegisterReflection(
@@ -157,28 +162,34 @@ class LogService(
       .asSequence()
 
   /**
-   * Retrieves and transforms course logs into domain [LogEntry] objects.
+   * Retrieves, transforms, and caches course logs (including `403 Forbidden` outcomes)
+   * into domain [LogEntry] objects in [user]'s timezone.
    *
    * @param id course identifier.
-   * @param zone time zone used to parse log timestamps.
-   * @return list of mapped domain log entries.
+   * @param user authenticated domain user providing identity and target timezone.
+   * @return [CachedOutcome.Allowed] with log entries, or [CachedOutcome.Forbidden] if denied.
    */
+  @Cacheable(
+    cacheNames = [CacheRegion.Names.COURSE_LOGS],
+    key = "new es.ubu.lsi.ubumonitorweb.core.cache.CourseScopeKey(#user.uid, #id)",
+  )
   fun getLogs(
     id: Int,
-    zone: ZoneId,
-  ): List<LogEntry> {
-    val stats: MutableStatsMap = mutableMapOf()
-    val formatter = dateTimeFormatter.withZone(zone)
+    user: User,
+  ): CachedOutcome<List<LogEntry>> =
+    catchForbidden {
+      val stats: MutableStatsMap = mutableMapOf()
+      val formatter = dateTimeFormatter.withZone(user.timezone)
 
-    val logEntries =
-      logClient
-        .getLogs(id)
-        .csvToSequence<MoodleLogEntry>()
-        .map { it.toLogEntry(formatter, it.resolveAttributes(stats)) }
-        .toList()
+      val logEntries =
+        logClient
+          .getLogs(id)
+          .csvToSequence<MoodleLogEntry>()
+          .map { it.toLogEntry(formatter, it.resolveAttributes(stats)) }
+          .toList()
 
-    logReport(stats)
+      logReport(stats)
 
-    return logEntries
-  }
+      logEntries
+    }
 }

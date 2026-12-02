@@ -6,6 +6,8 @@
 
 package es.ubu.lsi.ubumonitorweb.domain
 
+import es.ubu.lsi.ubumonitorweb.core.crypto.CryptoExtensions.hexString
+import es.ubu.lsi.ubumonitorweb.core.crypto.CryptoExtensions.sha256
 import java.time.ZoneId
 
 /**
@@ -43,4 +45,28 @@ data class User(
   val siteVersion: String?,
   val siteRelease: String?,
   val siteTimezone: ZoneId,
-)
+) {
+  /**
+   * Canonical SHA-256 identifier derived from normalized email for cross-platform uniqueness,
+   * falling back to `siteUrl + id` when Moodle omits the email address.
+   */
+  val uid: String
+    get() = computeUid(email, siteUrl, id)
+
+  companion object {
+    /**
+     * Computes a deterministic hex-encoded SHA-256 identifier for a user from their normalized
+     * [email], falling back to [siteUrl] concatenated with [userId] when [email] is blank or null.
+     *
+     * @param email user email address, if available.
+     * @param siteUrl base URL of the Moodle site.
+     * @param userId numeric Moodle user identifier.
+     * @return hex-encoded SHA-256 canonical user identifier.
+     */
+    fun computeUid(
+      email: String?,
+      siteUrl: String,
+      userId: Int,
+    ): String = (email?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: "$siteUrl$userId").sha256().hexString
+  }
+}

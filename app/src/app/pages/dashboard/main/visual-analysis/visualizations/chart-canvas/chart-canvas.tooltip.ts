@@ -10,10 +10,10 @@ import {
   ComponentRef,
   DestroyRef,
   EnvironmentInjector,
-  Injectable,
+  Service,
   createComponent,
   inject,
-  input,
+  input
 } from '@angular/core';
 import { DistributionBoxStats, formatStat } from '../../queries/distribution.query';
 
@@ -203,7 +203,7 @@ export class ChartCanvasTooltipComponent {
  * Renders structured {@link ChartCanvasTooltipData} into a reusable offscreen
  * {@link ChartCanvasTooltipComponent} DOM node suitable for ECharts `tooltip.formatter`.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class ChartCanvasTooltipRenderer {
   private readonly injector = inject(EnvironmentInjector);
   private readonly destroyRef = inject(DestroyRef);

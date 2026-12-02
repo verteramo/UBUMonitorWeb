@@ -10,7 +10,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSelectModule } from '@angular/material/select';
 import { Participant } from '@core/models/participant';
 import { DatasetStore } from '@core/stores/dataset.store';
-import { StorageStore } from '@core/stores/storage.store';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel.component';
 import {
   FilterableCollectionComponent,
@@ -174,7 +173,6 @@ import { ParticipantsStore } from './participants.store';
               <app-participant-item
                 [participant]="participant"
                 [selected]="selected"
-                [colorConfig]="storageStore.activeStore().lastActivityColorConfig()"
                 (openProfile)="onOpenProfile($event)"
               />
             }
@@ -189,41 +187,22 @@ export class ParticipantsPanelComponent {
   private readonly dialog = inject(MatDialog);
   protected readonly dataset = inject(DatasetStore);
   protected readonly participantsStore = inject(ParticipantsStore);
-  protected readonly storageStore = inject(StorageStore);
 
   /** Indicates whether the side panel is expanded or collapsed. */
   readonly expanded = model.required<boolean>();
 
-  /**
-   * Updates the active role filter values.
-   *
-   * @param roles Selected role identifiers.
-   */
   protected onSetRoles(roles: string[]): void {
     this.participantsStore.setRoles(roles);
   }
 
-  /**
-   * Updates the active group filter values.
-   *
-   * @param groups Selected group identifiers.
-   */
   protected onSetGroups(groups: string[]): void {
     this.participantsStore.setGroups(groups);
   }
 
-  /**
-   * Resets countable participant domain filters back to their initial values.
-   */
   protected onClearFilters(): void {
     this.participantsStore.clearFilters();
   }
 
-  /**
-   * Opens the detailed profile dialog for the selected participant.
-   *
-   * @param participant Target participant record.
-   */
   protected onOpenProfile(participant: Participant): void {
     this.dialog.open(ParticipantProfileComponent, {
       data: participant,

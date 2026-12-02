@@ -4,60 +4,15 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Participant } from '@core/models/participant';
-import {
-  LastActivityColorConfig,
-  LastActivityRangeUnit,
-} from '@core/stores/features/styling.feature';
 import { AvatarComponent } from '@shared/components/avatar.component';
 import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 
-const SECONDS_PER_UNIT: Record<LastActivityRangeUnit, number> = {
-  hours: 3600,
-  days: 86400,
-  months: 86400 * 30,
-  years: 86400 * 365,
-};
-
-/**
- * Resolves the color for a Unix timestamp (in seconds) against ordered age ranges.
- *
- * @param timestamp Unix epoch timestamp in seconds, or falsy when never accessed.
- * @param config Active color range configuration.
- * @param nowSeconds Current epoch time in seconds.
- * @returns Resolved CSS color string, or `undefined` when coloring is disabled.
- */
-function resolveAccessColor(
-  timestamp: number | null | undefined,
-  config: LastActivityColorConfig | null | undefined,
-  nowSeconds: number,
-): string | undefined {
-  if (!config?.enabled) {
-    return undefined;
-  }
-
-  if (!timestamp) {
-    return config.neverColor ?? config.fallbackColor;
-  }
-
-  const elapsedSeconds = Math.max(0, nowSeconds - timestamp);
-
-  for (const range of config.ranges) {
-    const unitSeconds = SECONDS_PER_UNIT[range.unit];
-    const elapsedInUnit = elapsedSeconds / unitSeconds;
-    if (elapsedInUnit <= range.maxValue) {
-      return range.color;
-    }
-  }
-
-  return config.fallbackColor;
-}
-
 /**
  * Virtualized row item displaying a participant's clickable avatar, name,
- * and stacked course and platform last access times with optional age color coding.
+ * and stacked course and platform last access times.
  */
 @Component({
   selector: 'app-participant-item',
@@ -127,14 +82,6 @@ function resolveAccessColor(
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-
-    .access-dot {
-      flex-shrink: 0;
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background-color: currentColor;
-    }
   `,
   template: `
     <button
@@ -152,10 +99,7 @@ function resolveAccessColor(
     <div class="participant-info">
       <span class="participant-name">{{ participant().fullName }}</span>
 
-      <span class="access-line" [style.color]="courseAccessColor() ?? null">
-        @if (courseAccessColor()) {
-          <span class="access-dot" aria-hidden="true"></span>
-        }
+      <span class="access-line">
         <span>
           <ng-container i18n>Course:</ng-container>
           @if (participant().lastCourseAccessTs; as courseTs) {
@@ -166,10 +110,7 @@ function resolveAccessColor(
         </span>
       </span>
 
-      <span class="access-line" [style.color]="platformAccessColor() ?? null">
-        @if (platformAccessColor()) {
-          <span class="access-dot" aria-hidden="true"></span>
-        }
+      <span class="access-line">
         <span>
           <ng-container i18n>Platform:</ng-container>
           @if (participant().lastAccessTs; as platformTs) {
@@ -190,9 +131,6 @@ export class ParticipantItemComponent {
   /** Whether the participant row is currently selected. */
   readonly isSelected = input(false, { alias: 'selected' });
 
-  /** Optional color range configuration for course and platform access times. */
-  readonly colorConfig = input<LastActivityColorConfig | null>(null);
-
   /** Emitted when the user clicks the avatar to open the participant profile dialog. */
   readonly openProfile = output<Participant>();
 
@@ -205,20 +143,4 @@ export class ParticipantItemComponent {
     event.stopPropagation();
     this.openProfile.emit(this.participant());
   }
-
-  /** Resolved CSS color for the participant's last course access timestamp. */
-  protected readonly courseAccessColor = computed(() => {
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    return resolveAccessColor(
-      this.participant().lastCourseAccessTs,
-      this.colorConfig(),
-      nowSeconds,
-    );
-  });
-
-  /** Resolved CSS color for the participant's last platform access timestamp. */
-  protected readonly platformAccessColor = computed(() => {
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    return resolveAccessColor(this.participant().lastAccessTs, this.colorConfig(), nowSeconds);
-  });
 }

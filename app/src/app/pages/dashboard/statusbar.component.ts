@@ -20,7 +20,7 @@ import { Course } from '@core/models/course';
 import { User } from '@core/models/user';
 import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 
-/** Interval in milliseconds for refreshing the relative "last update" timestamp. */
+/** Interval in milliseconds for refreshing the relative "last update" label. */
 const LAST_UPDATE_TICK_MS = 60_000;
 
 /**
@@ -82,6 +82,19 @@ const LAST_UPDATE_TICK_MS = 60_000;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    @keyframes spin-reverse {
+      from {
+        transform: rotate(360deg);
+      }
+      to {
+        transform: rotate(0deg);
+      }
+    }
+
+    .is-spinning {
+      animation: spin-reverse 1s linear infinite;
     }
 
     a[matButton],
@@ -162,18 +175,21 @@ const LAST_UPDATE_TICK_MS = 60_000;
     </div>
 
     <div class="status-right">
-      <span i18n>Last update: {{ lastUpdate() | seconds: 'relative' }}</span>
+      <span [attr.data-tick]="tick()" i18n>
+        Last update: {{ lastUpdate() | seconds: 'relative' }}
+      </span>
 
       <button
         matIconButton
         type="button"
+        [disabled]="isRefreshing()"
         (click)="onRefresh()"
         i18n-matTooltip
         matTooltip="Refresh"
         i18n-aria-label
         aria-label="Refresh"
       >
-        <mat-icon aria-hidden="true">sync</mat-icon>
+        <mat-icon [class.is-spinning]="isRefreshing()" aria-hidden="true">sync</mat-icon>
       </button>
 
       <span class="app-bar-divider" aria-hidden="true"></span>
@@ -216,15 +232,21 @@ export class StatusbarComponent {
   /** Selected course context. */
   readonly course = input.required<Course>();
 
+  /** Last dataset synchronization timestamp in Unix seconds. */
+  readonly lastUpdate = input.required<number>();
+
+  /** Whether a dataset reload is currently in progress. */
+  readonly isRefreshing = input<boolean>(false);
+
   /** Dataset refresh event. */
   readonly refresh = output<void>();
 
-  /** Last update timestamp in Unix seconds. */
-  protected readonly lastUpdate = signal<number>(Math.floor(Date.now() / 1000));
+  /** Periodic counter triggering relative time pipe re-evaluation. */
+  protected readonly tick = signal(0);
 
   constructor() {
     const timer = setInterval(() => {
-      this.lastUpdate.set(Math.floor(Date.now() / 1000));
+      this.tick.update((value) => value + 1);
     }, LAST_UPDATE_TICK_MS);
 
     this.destroyRef.onDestroy(() => {
