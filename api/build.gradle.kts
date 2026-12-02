@@ -1,10 +1,10 @@
-import org.springframework.boot.gradle.tasks.run.BootRun
-
 /*
  * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
+
+import org.springframework.boot.gradle.tasks.run.BootRun
 
 plugins {
   alias(libs.plugins.kotlin.jvm)
@@ -15,9 +15,6 @@ plugins {
   alias(libs.plugins.graalvm.native)
   war
 }
-
-group = "es.ubu.lsi"
-version = "0.0.1-SNAPSHOT"
 
 java {
   toolchain {
@@ -66,6 +63,24 @@ dependencies {
 kotlin {
   compilerOptions {
     freeCompilerArgs.set(listOf("-Xjsr305=strict", "-Xannotation-default-target=param-property"))
+  }
+}
+
+graalvmNative {
+  binaries {
+    named("main") {
+      /*
+       * Tune native-image resource usage for constrained CI environments (e.g., macOS runners with ~7.5 GB RAM):
+       * - Limit concurrent threads to reduce peak memory consumption
+       * - Cap JVM generator heap below host RAM limit
+       * - Use G1GC to prevent Serial GC thrashing under memory pressure
+       */
+      buildArgs.addAll(
+        "--parallelism=2",
+        "-J-Xmx4600m",
+        "-J-XX:+UseG1GC",
+      )
+    }
   }
 }
 
