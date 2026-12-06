@@ -6,34 +6,32 @@
 
 package es.ubu.lsi.ubumonitorweb.core.security
 
-import es.ubu.lsi.ubumonitorweb.core.system.SystemProperties
 import jakarta.servlet.DispatcherType
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.security.authentication.AuthenticationProvider
-import org.springframework.security.authentication.ProviderManager
 import org.springframework.security.config.Customizer.withDefaults
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
 import org.springframework.security.web.context.SecurityContextRepository
-import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 
 /**
- * Configuration for defining web security filter chains, authentication managers, and HTTP access rules.
+ * Configuration for defining web security filter chains, session repositories, and HTTP access rules.
  *
- * @param properties system configuration properties defining public routes.
+ * @param properties security configuration properties defining public routes, CORS rules, and passport storage.
  *
- * @see SystemProperties
+ * @see SecurityProperties
  * @see ProblemDetailAuthEntryPoint
  */
 @Configuration
 @EnableWebSecurity
+@EnableConfigurationProperties(SecurityProperties::class)
 class SecurityConfiguration(
-  private val properties: SystemProperties,
+  private val properties: SecurityProperties,
 ) {
   /**
    * Bean for persisting security contexts across HTTP sessions.
@@ -44,20 +42,10 @@ class SecurityConfiguration(
   fun securityContextRepository(): SecurityContextRepository = HttpSessionSecurityContextRepository()
 
   /**
-   * Bean for orchestrating registered [AuthenticationProvider] instances while preserving credentials.
-   *
-   * @param providers list of authentication providers registered in the application context.
-   * @return configured [ProviderManager].
-   */
-  @Bean
-  fun providerManager(providers: List<AuthenticationProvider>) =
-    ProviderManager(providers).apply { isEraseCredentialsAfterAuthentication = false }
-
-  /**
    * Bean for configuring the HTTP [SecurityFilterChain], route authorization rules, and exception handling.
    *
    * @param security HTTP security builder.
-   * @param problemDetailAuthEntryPoint entry point rendering `401 Unauthorized` responses as [ProblemDetail].
+   * @param problemDetailAuthEntryPoint entry point rendering `401 Unauthorized` responses as [org.springframework.http.ProblemDetail].
    * @return assembled [SecurityFilterChain].
    */
   @Bean
@@ -77,26 +65,11 @@ class SecurityConfiguration(
       }.build()
 
   /**
-   * Bean for configuring CORS rules for Tauri desktop clients and local Angular development.
+   * Bean for configuring CORS rules from [SecurityProperties.cors].
    *
    * @return configured [CorsConfigurationSource].
    */
   @Bean
   fun corsConfigurationSource(): CorsConfigurationSource =
-    UrlBasedCorsConfigurationSource().apply {
-      registerCorsConfiguration(
-        "/api/**",
-        CorsConfiguration().apply {
-          allowedOrigins =
-            listOf(
-              "https://tauri.localhost",
-              "tauri://localhost",
-              "http://localhost:4200",
-            )
-          allowedMethods = listOf("*")
-          allowedHeaders = listOf("*")
-          allowCredentials = true
-        },
-      )
-    }
+    UrlBasedCorsConfigurationSource().apply { setCorsConfigurations(properties.cors) }
 }

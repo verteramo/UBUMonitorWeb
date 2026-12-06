@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController
  * @see SettingsService
  */
 @RestController
-@RequestMapping("/api/system")
+@RequestMapping("/system")
 class SystemController(
   private val settingsService: SettingsService,
 ) {

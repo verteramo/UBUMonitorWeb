@@ -6,69 +6,112 @@
 
 import org.springframework.boot.gradle.tasks.run.BootRun
 
+/* *****************************************************************************
+ * Plugins
+ * *****************************************************************************/
 plugins {
+  // Language
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.kotlin.jpa)
   alias(libs.plugins.kotlin.spring)
+
+  // Spring Boot
   alias(libs.plugins.spring.boot)
   alias(libs.plugins.spring.dependencyManagement)
-  alias(libs.plugins.graalvm.native)
+
+  // Packaging
   war
+  alias(libs.plugins.graalvm.native)
 }
 
+/* *****************************************************************************
+ * Java
+ * *****************************************************************************/
 java {
   toolchain {
     languageVersion.set(JavaLanguageVersion.of(25))
   }
 }
 
+/* *****************************************************************************
+ * Repositories
+ * *****************************************************************************/
 repositories {
   mavenCentral()
 }
 
+/* *****************************************************************************
+ * Dependencies
+ * *****************************************************************************/
 dependencies {
+  // Language
   implementation(libs.kotlin.reflect)
+
+  // Spring Boot
   implementation(libs.spring.boot.starter.web)
   implementation(libs.spring.boot.starter.webmvc)
   implementation(libs.spring.boot.starter.security)
   implementation(libs.spring.boot.starter.actuator)
+  implementation(libs.spring.boot.starter.aspectj)
   implementation(libs.spring.boot.starter.data.jpa)
+  implementation(libs.spring.boot.starter.cache)
+  providedRuntime(libs.spring.boot.starter.tomcat.runtime)
 
+  // Logging
+  implementation(libs.kotlin.logging)
+
+  // Persistence
+  implementation(libs.h2)
+
+  // Caching
+  implementation(libs.caffeine)
+
+  // HTTP
+  implementation(libs.httpclient5)
+
+  // Serialization
   implementation(libs.jackson.module.kotlin)
   implementation(libs.jackson.dataformat.csv)
   implementation(libs.jackson.dataformat.xml)
   implementation(libs.jackson.dataformat.yaml)
   implementation(libs.woodstox.core)
-  implementation(libs.springdoc.openapi)
-  implementation(libs.kotlin.logging)
+
+  // Parsing
   implementation(libs.jsoup)
-  implementation(libs.httpclient5)
-
-  implementation(libs.h2)
-
-  implementation(libs.spring.boot.starter.cache)
-  implementation(libs.caffeine)
-
   implementation(libs.commonmark)
   implementation(libs.commonmark.ext.gfm.tables)
   implementation(libs.commonmark.ext.autolink)
 
-  providedRuntime(libs.spring.boot.starter.tomcat.runtime)
+  // Development
+  developmentOnly(libs.spring.boot.devtools)
+  developmentOnly(libs.springdoc.openapi)
+
+  // Testing
   testImplementation(libs.kotlin.test.junit5)
   testImplementation(libs.spring.security.test)
   testImplementation(libs.spring.boot.starter.webmvc.test)
-  testImplementation(libs.spring.boot.starter.test)
-  developmentOnly(libs.spring.boot.devtools)
+  testImplementation(libs.spring.boot.starter.test) { exclude(group = "org.mockito") }
+  testImplementation(libs.mockk)
+  testImplementation(libs.springmockk)
   testRuntimeOnly(libs.junit.platform.launcher)
-  testImplementation(kotlin("test"))
 }
 
+/* *****************************************************************************
+ * Kotlin
+ * *****************************************************************************/
 kotlin {
+  sourceSets.main {
+    kotlin.srcDir("../gradle/src/main/kotlin/shared")
+  }
+
   compilerOptions {
     freeCompilerArgs.set(listOf("-Xjsr305=strict", "-Xannotation-default-target=param-property"))
   }
 }
 
+/* *****************************************************************************
+ * Packaging
+ * *****************************************************************************/
 graalvmNative {
   binaries {
     named("main") {
@@ -85,6 +128,13 @@ graalvmNative {
       )
     }
   }
+}
+
+/* *****************************************************************************
+ * Tasks
+ * *****************************************************************************/
+tasks.named<ProcessResources>("processResources") {
+  from(rootProject.file("project.json"))
 }
 
 tasks.withType<Test>().configureEach {

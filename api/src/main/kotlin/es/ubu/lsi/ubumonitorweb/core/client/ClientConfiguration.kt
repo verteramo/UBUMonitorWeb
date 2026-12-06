@@ -151,20 +151,20 @@ class ClientConfiguration(
       }.build()
 
   /**
-   * Builds a [BufferingClientHttpRequestFactory] with configured read and connection request timeouts.
+   * Builds an [HttpComponentsClientHttpRequestFactory] with configured read and connection request timeouts.
    *
    * @param httpClient Apache HTTP client.
-   * @return buffered HTTP request factory.
+   * @return configured HTTP request factory.
    */
   @Bean
-  fun clientHttpRequestFactory(httpClient: CloseableHttpClient): ClientHttpRequestFactory {
-    val requestFactory =
-      HttpComponentsClientHttpRequestFactory(httpClient).apply {
+  fun clientHttpRequestFactory(httpClient: CloseableHttpClient): ClientHttpRequestFactory =
+    HttpComponentsClientHttpRequestFactory(httpClient)
+      .apply {
         setReadTimeout(properties.factory.readTimeout)
         setConnectionRequestTimeout(properties.factory.connectionTimeout)
+      }.let {
+        BufferingClientHttpRequestFactory(it)
       }
-    return BufferingClientHttpRequestFactory(requestFactory)
-  }
 
   /**
    * Configures HTTP service groups with the request factory, custom resolvers, processors, and interceptors.

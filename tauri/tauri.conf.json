@@ -45,7 +45,7 @@
     "deep-link" : {
       "desktop" : {
         "schemes" : [
-          "umw"
+          "ubumonitorweb"
         ]
       }
     }

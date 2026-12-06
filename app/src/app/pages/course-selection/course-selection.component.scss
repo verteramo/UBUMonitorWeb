@@ -133,15 +133,45 @@ header {
     gap: 2px;
     min-width: 0;
 
-    h2 {
-      margin: 0;
-      font-size: 14.5px;
-      font-weight: 500;
-      line-height: 1.25;
-      color: var(--mat-sys-on-surface);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    .user-name-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+
+      h2 {
+        margin: 0;
+        font-size: 14.5px;
+        font-weight: 500;
+        line-height: 1.25;
+        color: var(--mat-sys-on-surface);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .profile-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        flex-shrink: 0;
+        color: var(--mat-sys-on-surface-variant);
+
+        mat-icon {
+          font-size: 18px;
+          width: 18px;
+          height: 18px;
+          line-height: 18px;
+        }
+
+        ::ng-deep .mat-mdc-button-touch-target {
+          width: 26px;
+          height: 26px;
+        }
+      }
     }
 
     a {

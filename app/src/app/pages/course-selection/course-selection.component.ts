@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
@@ -23,10 +24,12 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { Course } from '@core/models/course';
 import { SessionStore } from '@core/stores/session.store';
+import { AboutDialogComponent } from '@shared/components/about-dialog.component';
 import { AppearanceComponent } from '@shared/components/appearance.component';
 import { AvatarComponent } from '@shared/components/avatar.component';
 import { ExternalContentComponent } from '@shared/components/external-content.component';
 import { PictureComponent } from '@shared/components/picture.component';
+import { UserProfileDialogComponent } from '@shared/components/user-profile-dialog.component';
 import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 import { CourseFilterbarComponent } from './course-filterbar.component';
 import { CourseFooterComponent } from './course-footer.component';
@@ -64,6 +67,7 @@ import { CourseSelectionStore, CourseStatus, getCourseStatus } from './course-se
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseSelectionComponent {
+  private readonly dialog = inject(MatDialog);
   private readonly liveAnnouncer = inject(LiveAnnouncer);
   private readonly router = inject(Router);
 
@@ -123,6 +127,7 @@ export class CourseSelectionComponent {
     });
   }
 
+  /** Announces active sort direction updates to screen readers. */
   protected onSortChange(sortState: Sort): void {
     const message = sortState.direction
       ? $localize`Sorted ${sortState.direction}ending`
@@ -130,30 +135,54 @@ export class CourseSelectionComponent {
     void this.liveAnnouncer.announce(message);
   }
 
+  /** Resolves the temporal lifecycle status (`past`, `current`, or `future`) of a course. */
   protected getStatus(course: Course): CourseStatus {
     return this.store.courseStatuses().get(course.id) ?? getCourseStatus(course, Date.now());
   }
 
+  /** Returns whether the detail drawer for the given course is currently expanded. */
   protected isExpanded(course: Course): boolean {
     return this.expandedCourseId() === course.id;
   }
 
+  /** Toggles the expandable summary row for the given course. */
   protected onToggleExpand(course: Course): void {
     this.expandedCourseId.update((current) => (current === course.id ? null : course.id));
   }
 
+  /** Selects the target course identifier in the store. */
   protected onSelectCourse(courseId: number): void {
     this.store.setCourseId(courseId);
   }
 
+  /** Opens the application metadata and repository modal. */
+  protected onOpenAbout(): void {
+    this.dialog.open(AboutDialogComponent, {
+      width: '520px',
+      maxWidth: '95vw',
+    });
+  }
+
+  /** Opens the authenticated user profile and Moodle site context modal. */
+  protected onOpenProfile(): void {
+    this.dialog.open(UserProfileDialogComponent, {
+      data: this.session.currentUser(),
+      width: '580px',
+      maxWidth: '95vw',
+    });
+  }
+
+  /** Evicts backend course caches and reloads the enrolled courses list. */
   protected onRefresh(): void {
     this.store.refresh();
   }
 
+  /** Logs out the authenticated user and terminates the session. */
   protected onLogout(): void {
     this.session.logout();
   }
 
+  /** Persists the selected course in session state and navigates to the course dashboard. */
   protected onSubmit(event: Event): void {
     event.preventDefault();
     const course = this.store.selectedCourse();

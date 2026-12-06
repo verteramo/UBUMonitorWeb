@@ -6,6 +6,7 @@
 
 package es.ubu.lsi.ubumonitorweb.core.security
 
+import es.ubu.lsi.ubumonitorweb.core.logging.Loggable
 import es.ubu.lsi.ubumonitorweb.domain.Keyring
 import es.ubu.lsi.ubumonitorweb.domain.User
 import jakarta.servlet.http.HttpServletRequest
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service
  * @see AuthController
  */
 @Service
+@Loggable(logArgs = false)
 class SecurityContextService(
   private val securityContextRepository: SecurityContextRepository,
 ) {

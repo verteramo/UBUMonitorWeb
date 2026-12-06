@@ -1,28 +1,56 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
 package es.ubu.lsi.ubumonitorweb.moodle.client
 
-import es.ubu.lsi.ubumonitorweb.core.client.Client
+import es.ubu.lsi.ubumonitorweb.core.client.ClientProfile
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleAjaxResponse
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleAutologinKey
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodlePublicConfig
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.service.annotation.GetExchange
-import org.springframework.web.service.annotation.PostExchange
 import java.net.URI
 
+/**
+ * HTTP client for Moodle Mobile public configuration discovery and web autologin endpoints.
+ */
 interface ToolMobileClient {
-  @Client("ajax-client")
+  /**
+   * Retrieves the public site configuration and supported authentication methods.
+   *
+   * @return AJAX response list containing the public site metadata.
+   */
+  @ClientProfile("ajax-client")
   fun getPublicConfig(): List<MoodleAjaxResponse<MoodlePublicConfig>>
 
-  @Client("autologin-client")
+  /**
+   * Requests a single-use autologin key and target URL for establishing a web session.
+   *
+   * @param wstoken Moodle web service token.
+   * @param privatetoken Moodle private token.
+   * @return autologin key and target endpoint URL.
+   */
+  @ClientProfile("autologin-client")
   fun getAutologinKey(
     @RequestParam wstoken: String,
     @RequestParam privatetoken: String,
   ): MoodleAutologinKey
 
+  /**
+   * Completes the web autologin handshake to populate the `MoodleSession` cookie.
+   *
+   * @param uri full autologin endpoint URI returned by [getAutologinKey].
+   * @param key single-use autologin key.
+   * @param userid Moodle user identifier.
+   * @return raw HTTP response from the autologin redirect chain.
+   */
   @GetExchange
   fun autologin(
-    url: URI,
+    uri: URI,
     @RequestParam key: String,
     @RequestParam userid: Int,
   ): ResponseEntity<String>

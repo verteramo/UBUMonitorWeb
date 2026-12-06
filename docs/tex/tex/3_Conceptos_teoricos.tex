@@ -13,8 +13,8 @@ Esta separación de responsabilidades es la clave para soportar múltiples vías
     \item (TODO) añadir referencias a los lugares del documento donde se habla concretamente de cada procedimiento.
 
     \item \textbf{Autenticación mediante credenciales (\href{https://github.com/verteramo/UBUMonitorWeb/blob/main/api/src/main/kotlin/es/ubu/lsi/ubumonitorweb/core/security/CredentialsAuthProvider.kt\#L26}{\texttt{CredentialsAuthProvider}}):} Procesa las credenciales convencionales (usuario y contraseña) introducidas por el cliente y verifica su validez de forma síncrona, delegando la comprobación contra Moodle.
-    
-    \item \textbf{Autenticación mediante \textit{token} SSO (\href{https://github.com/verteramo/UBUMonitorWeb/blob/05b1a58966ce6891e093e1e0bb836a60f6edd3a6/api/src/main/kotlin/es/ubu/lsi/ubumonitorweb/core/security/SsoTokenAuthProvider.kt\#L21}{\texttt{SsoTokenAuthProvider}}):} Otro \textit{AuthenticationProvider} independiente gestiona el flujo de identidad federada. En este modelo, el sistema no verifica contraseñas, sino que utiliza el \textit{token} emitido por un Proveedor de Identidad externo (IdP) para obtener la cookie de autenticación necesaria mediante \textit{web scraping}.
+
+    \item \textbf{Autenticación mediante \textit{token} SSO (\href{https://github.com/verteramo/UBUMonitorWeb/blob/05b1a58966ce6891e093e1e0bb836a60f6edd3a6/api/src/main/kotlin/es/ubu/lsi/ubumonitorweb/core/security/SsoAuthProvider.kt\#L21}{\texttt{SsoTokenAuthProvider}}):} Otro \textit{AuthenticationProvider} independiente gestiona el flujo de identidad federada. En este modelo, el sistema no verifica contraseñas, sino que utiliza el \textit{token} emitido por un Proveedor de Identidad externo (IdP) para obtener la cookie de autenticación necesaria mediante \textit{web scraping}.
 \end{itemize}
 
 Comprender esta jerarquía es importante para la extensibilidad del sistema. Al basar la seguridad en el patrón \textit{AuthenticationProvider}, el proyecto sienta las bases para que futuros desarrolladores puedan integrar nuevos protocolos. Bastará con implementar e inyectar un nuevo proveedor en el contexto de Spring, sin necesidad de alterar la lógica central del servicio ni reescribir los controladores existentes.
@@ -32,7 +32,7 @@ Este componente, que implementa la interfaz \texttt{HttpRequestValues.Processor}
 El funcionamiento del \texttt{ClientProcessor} se basa en los siguientes pilares técnicos:
 \begin{itemize}
     \item \textbf{Resolución dinámica de perfiles:} A través de reflexión, el procesador identifica con qué perfil específico está anotado el método de la interfaz, recupera de la configuración (YAML) todos los metadatos asociados: método HTTP, \textit{endpoint}, cabeceras, cookies y parámetros estáticos, proveedores, etc.
-    
+
     \item \textbf{Inyección dinámica mediante proveedores (Providers):} Existen ciertos parámetros requeridos por las solicitudes salientes (como el \textit{token} de sesión de Moodle o la URL base dinámica del servidor Moodle de destino) cuya obtención exige ejecutar una lógica específica, tal como acceder al contexto de seguridad de Spring o interceptar la solicitud HTTP entrante. En lugar de obligar al desarrollador a resolver y pasar estos datos explícitamente en cada firma de método, el procesador delega esta responsabilidad en clases proveedoras (\textit{Beans}). Estas interceptan el flujo, ejecutan la lógica necesaria para extraer el valor del contexto actual y este valor es inyectado al vuelo antes de emitir la petición.
 
     \item \textbf{Herencia de configuraciones:} El diseño permite que los perfiles definidos en el YAML hereden propiedades unos de otros (por ejemplo, un perfil \texttt{login-token-client} hereda de un \texttt{default-post}). Esto centraliza la configuración y reduce drásticamente la duplicación.
@@ -69,10 +69,10 @@ Por el contrario, gracias al diseño del procesador, la interfaz queda reducida 
 
 El ecosistema Java ha basado tradicionalmente su ejecución en la Máquina Virtual de Java (JVM) y en la compilación \textit{Just-In-Time} (JIT). En este paradigma clásico, el código fuente se compila a un formato intermedio (\textit{bytecode}), el cual es interpretado por la JVM en tiempo de ejecución. A medida que la aplicación funciona, el compilador JIT identifica los fragmentos de código más utilizados (\textit{hotspots}) y los compila dinámicamente a código máquina optimizado para la plataforma subyacente.
 
-Aunque el modelo JIT ofrece un excelente rendimiento máximo tras la fase de ``calentamiento'', presenta algunos inconvenientes significativos para aplicaciones que requieren despliegues ligeros: 
+Aunque el modelo JIT ofrece un excelente rendimiento máximo tras la fase de ``calentamiento'', presenta algunos inconvenientes significativos para aplicaciones que requieren despliegues ligeros:
 \begin{itemize}
     \item \textbf{Tiempos de arranque prolongados:} La JVM necesita cargar muchas clases, inicializar infraestructuras complejas y realizar perfiles de rendimiento antes de que la aplicación esté completamente operativa.
-    
+
     \item \textbf{Alta huella de memoria (RAM):} El proceso requiere mantener en memoria no solo la aplicación en sí, sino también el propio compilador JIT, los metadatos de las clases y las estructuras internas de la máquina virtual.
 
     \item \textbf{Dependencia de la JVM:} Quizá el más importante desde un punto de vista de practicidad y que está estrechamente relacionado con uno de los requisitos funcionales principales. Para ejecutar la aplicación, se necesita tener la versión necesaria del JRE instalada y en ejecución.

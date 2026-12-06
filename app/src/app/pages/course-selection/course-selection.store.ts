@@ -395,7 +395,7 @@ export const CourseSelectionStore = signalStore(
 
       store.isEvicting.set(true);
       store.courseService
-        .refreshCourses()
+        .evictCourses()
         .pipe(
           finalize(() => {
             store.isEvicting.set(false);

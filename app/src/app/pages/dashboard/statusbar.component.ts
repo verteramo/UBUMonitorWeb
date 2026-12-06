@@ -4,32 +4,34 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   inject,
   input,
+  linkedSignal,
   output,
-  signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Course } from '@core/models/course';
 import { User } from '@core/models/user';
-import { SecondsPipe } from '@shared/pipes/seconds.pipe';
+import { AboutDialogComponent } from '@shared/components/about-dialog.component';
 
-/** Interval in milliseconds for refreshing the relative "last update" label. */
-const LAST_UPDATE_TICK_MS = 60_000;
+/** Interval in milliseconds for refreshing the elapsed time counter. */
+const LAST_UPDATE_TICK_MS = 1_000;
 
 /**
  * Dashboard statusbar component displaying site/course context, refresh action,
- * relative update time, and external documentation links.
+ * elapsed time since last synchronization, user manual link, and application info modal trigger.
  */
 @Component({
   selector: 'app-statusbar',
-  imports: [MatIconModule, MatButtonModule, MatTooltipModule, SecondsPipe],
+  imports: [MatIconModule, MatButtonModule, MatDialogModule, MatTooltipModule, DatePipe],
   host: {
     class: 'primary-container-surface',
   },
@@ -73,6 +75,7 @@ const LAST_UPDATE_TICK_MS = 60_000;
       gap: 6px;
       flex: 0 0 auto;
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
 
     .host-name,
@@ -175,9 +178,7 @@ const LAST_UPDATE_TICK_MS = 60_000;
     </div>
 
     <div class="status-right">
-      <span [attr.data-tick]="tick()" i18n>
-        Last update: {{ lastUpdate() | seconds: 'relative' }}
-      </span>
+      <span i18n>Last update: {{ elapsedMs() | date: 'HH:mm:ss' : 'UTC' }}</span>
 
       <button
         matIconButton
@@ -207,24 +208,24 @@ const LAST_UPDATE_TICK_MS = 60_000;
         <mat-icon aria-hidden="true">menu_book</mat-icon>
       </a>
 
-      <a
+      <button
         matIconButton
-        target="_blank"
-        rel="noopener noreferrer"
+        type="button"
+        (click)="onOpenAbout()"
         i18n-matTooltip
-        matTooltip="Repository"
+        matTooltip="About"
         i18n-aria-label
-        aria-label="Repository"
-        href="https://github.com/verteramo/UBUMonitorWeb"
+        aria-label="About"
       >
-        <mat-icon aria-hidden="true">code</mat-icon>
-      </a>
+        <mat-icon aria-hidden="true">info</mat-icon>
+      </button>
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StatusbarComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
 
   /** Authenticated Moodle user context. */
   readonly user = input.required<User>();
@@ -232,7 +233,7 @@ export class StatusbarComponent {
   /** Selected course context. */
   readonly course = input.required<Course>();
 
-  /** Last dataset synchronization timestamp in Unix seconds. */
+  /** Last dataset synchronization timestamp in milliseconds (`Date.now()`). */
   readonly lastUpdate = input.required<number>();
 
   /** Whether a dataset reload is currently in progress. */
@@ -241,12 +242,20 @@ export class StatusbarComponent {
   /** Dataset refresh event. */
   readonly refresh = output<void>();
 
-  /** Periodic counter triggering relative time pipe re-evaluation. */
-  protected readonly tick = signal(0);
+  /** Current timestamp in milliseconds, reset on new [lastUpdate] and updated every second. */
+  private readonly now = linkedSignal(() => {
+    this.lastUpdate();
+    return Date.now();
+  });
+
+  /** Elapsed milliseconds since [lastUpdate]. */
+  protected elapsedMs(): number {
+    return Math.max(0, this.now() - this.lastUpdate());
+  }
 
   constructor() {
     const timer = setInterval(() => {
-      this.tick.update((value) => value + 1);
+      this.now.set(Date.now());
     }, LAST_UPDATE_TICK_MS);
 
     this.destroyRef.onDestroy(() => {
@@ -259,5 +268,15 @@ export class StatusbarComponent {
    */
   protected onRefresh(): void {
     this.refresh.emit();
+  }
+
+  /**
+   * Opens the application metadata and repository modal.
+   */
+  protected onOpenAbout(): void {
+    this.dialog.open(AboutDialogComponent, {
+      width: '90vw',
+      maxWidth: '520px',
+    });
   }
 }

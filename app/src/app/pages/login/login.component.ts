@@ -17,7 +17,6 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormField, form, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -27,24 +26,22 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute, Router } from '@angular/router';
 import { useSnack } from '@core/composables/snack';
 import { AppError } from '@core/interceptors/app-error';
-import { SiteConfig } from '@core/models/site-config';
+import { Site } from '@core/models/site';
 import { PlatformService } from '@core/platform';
-import { environment as env } from '@env/environment';
 import { AppearanceComponent } from '@shared/components/appearance.component';
 import { ExternalContentComponent } from '@shared/components/external-content.component';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import { PictureComponent } from '@shared/components/picture.component';
 import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
-import { cleanUrl, getURIParam } from '@shared/utils/string.util';
+import { cleanUrl } from '@shared/utils/string.util';
 import { url } from '@shared/validators/url.validator';
-import { Observable } from 'rxjs';
+import { Observable, catchError, finalize, of } from 'rxjs';
 import { LoginStore } from './login.store';
 
 /**
- * Data context passed to the reusable Moodle notice dialog template.
+ * Data context passed to the reusable Moodle notice and conflict dialog template.
  */
 type NoticeDialogContext = {
   title: string;
@@ -52,7 +49,8 @@ type NoticeDialogContext = {
   logoUrl?: string | null;
   htmlContent?: string | null;
   fallbackMessage?: string;
-  isMaintenance?: boolean;
+  logoutUrl?: string | null;
+  isAlert?: boolean;
 };
 
 /**
@@ -66,7 +64,7 @@ type CardHeaderContext = {
 
 /**
  * Multi-step authentication page supporting Moodle site discovery, standard credentials,
- * Single Sign-On (SSO), and Moodle notice modals (maintenance & login instructions).
+ * Single Sign-On (SSO), and Moodle notice modals (maintenance, login instructions, & session conflicts).
  */
 @Component({
   selector: 'app-login-page',
@@ -95,9 +93,8 @@ type CardHeaderContext = {
 export class LoginComponent {
   private readonly snack = useSnack();
   private readonly dialog = inject(MatDialog);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly platformService = inject(PlatformService);
+  private readonly consumedTokens = new Set<string>();
 
   protected readonly store = inject(LoginStore);
   protected readonly isDevMode = isDevMode;
@@ -106,7 +103,7 @@ export class LoginComponent {
     viewChild.required<TemplateRef<NoticeDialogContext>>('externalNoticeDialog');
 
   protected readonly isPasswordVisible = signal(false);
-  protected readonly isConflict = signal(false);
+  protected readonly isSsoLoading = signal(false);
 
   /**
    * Normalizes a site input string by trimming whitespace, lowercasing, and stripping protocol/trailing slashes.
@@ -135,7 +132,7 @@ export class LoginComponent {
     effect(() => {
       const siteConfig = this.store.siteConfig();
 
-      if (siteConfig?.loginStatus === 'MAINTENANCE') {
+      if (siteConfig?.status === 'MAINTENANCE') {
         const remoteHtml = untracked(() => siteConfig.maintenanceMessage);
 
         this.openMaintenanceNotice(siteConfig, remoteHtml)
@@ -144,11 +141,15 @@ export class LoginComponent {
       }
     });
 
-    // Listen for SSO return callbacks from route query parameters and platform deep-links
-    this.platformService
-      .ssoCallbackLinks$(this.route.queryParams)
-      .pipe(takeUntilDestroyed())
-      .subscribe((link) => this.handleSsoCallbackLink(link));
+    // Reactively consume any pending SSO token captured by PlatformService
+    effect(() => {
+      if (this.platformService.pendingSsoToken() === null) return;
+
+      const token = this.platformService.consumePendingSsoToken();
+      if (token) {
+        untracked(() => this.consumeSsoToken(token));
+      }
+    });
   }
 
   /**
@@ -176,20 +177,40 @@ export class LoginComponent {
    * @returns Reference to the opened Material dialog.
    */
   protected openMaintenanceNotice(
-    siteConfig: SiteConfig | null = this.store.siteConfig(),
+    siteConfig: Site | null = this.store.siteConfig(),
     maintenanceMessage: string | null | undefined = siteConfig?.maintenanceMessage,
   ): MatDialogRef<unknown> {
     const hasMaintenanceMessage = maintenanceMessage != null;
 
     return this.openNoticeDialog({
-      title: siteConfig?.siteName ?? this.store.model().site.trim(),
+      title: siteConfig?.name ?? this.store.model().site.trim(),
       subtitle: $localize`Site is in maintenance mode`,
-      logoUrl: siteConfig?.siteLogo,
+      logoUrl: siteConfig?.logo,
       htmlContent: hasMaintenanceMessage ? maintenanceMessage : null,
       fallbackMessage: hasMaintenanceMessage
         ? undefined
         : $localize`This Moodle site is currently undergoing maintenance.`,
-      isMaintenance: true,
+      isAlert: true,
+    });
+  }
+
+  /**
+   * Opens the session conflict modal instructing the user to log out of Moodle
+   * in their external browser to regenerate the session token.
+   *
+   * @param siteConfig Target site configuration providing name, logo, and logout URL.
+   * @returns Reference to the opened Material dialog.
+   */
+  protected openConflictNotice(
+    siteConfig: Site | null = this.store.siteConfig(),
+  ): MatDialogRef<unknown> {
+    return this.openNoticeDialog({
+      title: siteConfig?.name ?? this.store.model().site.trim(),
+      subtitle: $localize`Session conflict`,
+      logoUrl: siteConfig?.logo,
+      fallbackMessage: $localize`Logging out of the Moodle website is required to regenerate the token.`,
+      logoutUrl: siteConfig?.logoutUrl,
+      isAlert: true,
     });
   }
 
@@ -206,21 +227,21 @@ export class LoginComponent {
   }
 
   /**
-   * Redirects the browser to the Moodle logout endpoint provided by site configuration
-   * to clear conflicting web sessions.
+   * Opens the Moodle logout URL via {@link PlatformService.openExternalUrl} so both
+   * web browsers and Tauri desktop wrappers launch the external browser cleanly.
+   *
+   * @param event Click event from the anchor element.
+   * @param logoutUrl Moodle logout endpoint URL.
    */
-  protected onRedirectToLogout(): void {
-    const logoutUrl = this.store.siteConfig()?.logoutUrl;
-    if (logoutUrl) {
-      void this.platformService.openExternalUrl(logoutUrl);
-    }
+  protected onOpenLogoutUrl(event: Event, logoutUrl: string): void {
+    event.preventDefault();
+    void this.platformService.openExternalUrl(logoutUrl);
   }
 
   /**
-   * Returns to the site discovery step and clears any active SSO conflict state.
+   * Returns to the site discovery step.
    */
   protected onStepBack(): void {
-    this.isConflict.set(false);
     this.store.stepBack();
   }
 
@@ -233,9 +254,9 @@ export class LoginComponent {
     if (!siteConfig || htmlContent == null) return;
 
     this.openNoticeDialog({
-      title: siteConfig.siteName,
+      title: siteConfig.name,
       subtitle: $localize`Login instructions`,
-      logoUrl: siteConfig.siteLogo,
+      logoUrl: siteConfig.logo,
       htmlContent,
     });
   }
@@ -328,33 +349,61 @@ export class LoginComponent {
   private submitAction(event: Event, action: () => Observable<unknown>): void {
     event.preventDefault();
     if (this.store.isLoading()) return;
-    action().subscribe({ error: (err: AppError) => this.snack(err.message) });
+    action().subscribe({
+      error: (err: AppError) => {
+        if (err.status === 409) {
+          this.handleConflictError();
+        } else {
+          this.snack(err.message);
+        }
+      },
+    });
   }
 
   /**
-   * Processes an incoming SSO callback URL containing the authentication token.
+   * Consumes a single-use SSO token and completes authentication via {@link LoginStore.loginSso}.
    *
-   * @param link Callback URL received from query parameters or a platform deep link.
+   * @param token Encoded SSO payload extracted from the callback URI.
    */
-  private handleSsoCallbackLink(link: string): void {
-    const token = getURIParam(link, 'token');
-    if (!token) return;
+  private consumeSsoToken(token: string): void {
+    if (this.consumedTokens.has(token)) return;
+    this.consumedTokens.add(token);
+    this.isSsoLoading.set(true);
 
-    this.store.loginSso(token).subscribe({
-      error: (err: AppError) => {
-        this.snack(err.message);
+    this.store
+      .loginSso(token)
+      .pipe(finalize(() => this.isSsoLoading.set(false)))
+      .subscribe({
+        error: (err: AppError) => {
+          if (err.status === 409) {
+            this.handleConflictError();
+          } else {
+            this.snack(err.message);
+          }
+        },
+      });
+  }
 
-        if (err.status === 409) {
-          this.isConflict.set(true);
-        }
+  /**
+   * Resolves the target site configuration (discovering it if absent during cold SSO)
+   * and displays the session conflict modal with the Moodle logout link.
+   */
+  private handleConflictError(): void {
+    const existingConfig = this.store.siteConfig();
+    if (existingConfig) {
+      this.openConflictNotice(existingConfig);
+      return;
+    }
 
-        this.router.navigate([], {
-          relativeTo: this.route,
-          queryParams: { [env.callbackParam]: null },
-          queryParamsHandling: 'merge',
-          replaceUrl: true,
-        });
-      },
-    });
+    const siteUrl = this.store.model().site.trim();
+    if (!siteUrl) {
+      this.openConflictNotice(null);
+      return;
+    }
+
+    this.store
+      .discover(false)
+      .pipe(catchError(() => of(null)))
+      .subscribe((siteConfig) => this.openConflictNotice(siteConfig));
   }
 }

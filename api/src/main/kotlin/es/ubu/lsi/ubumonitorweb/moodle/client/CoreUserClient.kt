@@ -1,19 +1,30 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 package es.ubu.lsi.ubumonitorweb.moodle.client
 
-import es.ubu.lsi.ubumonitorweb.core.client.Client
+import es.ubu.lsi.ubumonitorweb.core.client.ClientProfile
 import es.ubu.lsi.ubumonitorweb.core.resolver.PhpCollection
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleUser
 import org.springframework.web.bind.annotation.RequestParam
 
-@Client("webservice-client")
+/**
+ * HTTP client for querying Moodle user profiles during authentication bootstrap.
+ */
+@ClientProfile("bootstrap-client")
 interface CoreUserClient {
-  @Client
+  /**
+   * Retrieves Moodle user profiles matching the given [field] and [values].
+   *
+   * @param wstoken Moodle web service token.
+   * @param field unique user field name (e.g., `"id"`, `"username"`, `"email"`).
+   * @param values collection of field values to match.
+   * @return list of matching user profiles.
+   */
+  @ClientProfile
   fun getUsersByField(
     @RequestParam wstoken: String,
     @RequestParam field: String,

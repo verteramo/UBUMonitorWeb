@@ -18,30 +18,60 @@ import java.util.concurrent.TimeUnit
 /**
  * REST controller for serving binary media and static resources proxied from Moodle.
  *
- * @param resourceService service for fetching binary resources from Moodle.
+ * Applies browser caching directives while preserving the upstream resource media type.
+ *
+ * @property resourceService service for retrieving binary resources and resolving content types.
  *
  * @see ResourceService
  */
 @RestController
-@RequestMapping("/api/resources")
+@RequestMapping("/resources")
 class ResourceController(
   private val resourceService: ResourceService,
 ) {
+  private fun buildCachedResponse(resource: Pair<ByteArray?, MediaType?>): ResponseEntity<ByteArray> =
+    resource.let { (body, contentType) ->
+      body?.takeIf { it.isNotEmpty() }?.let {
+        ResponseEntity
+          .ok()
+          .contentType(contentType ?: MediaType.APPLICATION_OCTET_STREAM)
+          .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePrivate())
+          .body(body)
+      } ?: ResponseEntity.notFound().build()
+    }
+
   /**
-   * Retrieves a user's profile picture in PNG format at the requested size variant,
+   * Retrieves a user's profile picture at the requested size variant,
    * instructing the client browser to cache the response privately for 1 hour.
    *
    * @param id Moodle user identifier.
    * @param size image size variant (`f1`, `f2`, or `f3`).
-   * @return [ResponseEntity] containing raw PNG image bytes and private cache headers.
+   * @return [ResponseEntity] containing image bytes, resolved content type, and private cache headers.
    */
-  @GetMapping("/user-icon/{id}/{size:f1|f2|f3}", produces = [MediaType.IMAGE_PNG_VALUE])
-  fun getUserIcon(
+  @GetMapping("/user-picture/{id}/{size:f1|f2|f3}")
+  fun getUserPicture(
     @PathVariable id: Int,
     @PathVariable size: String,
-  ): ResponseEntity<ByteArray> =
-    ResponseEntity
-      .ok()
-      .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePrivate())
-      .body(resourceService.getUserIcon(id, size))
+  ): ResponseEntity<ByteArray> = buildCachedResponse(resourceService.getUserPicture(id, size))
+
+  /**
+   * Retrieves a course overview picture in its native format (e.g., PNG, JPEG, WebP),
+   * instructing the client browser to cache the response privately for 1 hour.
+   *
+   * @param id Moodle context or course identifier.
+   * @param file image file name.
+   * @return [ResponseEntity] containing image bytes, resolved content type, and private cache headers.
+   */
+  @GetMapping("/course-picture/{id}/{file}")
+  fun getCoursePicture(
+    @PathVariable id: Int,
+    @PathVariable file: String,
+  ): ResponseEntity<ByteArray> = buildCachedResponse(resourceService.getCoursePicture(id, file))
+
+  @GetMapping("/badge-picture/{courseId}/{id}/{size:f1|f2|f3}")
+  fun getBadgePicture(
+    @PathVariable courseId: Int,
+    @PathVariable id: Int,
+    @PathVariable size: String,
+  ): ResponseEntity<ByteArray> = buildCachedResponse(resourceService.getBadgePicture(courseId, id, size))
 }

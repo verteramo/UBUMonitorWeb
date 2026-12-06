@@ -9,24 +9,33 @@
 use serde::Deserialize;
 use std::{env, fs, path::PathBuf};
 
-/// Subset of `src/metadata.json` needed for sidecar binary resolution at build time.
+/// Subset of root `project.json` needed for sidecar binary resolution at build time.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct BuildMetadata {
-  sidecar_name: String,
+  name: String,
+  service_dir: String,
 }
 
-/// Raw JSON content of the shared project metadata file.
-const METADATA_JSON: &str = include_str!("src/metadata.json");
+impl BuildMetadata {
+  fn sidecar_name(&self) -> String {
+    format!("{}-{}", self.name, self.service_dir)
+  }
+}
+
+/// Raw JSON content of the shared root project metadata file.
+const PROJECT_JSON: &str = include_str!("../project.json");
 
 /// Creates an empty placeholder sidecar binary if absent and invokes `tauri_build`.
 ///
 /// # Panics
 ///
-/// Panics if `src/metadata.json` cannot be parsed.
+/// Panics if root `project.json` cannot be parsed.
 fn main() {
+  println!("cargo:rerun-if-changed=../project.json");
+
   let meta: BuildMetadata =
-    serde_json::from_str(METADATA_JSON).expect("Failed to parse src/metadata.json");
+    serde_json::from_str(PROJECT_JSON).expect("Failed to parse root project.json");
 
   if let Ok(target) = env::var("TARGET") {
     let ext = if target.contains("windows") {
@@ -34,7 +43,7 @@ fn main() {
     } else {
       ""
     };
-    let bin_path = PathBuf::from("binaries").join(format!("{}-{target}{ext}", meta.sidecar_name));
+    let bin_path = PathBuf::from("binaries").join(format!("{}-{target}{ext}", meta.sidecar_name()));
 
     if !bin_path.exists() {
       let _ = fs::create_dir_all("binaries");

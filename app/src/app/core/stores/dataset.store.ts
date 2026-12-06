@@ -6,21 +6,14 @@
 
 import { computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { IndexedLogRecord, LogRecord } from '@core/models/log-record';
+import { IndexedLogRecord } from '@core/models/log-record';
 import { Module } from '@core/models/module';
 import { Participant } from '@core/models/participant';
 import { Section } from '@core/models/section';
-import { CourseService } from '@core/services/course.service';
-import {
-  patchState,
-  signalStore,
-  withComputed,
-  withMethods,
-  withProps,
-  withState,
-} from '@ngrx/signals';
+import { CourseDataset, CourseService } from '@core/services/course.service';
+import { signalStore, withComputed, withMethods, withProps } from '@ngrx/signals';
 import { fnv1aHash } from '@shared/utils/string.util';
-import { catchError, finalize, forkJoin, of, tap } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
 import { SessionStore } from './session.store';
 
 /**
@@ -41,21 +34,13 @@ export type LogEvent = {
 };
 
 /**
- * Raw dataset state fetched for the active course.
- */
-export type DatasetState = {
-  participants: Participant[];
-  sections: Section[];
-  logRecords: LogRecord[];
-};
-
-/**
  * Default empty dataset state before course data is loaded.
  */
-const initialState: DatasetState = {
+const initialState: CourseDataset = {
   participants: [],
   sections: [],
   logRecords: [],
+  fetchedAt: Date.now(),
 };
 
 /**
@@ -65,12 +50,7 @@ const initialState: DatasetState = {
 export const DatasetStore = signalStore(
   { providedIn: 'root' },
 
-  withState({
-    /** Unix timestamp (in seconds) of the most recent successful dataset synchronization. */
-    lastUpdatedAt: Math.floor(Date.now() / 1000),
-  }),
-
-  withProps((store) => {
+  withProps(() => {
     const sessionStore = inject(SessionStore);
     const courseService = inject(CourseService);
     const isRefreshing = signal(false);
@@ -81,7 +61,7 @@ export const DatasetStore = signalStore(
       isRefreshing,
 
       /**
-       * Reactive resource loading participants, sections, and log records in parallel
+       * Reactive resource loading the aggregated course dataset in a single request
        * whenever `sessionStore.currentCourse` changes.
        */
       data: rxResource({
@@ -89,16 +69,9 @@ export const DatasetStore = signalStore(
         params: sessionStore.currentCourse,
         stream: ({ params: course }) =>
           course &&
-          forkJoin({
-            participants: courseService.getParticipants(course.id),
-            sections: courseService.getSections(course.id),
-            logRecords: courseService.getLogRecords(course.id),
-          }).pipe(
-            tap(() => {
-              patchState(store, { lastUpdatedAt: Math.floor(Date.now() / 1000) });
-            }),
-            catchError(() => of(initialState)),
-          ),
+          courseService
+            .getCourse(course.id)
+            .pipe(catchError(() => of({ ...initialState, fetchedAt: Date.now() }))),
       }),
     };
   }),
@@ -106,6 +79,9 @@ export const DatasetStore = signalStore(
   withComputed(({ data, isRefreshing }) => {
     /** Whether the course dataset is currently loading or evicting remote cache. */
     const isLoading = computed(() => isRefreshing() || data.isLoading());
+
+    /** Timestamp (in milliseconds) when the active dataset was synchronized from Moodle. */
+    const lastUpdatedAt = computed(() => data.value().fetchedAt);
 
     /** Single-pass indexing of participants, unique roles, and unique groups. */
     const participantIndex = computed<{
@@ -213,6 +189,7 @@ export const DatasetStore = signalStore(
 
     return {
       isLoading,
+      lastUpdatedAt,
       /** Activity log records enriched with deterministic component and event IDs. */
       logRecords: computed(() => activityIndex().logRecords),
 
@@ -249,7 +226,7 @@ export const DatasetStore = signalStore(
 
       isRefreshing.set(true);
       courseService
-        .refreshCourse(course.id)
+        .evictCourse(course.id)
         .pipe(
           finalize(() => {
             isRefreshing.set(false);

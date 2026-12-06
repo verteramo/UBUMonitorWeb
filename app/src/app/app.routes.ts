@@ -5,7 +5,7 @@
  */
 
 import { Routes } from '@angular/router';
-import { sessionGuard } from '@core/guards/session-guard';
+import { sessionGuard } from '@core/guards/session.guard';
 import { CourseSelectionComponent } from '@pages/course-selection/course-selection.component';
 import { DashboardComponent } from '@pages/dashboard/dashboard.component';
 import { LoginComponent } from '@pages/login/login.component';

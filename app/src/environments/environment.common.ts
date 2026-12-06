@@ -4,21 +4,15 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import metadata from './metadata.json';
+import project from '@root/project.json';
 
-const serviceBaseUrl = metadata.serviceBaseUrl;
+const serviceBaseUrl = project.serviceBaseUrl;
 
 /**
  * Shared environment properties for both development and production builds.
  */
 export const environment = {
-  serviceBaseUrl,
-  pwaScheme: metadata.pwaScheme,
-  desktopScheme: metadata.desktopScheme,
-  callbackEvent: metadata.callbackEvent,
-  callbackComponent: metadata.callbackComponent,
-  callbackParam: metadata.callbackParam,
-  serviceSiteHeader: metadata.serviceSiteHeader,
+  project,
   endpoints: {
     auth: {
       login: `${serviceBaseUrl}/auth/login`,
@@ -34,5 +28,6 @@ export const environment = {
       settings: `${serviceBaseUrl}/system/settings`,
     },
     courses: `${serviceBaseUrl}/courses`,
+    badges: `${serviceBaseUrl}/badges`,
   },
 };

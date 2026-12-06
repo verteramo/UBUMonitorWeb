@@ -4,8 +4,9 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -14,6 +15,7 @@ import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { User } from '@core/models/user';
 import { AppearanceComponent } from '@shared/components/appearance.component';
 import { AvatarComponent } from '@shared/components/avatar.component';
+import { UserProfileDialogComponent } from '@shared/components/user-profile-dialog.component';
 
 /**
  * Dashboard navigation bar component built with a standard Angular Material toolbar.
@@ -23,6 +25,7 @@ import { AvatarComponent } from '@shared/components/avatar.component';
   imports: [
     MatToolbarModule,
     MatButtonModule,
+    MatDialogModule,
     MatDividerModule,
     MatIconModule,
     MatMenuModule,
@@ -114,6 +117,10 @@ import { AvatarComponent } from '@shared/components/avatar.component';
         <div class="menu-header">{{ user().fullName }}</div>
         <mat-divider />
 
+        <button mat-menu-item (click)="onOpenProfile()">
+          <mat-icon aria-hidden="true">person_outline</mat-icon>
+          <span i18n>Profile</span>
+        </button>
         <button mat-menu-item (click)="onChangeCourse()">
           <mat-icon aria-hidden="true">swap_horiz</mat-icon>
           <span i18n>Change course</span>
@@ -128,6 +135,8 @@ import { AvatarComponent } from '@shared/components/avatar.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NavbarComponent {
+  private readonly dialog = inject(MatDialog);
+
   /** Authenticated user. */
   readonly user = input.required<User>();
 
@@ -152,23 +161,37 @@ export class NavbarComponent {
   protected readonly openSidebarLabel = $localize`Open sidebar`;
   protected readonly closeSidebarLabel = $localize`Close sidebar`;
 
+  /** Emits sidebar toggle event and keeps the tooltip visible immediately after click. */
   protected onToggleSidebar(tooltip: MatTooltip): void {
     this.toggleSidebar.emit();
     queueMicrotask(() => tooltip.show(0));
   }
 
+  /** Opens the authenticated user profile and Moodle site context modal. */
+  protected onOpenProfile(): void {
+    this.dialog.open(UserProfileDialogComponent, {
+      width: '90vw',
+      maxWidth: '580px',
+      data: this.user(),
+    });
+  }
+
+  /** Emits the save state action event. */
   protected onSave(): void {
     this.save.emit();
   }
 
+  /** Emits the open settings modal event. */
   protected onOpenSettings(): void {
     this.openSettings.emit();
   }
 
+  /** Emits the course change navigation event. */
   protected onChangeCourse(): void {
     this.changeCourse.emit();
   }
 
+  /** Emits the session logout event. */
   protected onLogout(): void {
     this.logout.emit();
   }

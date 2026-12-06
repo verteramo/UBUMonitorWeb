@@ -1,26 +1,27 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 package es.ubu.lsi.ubumonitorweb.moodle.client
 
-import es.ubu.lsi.ubumonitorweb.core.client.Client
+import es.ubu.lsi.ubumonitorweb.core.client.ClientProfile
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleSiteInfo
 import org.springframework.web.bind.annotation.RequestParam
-import org.springframework.web.service.annotation.PostExchange
 
 /**
- * Cliente HTTP que obtiene los datos del user, se hidrata desde el perfil `user` definido
- * en el fichero de configuración de la aplicación.
+ * HTTP client for retrieving Moodle site and session metadata during authentication bootstrap.
  */
-@Client("webservice-client")
+@ClientProfile("bootstrap-client")
 interface CoreWebserviceClient {
   /**
-   * Solicitud de los datos del user.
+   * Retrieves site metadata, user identity, and enabled capabilities for the given [wstoken].
+   *
+   * @param wstoken Moodle web service token.
+   * @return site and session information.
    */
-  @Client
+  @ClientProfile
   fun getSiteInfo(
     @RequestParam wstoken: String,
   ): MoodleSiteInfo

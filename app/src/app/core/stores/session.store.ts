@@ -47,12 +47,13 @@ export const SessionStore = signalStore(
   })),
   withMethods((store, router = inject(Router)) => ({
     /**
-     * Stores the authenticated user and navigates to the course selection view.
+     * Stores the authenticated user, resets any previous course selection,
+     * and navigates to the course selection view.
      *
      * @param user Authenticated user profile.
      */
     setUser(user: User): void {
-      patchState(store, { user });
+      patchState(store, { user, course: null });
       router.navigate(['/course']);
     },
 
@@ -72,6 +73,13 @@ export const SessionStore = signalStore(
     clearCourse(): void {
       patchState(store, { course: null });
       router.navigate(['/course']);
+    },
+
+    /**
+     * Resets session state to initial defaults without triggering navigation.
+     */
+    reset(): void {
+      patchState(store, initialState);
     },
 
     /**

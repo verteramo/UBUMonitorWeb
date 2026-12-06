@@ -27,7 +27,15 @@ const YEAR_MS = 365 * DAY_MS;
  * - 'relative': <N>m | <N>d | <N>h | <N>min | Just now
  */
 export type TimestampFormat =
-  'datetime' | 'medium' | 'date' | 'time' | 'hour' | 'weekday' | 'month' | 'relative';
+  | 'datetimefull'
+  | 'datetime'
+  | 'medium'
+  | 'date'
+  | 'time'
+  | 'hour'
+  | 'weekday'
+  | 'month'
+  | 'relative';
 
 /**
  * Inclusive [start, end] timestamp interval tuple.
@@ -40,13 +48,20 @@ export type TimestampRange = readonly [start: number, end: number];
 export type DayBoundary = 'start' | 'end';
 
 const FORMAT_OPTIONS: Record<Exclude<TimestampFormat, 'relative'>, Intl.DateTimeFormatOptions> = {
-  datetime: {
+  datetimefull: {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+  },
+  datetime: {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
   },
   medium: {
     year: 'numeric',

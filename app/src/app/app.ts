@@ -13,11 +13,12 @@ import {
   Renderer2,
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { PlatformService } from '@core/platform';
 import { SettingsStore } from '@core/settings';
 
 /**
- * Root application component managing the router outlet and active theme
- * and palette synchronization.
+ * Root application component managing the router outlet, platform runtime hooks,
+ * and active theme/palette synchronization.
  *
  * @see https://angular.dev/reference/configs/file-structure
  */
@@ -31,8 +32,11 @@ export class App {
   private readonly document = inject(DOCUMENT);
   private readonly renderer = inject(Renderer2);
   private readonly settings = inject(SettingsStore);
+  private readonly platformService = inject(PlatformService);
 
   constructor() {
+    this.platformService.initialize();
+
     effect(() => {
       const element = this.document.documentElement;
       this.renderer.removeClass(element, 'light');

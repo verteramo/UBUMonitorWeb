@@ -6,6 +6,7 @@
 
 package es.ubu.lsi.ubumonitorweb.core.system
 
+import es.ubu.lsi.ubumonitorweb.core.logging.Loggable
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 import tools.jackson.dataformat.yaml.YAMLMapper
@@ -23,6 +24,7 @@ import java.io.File
  * @see SystemController
  */
 @Service
+@Loggable
 class SettingsService(
   private val mapper: YAMLMapper,
   properties: SystemProperties,
@@ -48,9 +50,7 @@ class SettingsService(
     }
 
     return runCatching {
-      mapper.readValue<Map<String, Any>>(settingsFile).also {
-        logger.debug { "Settings read from: '$settingsFile'." }
-      }
+      mapper.readValue<Map<String, Any>>(settingsFile)
     }.onFailure {
       logger.error(it) { "Error reading settings from: '$settingsFile'." }
     }.getOrElse { emptyMap() }
@@ -62,11 +62,9 @@ class SettingsService(
    * @param settings map of setting entries to persist.
    */
   fun saveSettings(settings: Map<String, Any>) {
-    logger.debug { "Writing settings to '$settingsFile': '$settings'." }
     runCatching {
       settingsFile.parentFile?.mkdirs()
       mapper.writeValue(settingsFile, settings)
-      logger.debug { "Settings written to: '$settingsFile'." }
     }.onFailure {
       logger.error(it) { "Error writing settings to: '$settingsFile'." }
     }

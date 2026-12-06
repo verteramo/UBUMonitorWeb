@@ -6,6 +6,7 @@
 
 package es.ubu.lsi.ubumonitorweb.core.security
 
+import es.ubu.lsi.ubumonitorweb.core.logging.Loggable
 import org.apache.hc.client5.http.cookie.Cookie
 import org.apache.hc.client5.http.cookie.CookieStore
 import org.apache.hc.client5.http.impl.cookie.BasicClientCookie
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service
  * @see AuthService
  */
 @Service
+@Loggable(logArgs = false)
 class CookieService(
   private val cookieStore: CookieStore,
 ) {

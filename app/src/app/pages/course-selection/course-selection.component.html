@@ -5,7 +5,7 @@
 -->
 
 <div class="container">
-  <!-- Top application bar with appearance toggle, refresh, and logout actions -->
+  <!-- Top application bar with appearance toggle, about, refresh, and logout actions -->
   <header class="primary-container-surface">
     <div class="header-title">
       <mat-icon class="header-icon" aria-hidden="true">school</mat-icon>
@@ -17,6 +17,17 @@
 
       <span class="nav-divider" aria-hidden="true"></span>
 
+      <button
+        matIconButton
+        type="button"
+        (click)="onOpenAbout()"
+        matTooltip="About"
+        i18n-matTooltip
+        i18n-aria-label
+        aria-label="About"
+      >
+        <mat-icon aria-hidden="true">info</mat-icon>
+      </button>
       <button
         matIconButton
         type="button"
@@ -49,7 +60,22 @@
     <app-avatar [data]="user" [size]="44" />
 
     <div class="user-details">
-      <h2>{{ user.fullName }}</h2>
+      <div class="user-name-row">
+        <h2>{{ user.fullName }}</h2>
+        <button
+          matIconButton
+          type="button"
+          class="profile-btn"
+          (click)="onOpenProfile()"
+          matTooltip="User profile"
+          i18n-matTooltip
+          i18n-aria-label
+          aria-label="User profile"
+        >
+          <mat-icon aria-hidden="true">person_outline</mat-icon>
+        </button>
+      </div>
+
       <a [href]="user.siteUrl" target="_blank" rel="noopener noreferrer">
         <span>{{ user.siteName }}</span>
         <mat-icon aria-hidden="true">open_in_new</mat-icon>

@@ -24,7 +24,7 @@ import java.lang.reflect.AnnotatedElement
 import java.lang.reflect.Method
 
 /**
- * Processor for injecting [Client] profile metadata into outgoing [HttpRequestValues].
+ * Processor for injecting [ClientProfile] profile metadata into outgoing [HttpRequestValues].
  *
  * Resolves static configuration values, dynamic [PropertyProvider] beans, forwarded headers,
  * and body serialization rules defined in [ClientProperties] for the target profile.
@@ -33,7 +33,7 @@ import java.lang.reflect.Method
  * @param context Spring application context for resolving property provider beans.
  * @param properties global HTTP client configuration properties.
  *
- * @see Client
+ * @see ClientProfile
  * @see ClientProperties
  * @see PropertyProvider
  */
@@ -68,7 +68,10 @@ class ClientProcessor(
    * Profile name declared on the annotated element, or `null` if absent.
    */
   private val AnnotatedElement.profileName: String?
-    get() = AnnotatedElementUtils.getMergedAnnotation(this, Client::class.java)?.profileName?.takeIf { it.isNotBlank() }
+    get() =
+      AnnotatedElementUtils.getMergedAnnotation(this, ClientProfile::class.java)?.profileName?.takeIf {
+        it.isNotBlank()
+      }
 
   /**
    * Whether this string represents the `Content-Type` header (case-insensitive).
@@ -82,9 +85,8 @@ class ClientProcessor(
   private val MethodParameter.isContentTypeHeader: Boolean
     get() =
       getParameterAnnotation(RequestHeader::class.java)
-        ?.let {
-          it.value.ifBlank { it.name }
-        }?.ifBlank { parameterName }
+        ?.let { it.value.ifBlank { it.name } }
+        ?.ifBlank { parameterName }
         ?.isContentTypeHeader ?: false
 
   /**
@@ -176,7 +178,7 @@ class ClientProcessor(
          */
         profile.providers.forEach { (name, provider) ->
           if (parameters.none { it.httpParamName == name }) {
-            context.getBean(provider.bean).invoke(method, paramsMap).also {
+            context.getBean(provider.bean).invoke(method, paramsMap)?.let {
               when (provider.location) {
                 Location.HEADER -> requestValues.addHeader(name, it.toString())
                 Location.COOKIE -> requestValues.addCookie(name, it.toString())

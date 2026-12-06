@@ -6,38 +6,38 @@
 
 package es.ubu.lsi.ubumonitorweb.moodle.client
 
-import es.ubu.lsi.ubumonitorweb.core.client.Client
+import es.ubu.lsi.ubumonitorweb.core.client.ClientProfile
 import es.ubu.lsi.ubumonitorweb.core.resolver.PhpMap
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleCourse
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleUser
 import org.springframework.web.bind.annotation.RequestParam
 
 /**
- * HTTP client for interacting with Moodle enrollment services.
+ * HTTP client for querying Moodle user enrollments and course participants.
  */
-@Client("webservice-client")
+@ClientProfile("webservice-client")
 interface CoreEnrolClient {
   /**
    * Retrieves the courses in which the specified user is enrolled.
    *
-   * @param userid user identifier in Moodle
-   * @param returnusercount flag for including the enrolled user count (`1` by default, `0` to omit it)
-   * @return list of courses in which the user is enrolled
+   * @param userid Moodle user identifier.
+   * @param returnusercount whether to include enrolled user counts (`1` to include, `0` to omit).
+   * @return list of enrolled courses.
    */
-  @Client
+  @ClientProfile
   fun getUsersCourses(
     @RequestParam userid: Int,
     @RequestParam returnusercount: Int = 0,
   ): List<MoodleCourse>
 
   /**
-   * Retrieves the enrolled users for the specified course ID.
+   * Retrieves the users enrolled in the specified course.
    *
-   * @param courseid course identifier in Moodle
-   * @param options optional key-value pairs for filtering the returned users
-   * @return list of users enrolled in the course
+   * @param courseid Moodle course identifier.
+   * @param options optional key-value pairs for filtering results.
+   * @return list of enrolled users.
    */
-  @Client
+  @ClientProfile
   fun getEnrolledUsers(
     @RequestParam courseid: Int,
     @PhpMap(keyName = "name") options: List<Pair<String, Any>> = emptyList(),

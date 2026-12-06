@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController
  * @see User
  */
 @RestController
-@RequestMapping("/api/session")
+@RequestMapping("/session")
 class SessionController(
   private val userService: UserService,
 ) {

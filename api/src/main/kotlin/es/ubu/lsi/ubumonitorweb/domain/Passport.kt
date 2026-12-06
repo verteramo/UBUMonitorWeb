@@ -20,7 +20,7 @@ import java.util.UUID
  * $siteid = md5($CFG->wwwroot.$passport);
  * ```
  *
- * @property url target Moodle site URL associated with the authentication request.
+ * @property site target Moodle site URL associated with the authentication request.
  * @property uuid unique identifier appended to the URL before computing the signature.
  *
  * @see UUID
@@ -28,11 +28,11 @@ import java.util.UUID
  * @see es.ubu.lsi.ubumonitorweb.core.crypto.CryptoExtensions
  */
 data class Passport(
-  val url: String,
+  val site: String,
   val uuid: String = UUID.randomUUID().toString(),
 ) {
   /**
-   * Lowercase hexadecimal MD5 digest of the concatenated [url] and [uuid].
+   * Lowercase hexadecimal MD5 digest of the concatenated [site] and [uuid].
    */
-  val signature: String = (url + uuid).md5().hexString
+  val signature: String = (site + uuid).md5().hexString
 }

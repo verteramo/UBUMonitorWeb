@@ -13,7 +13,7 @@ import { PlatformService } from './platform.service';
  * Standard browser / PWA platform implementation.
  */
 export class WebPlatformService extends PlatformService {
-  readonly callbackScheme = env.pwaScheme;
+  readonly callbackScheme = env.project.pwaScheme;
 
   override get providers(): Array<Provider | EnvironmentProviders> {
     return [

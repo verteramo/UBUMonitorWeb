@@ -15,26 +15,26 @@ import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
 
 /**
- * Single source of truth registry for log parsing templates.
+ * Single source of truth registry for log record parsing templates.
  *
  * Aggregates, deduplicates, and compiles templates from multiple YAML sources:
- * 1. **Internal resources**: Bundled resources configured via [LogsProperties.internalTemplateResources]
+ * 1. **Internal resources**: Bundled resources configured via [LogRecordProperties.internalTemplateResources]
  *    providing default templates.
- * 2. **External files**: Optional files configured via [LogsProperties.templateFiles], allowing
+ * 2. **External files**: Optional files configured via [LogRecordProperties.templateFiles], allowing
  *    modular overrides or custom additions for specific Moodle plugins without recompiling the application.
  *
  * Templates are initially merged as raw regex strings to guarantee deduplication before being compiled into
  * [Pattern] instances, optimizing memory and startup performance.
  *
- * @param properties log configuration properties.
+ * @param properties log record configuration properties.
  * @param mapper mapper for deserialization.
  *
- * @see LogsProperties
+ * @see LogRecordProperties
  */
 @Component
-@EnableConfigurationProperties(LogsProperties::class)
+@EnableConfigurationProperties(LogRecordProperties::class)
 class LogTemplateRegistry(
-  properties: LogsProperties,
+  properties: LogRecordProperties,
   mapper: YAMLMapper,
 ) {
   /**

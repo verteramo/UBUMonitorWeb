@@ -6,21 +6,61 @@
 
 package es.ubu.lsi.ubumonitorweb.core.system
 
+import es.ubu.lsi.ubumonitorweb.Application
+import org.springframework.aot.hint.annotation.RegisterReflectionForBinding
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.io.ClassPathResource
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.servlet.config.annotation.PathMatchConfigurer
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
+import shared.ProjectMetadata
+import tools.jackson.databind.json.JsonMapper
 import tools.jackson.dataformat.csv.CsvMapper
 import tools.jackson.dataformat.yaml.YAMLMapper
 import tools.jackson.module.kotlin.kotlinModule
 
 /**
- * Configuration for registering system-wide infrastructure beans and enabling [SystemProperties].
+ * Configuration for registering system-wide infrastructure beans, MVC path prefixes,
+ * and enabling [SystemProperties].
  *
  * @see SystemProperties
+ * @see ProjectMetadata
  */
 @Configuration
 @EnableConfigurationProperties(SystemProperties::class)
+@RegisterReflectionForBinding(ProjectMetadata::class)
 class SystemConfiguration {
+  /**
+   * Bean for providing centralized [ProjectMetadata] loaded from `classpath:metadata.json`.
+   *
+   * @param mapper Spring-managed [JsonMapper] configured with Kotlin and Jackson defaults.
+   * @return deserialized [ProjectMetadata] instance.
+   */
+  @Bean
+  fun projectMetadata(mapper: JsonMapper): ProjectMetadata =
+    ClassPathResource("project.json").inputStream.use { input ->
+      mapper.readValue(input, ProjectMetadata::class.java)
+    }
+
+  /**
+   * Bean for prefixing all application [RestController] endpoints with [ProjectMetadata.serviceBaseUrl].
+   *
+   * @param metadata centralized project metadata defining the service base URL path.
+   * @return configured [WebMvcConfigurer] instance.
+   */
+  @Bean
+  fun webMvcConfigurer(metadata: ProjectMetadata): WebMvcConfigurer =
+    object : WebMvcConfigurer {
+      override fun configurePathMatch(configurer: PathMatchConfigurer) {
+        configurer.addPathPrefix(metadata.serviceBaseUrl) { controllerType ->
+          controllerType.isAnnotationPresent(RestController::class.java) &&
+            controllerType.packageName.startsWith(Application::class.java.packageName)
+        }
+      }
+    }
+
   /**
    * Bean for providing a shared [CsvMapper] configured with Kotlin module support.
    *

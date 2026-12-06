@@ -14,12 +14,18 @@ import jakarta.persistence.Table
 /**
  * JPA entity for persisting user data.
  *
+ * @property uid canonical SHA-256 hex digest identifying the user across platforms.
+ *
  * @see UserRepository
  * @see UserService
  */
 @Entity
 @Table(name = "users")
-class UserEntity {
+class UserEntity(
+  @Id
+  @Column(nullable = false, length = 64)
+  var uid: String? = null,
+) {
   /**
    * Data class for encapsulating sensitive session artifacts persisted in encrypted form.
    *
@@ -47,17 +53,6 @@ class UserEntity {
       val isSecure: Boolean,
     )
   }
-
-  /**
-   * Hex digest identifying user across platforms via normalized email. If unavailable, falls back
-   * to site URL and user ID to ensure uniqueness within single platform.
-   *
-   * @see UserService.getId
-   * @see UserService.getIdHash
-   */
-  @Id
-  @Column(nullable = false, length = 64)
-  var id: String? = null
 
   /**
    * Encrypted binary blob storing serialized [Vault].

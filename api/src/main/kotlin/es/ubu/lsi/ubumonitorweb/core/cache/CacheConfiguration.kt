@@ -15,15 +15,9 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
 /**
- * Spring configuration enabling and customizing in-memory caching via Caffeine.
+ * Spring configuration enabling Caffeine-backed in-memory caching.
  *
- * Registers all [CacheRegion] entries and applies bounded eviction policies configured
- * through [CacheProperties].
- *
- * @param properties externalized cache sizing and expiration properties.
- * @see CacheProperties
- * @see CacheRegion
- * @see es.ubu.lsi.ubumonitorweb.core.config.DatasetCacheService
+ * @param properties cache sizing and expiration settings.
  */
 @Configuration
 @EnableCaching
@@ -32,16 +26,15 @@ class CacheConfiguration(
   private val properties: CacheProperties,
 ) {
   /**
-   * Creates and configures the application [CacheManager] backed by Caffeine using
-   * all regions defined in [CacheRegion] and the bounds defined in [CacheProperties].
+   * Creates the application [CacheManager] configured with [CacheProperties].
    *
    * @return configured [CaffeineCacheManager] instance.
    */
   @Bean
   fun cacheManager(): CacheManager =
-    CaffeineCacheManager(*CacheRegion.entries.map { it.cacheName }.toTypedArray()).apply {
+    CaffeineCacheManager().apply {
       setCaffeine(
-        Caffeine.newBuilder().maximumSize(properties.maximumSize).expireAfterAccess(properties.expireAfterAccess),
+        Caffeine.newBuilder().maximumSize(properties.maxSize).expireAfterAccess(properties.ttl),
       )
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
@@ -7,10 +7,10 @@
 package es.ubu.lsi.ubumonitorweb.moodle.dto
 
 /**
- * Representa las credenciales de acceso devueltas por los webservices de Moodle.
+ * Authentication credentials returned by Moodle's token endpoint (`login/token.php`).
  *
- * @property token Token principal para autorizar las peticiones a la API.
- * @property privatetoken Token secundario para operaciones específicas como el autologin.
+ * @property token primary web service token used to authorize API requests.
+ * @property privatetoken optional secondary token required for privileged operations such as autologin.
  */
 data class MoodleToken(
   val token: String,

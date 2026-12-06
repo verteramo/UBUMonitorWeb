@@ -1,36 +1,28 @@
-umw:
-  system:
-    public-routes:
-      - /
-      - /api/system/settings
-      - /api/auth/discover
-      - /api/auth/login-sso
-      - /api/auth/login
-      - /index.html
-      - /*.js
-      - /*.css
-      - /*.ico
-      - /*.svg
-      - /*.gif
-      - /*.png
-      - /*.jpg
-      - /*.jpeg
-      - /*.webmanifest
+#
+# This file is part of UBUMonitorWeb.
+#
+# @author Marcelo Verteramo Pérsico
+#
 
-# Jackson no lanza excepción y convierte los valores null
-# en ceros para los tipos numéricos primitivos
+################################################################################
+# Serialization (Jackson)
+################################################################################
+
 spring:
+  # Coerce null values to zero for primitive numeric fields in Moodle payloads
   jackson:
     deserialization:
       fail-on-null-for-primitives: false
 
-# Actuator
+################################################################################
+# Disabled endpoints (Monitoring, SpringDoc API Documentation)
+################################################################################
+
 management:
   endpoints:
     access:
       default: none
 
-# Springdoc
 springdoc:
   api-docs:
     enabled: false

@@ -9,6 +9,7 @@ package es.ubu.lsi.ubumonitorweb.core.security
 import es.ubu.lsi.ubumonitorweb.core.crypto.CipherStrategy
 import es.ubu.lsi.ubumonitorweb.core.crypto.CryptoExtensions
 import es.ubu.lsi.ubumonitorweb.core.crypto.CryptoExtensions.sha256
+import es.ubu.lsi.ubumonitorweb.core.logging.Loggable
 import es.ubu.lsi.ubumonitorweb.domain.User
 import org.springframework.stereotype.Service
 import tools.jackson.dataformat.yaml.YAMLMapper
@@ -32,64 +33,40 @@ import tools.jackson.module.kotlin.readValue
  * @see CryptoExtensions
  */
 @Service
+@Loggable(logArgs = false)
 class UserService(
   private val mapper: YAMLMapper,
   private val cipherStrategy: CipherStrategy,
   private val userRepository: UserRepository,
 ) {
   /**
-   * Finds existing [UserEntity] by canonical [hash] identifier, or instantiates a new transient
+   * Finds existing [UserEntity] by canonical [uid] identifier, or instantiates a new transient
    * entity if none exists.
    *
-   * @param hash hex-encoded SHA-256 canonical user identifier.
+   * @param uid hex-encoded SHA-256 canonical user identifier.
    * @return existing or newly initialized [UserEntity].
    */
-  private fun findOrCreateByHash(hash: String): UserEntity =
-    userRepository.findById(hash).orElseGet { UserEntity().apply { id = hash } }
+  private fun findOrCreate(uid: String): UserEntity = userRepository.findById(uid).orElseGet { UserEntity(uid) }
 
   /**
-   * Finds existing [UserEntity] for [user], or instantiates a new transient entity if none exists.
-   *
-   * @param user authenticated domain user.
-   * @return existing or newly initialized [UserEntity].
-   */
-  private fun findOrCreate(user: User): UserEntity = findOrCreateByHash(user.uid)
-
-  /**
-   * Decrypts and deserializes [UserEntity.Vault] for user identified by [email], [siteUrl], and [userId]
+   * Decrypts and deserializes [UserEntity.Vault] for user identified by [uid]
    * using SHA-256 key derived from [token].
    *
-   * @param email user email address, if available.
-   * @param siteUrl base URL of Moodle site.
-   * @param userId numeric Moodle user identifier.
+   * @param uid hex-encoded SHA-256 canonical user identifier.
    * @param token Moodle web service token used to derive decryption key.
    * @return decrypted [UserEntity.Vault], or `null` if absent or decryption fails.
    */
   fun getVault(
-    email: String?,
-    siteUrl: String,
-    userId: Int,
+    uid: String,
     token: String,
   ): UserEntity.Vault? =
     runCatching {
-      findOrCreateByHash(User.computeUid(email, siteUrl, userId)).vault?.let {
+      findOrCreate(uid).vault?.let {
         cipherStrategy.decrypt(it, token.sha256()).let { bytes ->
           mapper.readValue<UserEntity.Vault>(bytes)
         }
       }
     }.getOrNull()
-
-  /**
-   * Decrypts and deserializes [UserEntity.Vault] for [user] using SHA-256 key derived from [token].
-   *
-   * @param user authenticated domain user.
-   * @param token Moodle web service token used to derive decryption key.
-   * @return decrypted [UserEntity.Vault], or `null` if absent or decryption fails.
-   */
-  fun getVault(
-    user: User,
-    token: String,
-  ): UserEntity.Vault? = getVault(user.email, user.siteUrl, user.id, token)
 
   /**
    * Serializes, encrypts, and persists [newVault] for [user] using SHA-256 key derived from [token].
@@ -105,7 +82,7 @@ class UserService(
   ) {
     runCatching {
       cipherStrategy.encrypt(mapper.writeValueAsBytes(newVault), token.sha256()).let { encrypted ->
-        findOrCreate(user).let {
+        findOrCreate(user.uid).let {
           it.vault = encrypted
           userRepository.save(it)
         }
@@ -122,7 +99,7 @@ class UserService(
    * @return mutable map of user storage entries.
    */
   fun getStorage(user: User): MutableMap<String, Any> =
-    findOrCreate(user).storage?.let {
+    findOrCreate(user.uid).storage?.let {
       mapper.readValue<MutableMap<String, Any>>(it)
     } ?: mutableMapOf()
 
@@ -136,7 +113,7 @@ class UserService(
     user: User,
     storage: Map<String, Any>,
   ) {
-    findOrCreate(user).let {
+    findOrCreate(user.uid).let {
       it.storage = mapper.writeValueAsString(storage)
       userRepository.save(it)
     }

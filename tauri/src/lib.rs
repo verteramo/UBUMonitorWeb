@@ -8,24 +8,35 @@
 
 use serde::Deserialize;
 use std::sync::{Arc, Mutex};
-use tauri::{Emitter, Manager, RunEvent, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_shell::{
   ShellExt,
   process::{CommandChild, CommandEvent},
 };
 
-/// Shared project configuration embedded from `src/metadata.json`.
+/// Shared project configuration embedded from root `project.json`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct AppMetadata {
-  sidecar_name: String,
-  desktop_scheme: String,
+  name: String,
+  short_name: String,
+  service_dir: String,
   callback_event: String,
 }
 
-/// Raw JSON content of the shared project metadata file.
-const METADATA_JSON: &str = include_str!("metadata.json");
+impl AppMetadata {
+  fn sidecar_name(&self) -> String {
+    format!("{}-{}", self.name, self.service_dir)
+  }
+
+  fn desktop_scheme(&self) -> &str {
+    &self.short_name
+  }
+}
+
+/// Raw JSON content of the shared root project metadata file.
+const PROJECT_JSON: &str = include_str!("../../project.json");
 
 /// Default local port used by the Spring Boot API during debug builds.
 const DEV_API_PORT: u16 = 8080;
@@ -77,33 +88,80 @@ fn kill_sidecar(child_mutex: &Mutex<Option<CommandChild>>) {
   }
 }
 
+/// Restores and focuses the main application window safely on the UI thread,
+/// and forwards valid deep-link callback URLs to the frontend.
+///
+/// # Arguments
+///
+/// * `app` - Active Tauri [`AppHandle`].
+/// * `raw_url` - Incoming candidate URI string.
+/// * `expected_prefix` - Required custom scheme prefix (e.g., `"umw://"`).
+/// * `callback_event` - Frontend event channel name used to deliver the URI.
+fn dispatch_deep_link(
+  app: &AppHandle,
+  raw_url: String,
+  expected_prefix: &str,
+  callback_event: &str,
+) {
+  if !raw_url.starts_with(expected_prefix) {
+    return;
+  }
+
+  let focus_handle = app.clone();
+  let _ = app.run_on_main_thread(move || {
+    if let Some(window) = focus_handle.get_webview_window("main") {
+      let _ = window.show();
+      let _ = window.unminimize();
+      let _ = window.set_focus();
+    }
+  });
+
+  let _ = app.emit(callback_event, raw_url);
+}
+
 /// Initializes and runs the Tauri application lifecycle.
 ///
 /// # Panics
 ///
-/// Panics if `src/metadata.json` is invalid or the Tauri context fails to build.
+/// Panics if root `project.json` is invalid or the Tauri context fails to build.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let app_meta: AppMetadata =
-    serde_json::from_str(METADATA_JSON).expect("Failed to parse src/metadata.json");
+    serde_json::from_str(PROJECT_JSON).expect("Failed to parse root project.json");
 
   let mut builder = tauri::Builder::default();
 
+  let scheme_prefix = format!("{}://", app_meta.desktop_scheme());
   let callback_event_single = app_meta.callback_event.clone();
   let callback_event_deep_link = app_meta.callback_event.clone();
-  let desktop_scheme = app_meta.desktop_scheme.clone();
-  let sidecar_name = app_meta.sidecar_name.clone();
+  let scheme_prefix_single = scheme_prefix.clone();
+  let scheme_prefix_deep_link = scheme_prefix;
+  let desktop_scheme = app_meta.desktop_scheme().to_string();
+  let sidecar_name = app_meta.sidecar_name();
 
   #[cfg(desktop)]
   {
     builder = builder.plugin(tauri_plugin_single_instance::init(
       move |app, argv, _cwd| {
-        if let Some(window) = app.get_webview_window("main") {
-          let _ = window.unminimize();
-          let _ = window.set_focus();
-        }
-        if let Some(url) = argv.get(1) {
-          let _ = app.emit(&callback_event_single, url.clone());
+        if let Some(url) = argv
+          .iter()
+          .find(|arg| arg.starts_with(&scheme_prefix_single))
+        {
+          dispatch_deep_link(
+            app,
+            url.clone(),
+            &scheme_prefix_single,
+            &callback_event_single,
+          );
+        } else {
+          let focus_handle = app.clone();
+          let _ = app.run_on_main_thread(move || {
+            if let Some(window) = focus_handle.get_webview_window("main") {
+              let _ = window.show();
+              let _ = window.unminimize();
+              let _ = window.set_focus();
+            }
+          });
         }
       },
     ));
@@ -132,11 +190,12 @@ pub fn run() {
         let handle = app.handle().clone();
         app.deep_link().on_open_url(move |event| {
           if let Some(url) = event.urls().first() {
-            if let Some(window) = handle.get_webview_window("main") {
-              let _ = window.unminimize();
-              let _ = window.set_focus();
-            }
-            let _ = handle.emit(&callback_event_deep_link, url.to_string());
+            dispatch_deep_link(
+              &handle,
+              url.to_string(),
+              &scheme_prefix_deep_link,
+              &callback_event_deep_link,
+            );
           }
         });
       }

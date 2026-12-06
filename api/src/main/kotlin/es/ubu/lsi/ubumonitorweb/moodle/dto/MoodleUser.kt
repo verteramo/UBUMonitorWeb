@@ -1,59 +1,45 @@
 /*
- * Este fichero forma parte de UBUMonitorWeb.
+ * This file is part of UBUMonitorWeb.
  *
  * @author Marcelo Verteramo Pérsico
  */
 
 package es.ubu.lsi.ubumonitorweb.moodle.dto
 
-import es.ubu.lsi.ubumonitorweb.core.converter.UserIconUrlConverter
-import es.ubu.lsi.ubumonitorweb.domain.Participant
-import tools.jackson.databind.annotation.JsonDeserialize
-
+/**
+ * Moodle web service DTO representing the essential profile fields of a user
+ * returned by `core_enrol_get_enrolled_users` and `core_user_get_users_by_field`.
+ *
+ * @property id unique Moodle user identifier.
+ * @property fullname full display name of the user.
+ * @property username login username, or `null` if restricted by privacy settings.
+ * @property email email address, or `null` if hidden or unavailable.
+ * @property phone1 primary phone number, or `null` if unset.
+ * @property phone2 secondary phone number, or `null` if unset.
+ * @property firstaccess Unix epoch timestamp in seconds of the first site access.
+ * @property lastaccess Unix epoch timestamp in seconds of the most recent site access.
+ * @property lastcourseaccess Unix epoch timestamp in seconds of the most recent course access.
+ * @property country ISO country code, or `null` if unset.
+ * @property timezone preferred IANA timezone identifier, numeric UTC offset, or `"99"` for server default.
+ * @property profileimageurl raw URL of the user's profile picture returned by Moodle.
+ * @property groups course groups to which the user belongs.
+ * @property roles roles assigned to the user within the course context.
+ * @property enrolledcourses courses in which the user is enrolled.
+ */
 data class MoodleUser(
   val id: Int,
   val fullname: String,
   val username: String?,
-  val firstname: String?,
-  val lastname: String?,
-  val initials: String?,
   val email: String?,
-  val address: String?,
   val phone1: String?,
   val phone2: String?,
-  val department: String?,
-  val institution: String?,
-  val idnumber: String?,
-  val interests: String?,
   val firstaccess: Long?,
   val lastaccess: Long?,
   val lastcourseaccess: Long?,
-  val description: String?,
-  val descriptionformat: Int?,
-  val city: String?,
   val country: String?,
   val timezone: String?,
-  @JsonDeserialize(converter = UserIconUrlConverter::class) val profileimageurl: String?,
-  val customfields: List<MoodleCustomField>?,
+  val profileimageurl: String?,
   val groups: List<MoodleGroup>?,
   val roles: List<MoodleRole>?,
-  val preferences: List<MoodlePreference>?,
   val enrolledcourses: List<MoodleEnrolledCourse>?,
-) {
-  fun toParticipant() =
-    Participant(
-      id = id,
-      username = username,
-      email = email,
-      fullName = fullname,
-      picture = profileimageurl,
-      firstAccessTs = firstaccess,
-      lastAccessTs = lastaccess,
-      lastCourseAccessTs = lastcourseaccess,
-      country = country,
-      phones = setOfNotNull(phone1, phone2),
-      groups = groups?.map { it.name } ?: mutableListOf(),
-      roles = roles?.map { it.shortname } ?: mutableListOf(),
-      courses = enrolledcourses?.map { it.fullname } ?: mutableListOf(),
-    )
-}
+)

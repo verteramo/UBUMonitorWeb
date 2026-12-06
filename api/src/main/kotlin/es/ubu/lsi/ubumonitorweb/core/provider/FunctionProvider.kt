@@ -18,7 +18,7 @@ import java.lang.reflect.Method
  *
  * For example:
  * ```kotlin
- * @Client("my-profile")
+ * @ClientProfile("my-profile")
  * interface CoreUserClient {
  *   @PostExchange
  *   fun getUserPreferences(): Any
@@ -40,9 +40,9 @@ class FunctionProvider : PropertyProvider<String> {
   private val regex = Regex("(?<=[a-z])(?=[A-Z])")
 
   /**
-   * Client interface simple name without the `Client` suffix.
+   * ClientProfile interface simple name without the `ClientProfile` suffix.
    */
-  private val Class<*>.clientName: String
+  private val Class<*>.clientProfileName: String
     get() = simpleName.removeSuffix("Client")
 
   /**
@@ -55,5 +55,5 @@ class FunctionProvider : PropertyProvider<String> {
   override fun invoke(
     method: Method,
     params: Map<MethodParameter, Any?>,
-  ): String = method.run { "${declaringClass.clientName}_$name".replace(regex, "_").lowercase() }
+  ): String = method.run { "${declaringClass.clientProfileName}_$name".replace(regex, "_").lowercase() }
 }

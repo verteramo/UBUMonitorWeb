@@ -4,6 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+
 /**
  * Enrolled course participant.
  */

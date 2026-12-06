@@ -6,7 +6,7 @@
 
 <app-appearance-toggle />
 
-<!-- Reusable modal template for Moodle notices -->
+<!-- Reusable modal template for Moodle notices and session conflicts -->
 <ng-template #externalNoticeDialog let-data>
   <app-modal-window>
     <div modalHeader class="external-modal-header">
@@ -21,7 +21,7 @@
       />
       <div class="dialog-heading">
         <h2>{{ data.title }}</h2>
-        <p class="dialog-subtitle" [class.maintenance]="data.isMaintenance">{{ data.subtitle }}</p>
+        <p class="dialog-subtitle" [class.maintenance]="data.isAlert">{{ data.subtitle }}</p>
       </div>
     </div>
 
@@ -30,7 +30,25 @@
         <app-external-content [content]="data.htmlContent" />
       </div>
     } @else {
-      <p class="fallback-notice-message">{{ data.fallbackMessage }}</p>
+      <div class="notice-body">
+        <p class="fallback-notice-message">{{ data.fallbackMessage }}</p>
+
+        @if (data.logoutUrl) {
+          <div class="notice-actions">
+            <a
+              mat-stroked-button
+              color="primary"
+              [href]="data.logoutUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              (click)="onOpenLogoutUrl($event, data.logoutUrl)"
+            >
+              <span i18n>Log out of Moodle</span>
+              <mat-icon iconPositionEnd>open_in_new</mat-icon>
+            </a>
+          </div>
+        }
+      </div>
     }
   </app-modal-window>
 </ng-template>
@@ -68,7 +86,19 @@
 
 @let siteConfig = store.siteConfig();
 
-@if (!siteConfig || siteConfig.loginStatus === 'MAINTENANCE') {
+@if (!siteConfig && isSsoLoading()) {
+  <!-- ================= 0. COLD SSO EXCHANGE ================= -->
+  <form novalidate>
+    <ng-container
+      *ngTemplateOutlet="cardHeader; context: buildHeaderContext('Login', false, 'logo.png')"
+    />
+
+    <div class="sso-loading-state">
+      <mat-progress-spinner diameter="36" mode="indeterminate" />
+      <p i18n>Completing Single Sign-On...</p>
+    </div>
+  </form>
+} @else if (!siteConfig || siteConfig.status === 'MAINTENANCE') {
   <!-- ================= 1. DISCOVERY ================= -->
   <form novalidate (submit)="onDiscover($event)">
     <ng-container
@@ -180,16 +210,16 @@
       </button>
     </nav>
   </form>
-} @else if (siteConfig.loginStatus === 'CREDENTIALS') {
+} @else if (siteConfig.status === 'CREDENTIALS') {
   <!-- ================= 2A. CREDENTIALS LOGIN ================= -->
   <form novalidate (submit)="onLogin($event)">
     <ng-container
       *ngTemplateOutlet="
         cardHeader;
         context: buildHeaderContext(
-          siteConfig.siteName,
+          siteConfig.name,
           siteConfig.loginInstructions != null,
-          siteConfig.siteLogo
+          siteConfig.logo
         )
       "
     />
@@ -310,29 +340,18 @@
     </nav>
   </form>
 } @else {
-  <!-- ================= 2B. SSO, ALL, OR 409 CONFLICT ================= -->
+  <!-- ================= 2B. SSO OR ALL ================= -->
   <form novalidate (submit)="onSsoLogin($event)">
     <ng-container
       *ngTemplateOutlet="
         cardHeader;
         context: buildHeaderContext(
-          siteConfig.siteName,
+          siteConfig.name,
           siteConfig.loginInstructions != null,
-          siteConfig.siteLogo
+          siteConfig.logo
         )
       "
     />
-
-    @if (isConflict()) {
-      <div class="form-content">
-        <div class="conflict-alert">
-          <p i18n>Logging out of the Moodle website is required to regenerate the token.</p>
-          <button mat-stroked-button color="warn" type="button" (click)="onRedirectToLogout()">
-            Log out of Moodle <mat-icon>logout</mat-icon>
-          </button>
-        </div>
-      </div>
-    }
 
     <nav class="form-actions">
       <button mat-button type="button" [disabled]="store.isLoading()" (click)="onStepBack()" i18n>

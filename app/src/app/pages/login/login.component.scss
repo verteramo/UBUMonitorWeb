@@ -71,6 +71,21 @@ form {
     }
   }
 
+  .sso-loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 0 8px;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 14px;
+    text-align: center;
+
+    p {
+      margin: 0;
+    }
+  }
+
   .form-content {
     display: flex;
     flex-direction: column;
@@ -108,22 +123,6 @@ form {
       .action-icons {
         display: flex;
         gap: 4px;
-      }
-    }
-
-    .conflict-alert {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 12px 14px;
-      background-color: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
-      border-radius: var(--app-radius-sm);
-      font-size: 13px;
-      line-height: 1.4;
-
-      p {
-        margin: 0;
       }
     }
   }
@@ -190,10 +189,21 @@ form {
   min-height: 0;
 }
 
-.fallback-notice-message {
-  margin: 0;
+.notice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   padding: 4px 2px;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--mat-sys-on-surface);
+
+  .fallback-notice-message {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--mat-sys-on-surface);
+  }
+
+  .notice-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
 }

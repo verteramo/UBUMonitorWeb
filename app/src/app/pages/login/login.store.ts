@@ -5,7 +5,7 @@
  */
 
 import { computed, inject, linkedSignal } from '@angular/core';
-import { SiteConfig } from '@core/models/site-config';
+import { Site } from '@core/models/site';
 import { User } from '@core/models/user';
 import { PlatformService } from '@core/platform';
 import { AuthService } from '@core/services/auth.service';
@@ -52,7 +52,7 @@ const initialModelState: LoginModelState = {
  * Internal authentication flow state.
  */
 type LoginState = {
-  siteConfig: SiteConfig | null;
+  siteConfig: Site | null;
   isLoading: boolean;
 };
 
@@ -110,7 +110,7 @@ export const LoginStore = signalStore(
 
   /****************************************************************************
    * Derived State (Validation & Saved Candidates)
-   ****************************************************************************/
+   ********************************************/
   withComputed(({ model, systemSettings }) => {
     const cleanSite = computed(() => cleanUrl(model().site.trim().toLowerCase()));
 
@@ -134,7 +134,7 @@ export const LoginStore = signalStore(
 
   /****************************************************************************
    * Store Operations
-   ****************************************************************************/
+   ********************************************/
   withMethods((store) => {
     const { authService, sessionStore, systemSettings, platformService } = store;
 
@@ -231,9 +231,9 @@ export const LoginStore = signalStore(
        * and optionally advances the store state.
        *
        * @param updateState Whether to store the retrieved configuration in state.
-       * @returns Observable emitting the discovered {@link SiteConfig}.
+       * @returns Observable emitting the discovered {@link Site}.
        */
-      discover(updateState = true): Observable<SiteConfig> {
+      discover(updateState = true): Observable<Site> {
         const { site, rememberSite } = store.model();
 
         return executeRequest(authService.discover(site), (siteConfig) => {
@@ -252,13 +252,10 @@ export const LoginStore = signalStore(
       login(): Observable<User> {
         const { site, username, password, rememberUsername } = store.model();
 
-        return executeRequest(
-          authService.login({ site, payload: { username, password } }),
-          (user) => {
-            sessionStore.setUser(user);
-            systemSettings.setUsernamePreferences(username, rememberUsername);
-          },
-        );
+        return executeRequest(authService.login(site, username, password), (user) => {
+          sessionStore.setUser(user);
+          systemSettings.setUsernamePreferences(username, rememberUsername);
+        });
       },
 
       /**
@@ -273,16 +270,18 @@ export const LoginStore = signalStore(
       },
 
       /**
-       * Exchanges an SSO callback token for an authenticated user session.
+       * Clears any stale session state and exchanges an SSO callback token
+       * for an authenticated user session.
        *
        * @param token Encoded SSO token returned by Moodle.
        * @returns Observable emitting the authenticated {@link User}.
        */
       loginSso(token: string): Observable<User> {
-        const { site } = store.model();
+        sessionStore.reset();
 
-        return executeRequest(authService.loginSso({ site, payload: { token } }), (user) => {
+        return executeRequest(authService.loginSso(token), (user) => {
           sessionStore.setUser(user);
+          systemSettings.setSitePreferences(user.siteUrl, store.model().rememberSite);
         });
       },
     };

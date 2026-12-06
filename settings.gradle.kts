@@ -4,6 +4,8 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+import groovy.json.JsonSlurper
+
 pluginManagement {
   includeBuild("gradle")
   repositories {
@@ -15,8 +17,10 @@ pluginManagement {
   }
 }
 
-val projectDisplayName = providers.gradleProperty("project.displayName").get()
-val projectServiceDir = providers.gradleProperty("project.serviceDir").get()
+@Suppress("UNCHECKED_CAST")
+val meta = JsonSlurper().parse(file("project.json")) as Map<String, Any>
+val displayName: String by meta
+val serviceDir: String by meta
 
-rootProject.name = projectDisplayName
-include(projectServiceDir)
+rootProject.name = displayName
+include(serviceDir)

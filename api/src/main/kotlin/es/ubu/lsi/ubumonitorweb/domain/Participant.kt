@@ -22,6 +22,7 @@ package es.ubu.lsi.ubumonitorweb.domain
  * @property groups list of group names to which the participant belongs in the course.
  * @property roles list of role names assigned to the participant in the course context.
  * @property courses list of courses in which the participant is enrolled.
+ * @property badges list of Moodle badges awarded to the participant in the course.
  */
 data class Participant(
   val id: Int,
@@ -37,4 +38,5 @@ data class Participant(
   val groups: List<String>,
   val roles: List<String>,
   val courses: List<String>,
+  val badges: List<Badge>,
 )
