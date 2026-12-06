@@ -119,12 +119,10 @@ graalvmNative {
        * Tune native-image resource usage for constrained CI environments (e.g., macOS runners with ~7.5 GB RAM):
        * - Limit concurrent threads to reduce peak memory consumption
        * - Cap JVM generator heap below host RAM limit
-       * - Use G1GC to prevent Serial GC thrashing under memory pressure
        */
       buildArgs.addAll(
         "--parallelism=2",
         "-J-Xmx4600m",
-        "-J-XX:+UseG1GC",
       )
     }
   }
@@ -134,7 +132,7 @@ graalvmNative {
  * Tasks
  * *****************************************************************************/
 tasks.named<ProcessResources>("processResources") {
-  from(rootProject.file("project.json"))
+  from(rootProject.layout.projectDirectory.file("project.json"))
 }
 
 tasks.withType<Test>().configureEach {

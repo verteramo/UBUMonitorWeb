@@ -165,10 +165,10 @@ fun registerClientEmbeddingTask(
   copyTask: TaskProvider<Copy>,
   cleanTask: TaskProvider<Task>,
 ) {
-  project(":$targetProjectName")
-    .tasks
+  tasks
     .matching {
-      it.name == processResourcesTaskName || it.name == targetTaskName
+      it.path == ":$targetProjectName:$processResourcesTaskName" ||
+        it.path == ":$targetProjectName:$targetTaskName"
     }.configureEach {
       mustRunAfter(copyTask)
     }
