@@ -2,7 +2,7 @@
   "name": "ubumonitorweb",
   "shortName": "umw",
   "displayName": "UBUMonitorWeb",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "group": "es.ubu.lsi",
   "identifier": "es.ubu.lsi.ubumonitorweb",
   "sidecarName": "ubumonitorweb-api",
