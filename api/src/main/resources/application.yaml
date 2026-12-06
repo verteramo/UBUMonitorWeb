@@ -47,20 +47,12 @@ spring:
       minimum-idle: 1
       maximum-pool-size: 3
 
-  # Disable OSIV to prevent lazy-loading outside transactional boundaries;
-  # explicit database product name skips JDBC metadata queries at startup
+  # Disable OSIV to prevent lazy-loading outside transactional boundaries
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: update
     show-sql: false
-    properties:
-      jakarta:
-        persistence:
-          database-product-name: H2
-      hibernate:
-        boot:
-          allow_jdbc_metadata_access: false
 
 ################################################################################
 # Session cookies
