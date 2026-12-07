@@ -20,7 +20,7 @@ use tauri_plugin_shell::{
 #[serde(rename_all = "camelCase")]
 struct AppMetadata {
   name: String,
-  short_name: String,
+  desktop_scheme: String,
   service_dir: String,
   callback_event: String,
 }
@@ -31,7 +31,7 @@ impl AppMetadata {
   }
 
   fn desktop_scheme(&self) -> &str {
-    &self.short_name
+    &self.desktop_scheme
   }
 }
 
@@ -95,7 +95,7 @@ fn kill_sidecar(child_mutex: &Mutex<Option<CommandChild>>) {
 ///
 /// * `app` - Active Tauri [`AppHandle`].
 /// * `raw_url` - Incoming candidate URI string.
-/// * `expected_prefix` - Required custom scheme prefix (e.g., `"umw://"`).
+/// * `expected_prefix` - Required custom scheme prefix (e.g., `"ubumonitorweb://"`).
 /// * `callback_event` - Frontend event channel name used to deliver the URI.
 fn dispatch_deep_link(
   app: &AppHandle,

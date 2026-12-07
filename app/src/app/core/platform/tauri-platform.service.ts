@@ -18,8 +18,9 @@ import { Params } from '@angular/router';
 import { environment as env } from '@env/environment';
 import { invoke } from '@tauri-apps/api/core';
 import { UnlistenFn, listen } from '@tauri-apps/api/event';
+import { getCurrent } from '@tauri-apps/plugin-deep-link';
 import { open } from '@tauri-apps/plugin-shell';
-import { EMPTY, Observable, from, merge, switchMap } from 'rxjs';
+import { EMPTY, Observable, filter, from, map, merge, switchMap } from 'rxjs';
 import { PlatformService } from './platform.service';
 
 /**
@@ -141,8 +142,8 @@ export class TauriPlatformService extends PlatformService {
   }
 
   /**
-   * Merges query-parameter callback links with native Tauri deep-link events emitted on
-   * {@link env.callbackEvent}.
+   * Merges query-parameter callback links, initial cold-start deep links, and live native
+   * Tauri deep-link events emitted on {@link env.project.callbackEvent}.
    *
    * @param queryParams$ Route query parameters stream to observe.
    * @returns Combined observable stream of raw callback URIs.
@@ -150,8 +151,14 @@ export class TauriPlatformService extends PlatformService {
   protected override ssoCallbackLinks$(
     queryParams$: Observable<Params> = EMPTY,
   ): Observable<string> {
+    const initialDeepLink$ = from(getCurrent()).pipe(
+      map((urls) => urls?.[0]),
+      filter((url): url is string => typeof url === 'string' && url.length > 0),
+    );
+
     return merge(
       super.ssoCallbackLinks$(queryParams$),
+      initialDeepLink$,
       this.onEvent$<string>(env.project.callbackEvent),
     );
   }
