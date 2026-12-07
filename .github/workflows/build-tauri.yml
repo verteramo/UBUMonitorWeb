@@ -19,7 +19,7 @@ jobs:
             runner: windows-latest
           - os: macos
             runner: macos-latest
-            native-image-options: '--parallelism=2 -J-Xmx5600m'
+            native-image-options: '--parallelism=2 -J-Xmx10g'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
