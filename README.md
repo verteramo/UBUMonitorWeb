@@ -1,10 +1,13 @@
 <img alt="UBUMonitorWeb" height="128" src="app/public/logo.png" />
 
-## Web Application for Learning Analytics on Moodle Logs
+## Web application for learning analytics on Moodle logs
+
+**English** | [Español](README.es.md)
 
 [![GitHub release](https://img.shields.io/github/v/release/verteramo/UBUMonitorWeb.svg)](https://github.com/verteramo/UBUMonitorWeb/releases/)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=verteramo_UBUMonitorWeb&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=verteramo_UBUMonitorWeb)
 [![Lines of code](https://sonarcloud.io/api/project_badges/measure?project=verteramo_UBUMonitorWeb&metric=ncloc)](https://sonarcloud.io/summary/new_code?id=verteramo_UBUMonitorWeb)
+
 ## UBUGrades/UBUMonitor
 The desktop version of UBUMonitor (initially UBUGrades) has had the following contributors from November 2017 to the present:
 - [Claudia Inés Martínez Herrero](https://github.com/claumartinezh/TFG_UBUGrades)
@@ -60,11 +63,17 @@ java -jar ubumonitorweb-<version>.war
 ### 3. Open and install the PWA (Required for SSO)
 
 1. Go to **`http://localhost:8080`** in your browser.
-2. Click the **Install** icon in the address bar (or open the browser menu: **Apps** → **Install UBUMonitorWeb**).
+2. Install the application using your browser's menu (or the **Install** icon in the address bar):
+   - **Microsoft Edge:** `Menu` > `More tools` > `Apps` > `Install this site as an app`
+   - **Google Chrome:** `Menu` > `Cast, save and share` > `Install page as app...`
 
 > **Important:** Installing the PWA is mandatory to log in via **SSO**, as it allows the browser to capture the authentication redirect (`web+umw://`) from Moodle.
 
-## 4. Start using the application
+To uninstall the PWA later:
+- **Microsoft Edge:** `Menu` > `More tools` > `Apps` > `View apps` > `More options (UBUMonitorWeb)` > `Uninstall`
+- **Google Chrome:** `App title bar` > `Uninstall`
+
+### 4. Start using the application
 
 1. Open **UBUMonitorWeb** from the installed PWA shortcut.
 2. Enter the URL of your Moodle platform (for example, `https://ubuvirtual.ubu.es`) and log in.
@@ -120,7 +129,7 @@ java -jar ubumonitorweb-<version>.war
 | <img src="https://cdn.simpleicons.org/rust/000000" width="16" height="16" alt="" /> [Rust](https://www.rust-lang.org/) & [Serde](https://serde.rs/) | Apache-2.0 OR MIT |
 | **Build & Quality** | |
 | <img src="https://cdn.simpleicons.org/gradle/02303A" width="16" height="16" alt="" /> [Gradle](https://gradle.org/) | Apache-2.0 |
-| <img src="https://cdn.simpleicons.org/kotlin/7F52FF" width="16" height="16" alt="" /> [ktlint](https://pinterest.github.io/ktlint/) | MIT |[cite: 21, 22, 23, 24]
+| <img src="https://cdn.simpleicons.org/kotlin/7F52FF" width="16" height="16" alt="" /> [ktlint](https://pinterest.github.io/ktlint/) | MIT |
 
 ## Author
 - Marcelo Verteramo Pérsico
