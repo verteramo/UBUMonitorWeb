@@ -16,7 +16,7 @@ if [[ ! -f "$TOML_FILE" ]]; then
   exit 1
 fi
 
-JAVA_VERSION=$(sed -nE 's/^java\s*=\s*"([^"]+)".*/\1/p' "$TOML_FILE" | head -n1)
+JAVA_VERSION=$(sed -nE 's/^java[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$TOML_FILE" | head -n1)
 
 if [[ -z "$JAVA_VERSION" ]]; then
   echo "Error: Key 'java' not found in $TOML_FILE" >&2
@@ -24,4 +24,3 @@ if [[ -z "$JAVA_VERSION" ]]; then
 fi
 
 echo "$JAVA_VERSION"
-
