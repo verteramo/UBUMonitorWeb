@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import project from './environments/project.json' with { type: 'json' };
+import project from '@root/project.json' with { type: 'json' };
 
 export default {
   [`${project.serviceBaseUrl}/**`]: {

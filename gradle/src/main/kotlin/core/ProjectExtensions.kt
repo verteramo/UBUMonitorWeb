@@ -4,6 +4,8 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+package core
+
 import org.gradle.api.Project
 import shared.ProjectMetadata
 import tools.jackson.core.util.DefaultIndenter

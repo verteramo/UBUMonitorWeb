@@ -4,6 +4,8 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+package core
+
 val projectMetadata = projectMetadata()
 
 tasks.register("syncProjectMetadata") {

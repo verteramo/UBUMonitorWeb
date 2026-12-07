@@ -136,7 +136,6 @@ pub fn run() {
   let callback_event_deep_link = app_meta.callback_event.clone();
   let scheme_prefix_single = scheme_prefix.clone();
   let scheme_prefix_deep_link = scheme_prefix;
-  let desktop_scheme = app_meta.desktop_scheme().to_string();
   let sidecar_name = app_meta.sidecar_name();
 
   #[cfg(desktop)]
@@ -185,7 +184,9 @@ pub fn run() {
     .setup(move |app| {
       #[cfg(desktop)]
       {
-        let _ = app.deep_link().register(&desktop_scheme);
+        if let Err(err) = app.deep_link().register_all() {
+          log::warn!("Failed to register deep-link schemes: {err}");
+        }
 
         let handle = app.handle().clone();
         app.deep_link().on_open_url(move |event| {

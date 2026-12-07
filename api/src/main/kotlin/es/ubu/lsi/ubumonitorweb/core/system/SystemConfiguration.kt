@@ -7,10 +7,10 @@
 package es.ubu.lsi.ubumonitorweb.core.system
 
 import es.ubu.lsi.ubumonitorweb.Application
-import org.springframework.aot.hint.annotation.RegisterReflectionForBinding
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.ImportRuntimeHints
 import org.springframework.core.io.ClassPathResource
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.config.annotation.PathMatchConfigurer
@@ -23,17 +23,18 @@ import tools.jackson.module.kotlin.kotlinModule
 
 /**
  * Configuration for registering system-wide infrastructure beans, MVC path prefixes,
- * and enabling [SystemProperties].
+ * native runtime hints, and enabling [SystemProperties].
  *
  * @see SystemProperties
  * @see ProjectMetadata
+ * @see NativeProxyHintsRegistrar
  */
 @Configuration
 @EnableConfigurationProperties(SystemProperties::class)
-@RegisterReflectionForBinding(ProjectMetadata::class)
+@ImportRuntimeHints(NativeProxyHintsRegistrar::class)
 class SystemConfiguration {
   /**
-   * Bean for providing centralized [ProjectMetadata] loaded from `classpath:metadata.json`.
+   * Bean for providing centralized [ProjectMetadata] loaded from `classpath:project.json`.
    *
    * @param mapper Spring-managed [JsonMapper] configured with Kotlin and Jackson defaults.
    * @return deserialized [ProjectMetadata] instance.
@@ -56,7 +57,9 @@ class SystemConfiguration {
       override fun configurePathMatch(configurer: PathMatchConfigurer) {
         configurer.addPathPrefix(metadata.serviceBaseUrl) { controllerType ->
           controllerType.isAnnotationPresent(RestController::class.java) &&
-            controllerType.packageName.startsWith(Application::class.java.packageName)
+            controllerType.packageName.startsWith(
+              Application::class.java.packageName,
+            )
         }
       }
     }

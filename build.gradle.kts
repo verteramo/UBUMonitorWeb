@@ -4,10 +4,12 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+import core.projectMetadata
+
 plugins {
   alias(libs.plugins.ktlint)
-  id("metadata")
-  id("packaging")
+  id("core.metadata")
+  id("core.packaging")
 }
 
 repositories {

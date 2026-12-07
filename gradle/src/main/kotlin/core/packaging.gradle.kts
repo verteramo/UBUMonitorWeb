@@ -4,6 +4,8 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+package core
+
 plugins { base }
 
 val projectMetadata = projectMetadata()
@@ -14,6 +16,8 @@ val cleanTaskName = "clean"
 val bootWarTaskName = "bootWar"
 val nativeCompileTaskName = "nativeCompile"
 val processResourcesTaskName = "processResources"
+val serviceBootPackageTaskName = "serviceBootPackage"
+val serviceNativePackageTaskName = "serviceNativePackage"
 
 // Directories
 val serviceNativeOutputDir =
@@ -164,16 +168,16 @@ fun registerClientEmbeddingTask(
   targetTaskName: String,
   copyTask: TaskProvider<Copy>,
   cleanTask: TaskProvider<Task>,
-) {
-  tasks
+): TaskProvider<Task> {
+  project(":$targetProjectName")
+    .tasks
     .matching {
-      it.path == ":$targetProjectName:$processResourcesTaskName" ||
-        it.path == ":$targetProjectName:$targetTaskName"
+      it.name == processResourcesTaskName || it.name == targetTaskName
     }.configureEach {
       mustRunAfter(copyTask)
     }
 
-  tasks.register(packagingTaskName) {
+  return tasks.register(packagingTaskName) {
     group = "build"
     description = packagingDescription
     dependsOn(copyTask, ":$targetProjectName:$targetTaskName")
@@ -182,24 +186,26 @@ fun registerClientEmbeddingTask(
 }
 
 // Packages the Spring Boot WAR with the compiled Angular frontend embedded
-registerClientEmbeddingTask(
-  packagingTaskName = "serviceBootPackage",
-  packagingDescription = "Runs :${projectMetadata.serviceDir}:$bootWarTaskName with Angular client embedded.",
-  targetProjectName = projectMetadata.serviceDir,
-  targetTaskName = bootWarTaskName,
-  copyTask = clientCopyTask,
-  cleanTask = serviceCleanStaticResourcesTask,
-)
+val serviceBootPackageTask =
+  registerClientEmbeddingTask(
+    packagingTaskName = serviceBootPackageTaskName,
+    packagingDescription = "Runs :${projectMetadata.serviceDir}:$bootWarTaskName with Angular client embedded.",
+    targetProjectName = projectMetadata.serviceDir,
+    targetTaskName = bootWarTaskName,
+    copyTask = clientCopyTask,
+    cleanTask = serviceCleanStaticResourcesTask,
+  )
 
 // Compiles the GraalVM native executable with the compiled Angular frontend embedded
-registerClientEmbeddingTask(
-  packagingTaskName = "serviceNativePackage",
-  packagingDescription = "Runs :${projectMetadata.serviceDir}:$nativeCompileTaskName with Angular client embedded.",
-  targetProjectName = projectMetadata.serviceDir,
-  targetTaskName = nativeCompileTaskName,
-  copyTask = clientCopyTask,
-  cleanTask = serviceCleanStaticResourcesTask,
-)
+val serviceNativePackageTask =
+  registerClientEmbeddingTask(
+    packagingTaskName = serviceNativePackageTaskName,
+    packagingDescription = "Runs :${projectMetadata.serviceDir}:$nativeCompileTaskName with Angular client embedded.",
+    targetProjectName = projectMetadata.serviceDir,
+    targetTaskName = nativeCompileTaskName,
+    copyTask = clientCopyTask,
+    cleanTask = serviceCleanStaticResourcesTask,
+  )
 
 /* ****************************************************************************
  * Tauri Standalone Packaging & Native Sidecar
@@ -214,7 +220,7 @@ val tauriPrepareSidecarTask =
     val metadata = projectMetadata
     val binariesDirectory = tauriBinariesDir
 
-    dependsOn(syncProjectMetadataTaskName, ":${metadata.serviceDir}:$nativeCompileTaskName")
+    dependsOn(syncProjectMetadataTaskName, serviceNativePackageTask)
 
     doFirst {
       binariesDirectory.deleteRecursively()

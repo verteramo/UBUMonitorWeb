@@ -110,25 +110,6 @@ kotlin {
 }
 
 /* *****************************************************************************
- * Packaging
- * *****************************************************************************/
-graalvmNative {
-  binaries {
-    named("main") {
-      /*
-       * Tune native-image resource usage for constrained CI environments (e.g., macOS runners with ~7.5 GB RAM):
-       * - Limit concurrent threads to reduce peak memory consumption
-       * - Cap JVM generator heap below host RAM limit
-       */
-      buildArgs.addAll(
-        "--parallelism=2",
-        "-J-Xmx4600m",
-      )
-    }
-  }
-}
-
-/* *****************************************************************************
  * Tasks
  * *****************************************************************************/
 tasks.named<ProcessResources>("processResources") {

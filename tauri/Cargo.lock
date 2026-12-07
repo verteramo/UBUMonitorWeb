@@ -3657,6 +3657,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
+ "tauri-plugin-deep-link",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -4077,7 +4078,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "ubumonitorweb"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "log",
  "serde",

@@ -20,6 +20,7 @@ import org.springframework.context.annotation.ClassPathScanningCandidateComponen
 import org.springframework.core.DecoratingProxy
 import org.springframework.core.type.filter.RegexPatternTypeFilter
 import org.springframework.security.authentication.AuthenticationManager
+import shared.ProjectMetadata
 import java.util.regex.Pattern
 
 /**
@@ -44,6 +45,7 @@ class NativeProxyHintsRegistrar : RuntimeHintsRegistrar {
     /*
      * Register classpath resources required at runtime.
      */
+    hints.resources().registerPattern("project.json")
     hints.resources().registerPattern("log-templates.yaml")
 
     /*
@@ -72,43 +74,75 @@ class NativeProxyHintsRegistrar : RuntimeHintsRegistrar {
         MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
         MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS,
       )
-    }
 
-    /*
-     * Register full binding reflection metadata for Jackson/YAML/CSV DTOs, domain models, and payloads.
-     */
-    val scanner =
-      ClassPathScanningCandidateComponentProvider(false).apply {
-        addIncludeFilter(RegexPatternTypeFilter(Pattern.compile(".*")))
+      /*
+       * Register Caffeine dynamically generated cache and node implementations with their static FACTORY field.
+       */
+      val caffeineGeneratedClasses =
+        buildList {
+          val cachePrefixes = listOf("SS", "PS", "PD", "FS", "FD", "WS", "WD", "WI")
+          val nodePrefixes = listOf("PS", "PW", "PD", "WS", "WW", "WD")
+          val flags =
+            listOf("", "A", "W", "AW", "M", "MA", "MW", "MAW", "MS", "MSA", "MSW", "MSAW", "AMS", "WMS", "AWMS")
+
+          for (prefix in cachePrefixes + nodePrefixes) {
+            for (flag in flags) {
+              add("com.github.benmanes.caffeine.cache.$prefix$flag")
+            }
+          }
+        }.distinct()
+
+      caffeineGeneratedClasses.forEach { className ->
+        if (classLoader?.let { runCatching { Class.forName(className, false, it) }.isSuccess } != false) {
+          it.registerType(TypeReference.of(className)) { typeHint ->
+            typeHint
+              .withField("FACTORY")
+              .withMembers(
+                MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
+                MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS,
+              )
+          }
+        }
       }
 
-    val packagesToScan =
-      listOf(
-        "es.ubu.lsi.ubumonitorweb.moodle.dto",
-        "es.ubu.lsi.ubumonitorweb.domain",
-        "es.ubu.lsi.ubumonitorweb.core.security",
-        "es.ubu.lsi.ubumonitorweb.core.client",
-        "es.ubu.lsi.ubumonitorweb.core.logs",
-      )
+      /*
+       * Register full binding reflection metadata for Jackson/YAML/CSV DTOs, domain models, and payloads.
+       */
+      bindingRegistrar.registerReflectionHints(hints.reflection(), ProjectMetadata::class.java)
 
-    packagesToScan
-      .flatMap { scanner.findCandidateComponents(it) }
-      .mapNotNull { it.beanClassName }
-      .map { Class.forName(it, false, classLoader) }
-      .forEach { bindingRegistrar.registerReflectionHints(hints.reflection(), it) }
+      val scanner =
+        ClassPathScanningCandidateComponentProvider(false).apply {
+          addIncludeFilter(RegexPatternTypeFilter(Pattern.compile(".*")))
+        }
 
-    /*
-     * Reflection rule for Springdoc's CGLIB proxy:
-     * https://github.com/springdoc/springdoc-openapi/issues/3155
-     * https://github.com/springdoc/springdoc-openapi/issues/3205
-     */
-    hints.reflection().registerType(
-      TypeReference.of($$$"org.springdoc.core.providers.SpringWebProvider$$SpringCGLIB$$0"),
-    ) { typeHint ->
-      typeHint
-        .withField($$"CGLIB$FACTORY_DATA")
-        .withField($$"CGLIB$CALLBACK_FILTER")
-        .withMembers(MemberCategory.INVOKE_DECLARED_METHODS)
+      val packagesToScan =
+        listOf(
+          "es.ubu.lsi.ubumonitorweb.moodle.dto",
+          "es.ubu.lsi.ubumonitorweb.domain",
+          "es.ubu.lsi.ubumonitorweb.core.security",
+          "es.ubu.lsi.ubumonitorweb.core.client",
+          "es.ubu.lsi.ubumonitorweb.core.logs",
+        )
+
+      packagesToScan
+        .flatMap { scanner.findCandidateComponents(it) }
+        .mapNotNull { it.beanClassName }
+        .map { Class.forName(it, false, classLoader) }
+        .forEach { bindingRegistrar.registerReflectionHints(hints.reflection(), it) }
+
+      /*
+       * Reflection rule for Springdoc's CGLIB proxy:
+       * https://github.com/springdoc/springdoc-openapi/issues/3155
+       * https://github.com/springdoc/springdoc-openapi/issues/3205
+       */
+      hints.reflection().registerType(
+        TypeReference.of($$$"org.springdoc.core.providers.SpringWebProvider$$SpringCGLIB$$0"),
+      ) { typeHint ->
+        typeHint
+          .withField($$"CGLIB$FACTORY_DATA")
+          .withField($$"CGLIB$CALLBACK_FILTER")
+          .withMembers(MemberCategory.INVOKE_DECLARED_METHODS)
+      }
     }
   }
 }

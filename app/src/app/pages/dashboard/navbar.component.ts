@@ -90,7 +90,7 @@ import { UserProfileDialogComponent } from '@shared/components/user-profile-dial
       <span class="app-bar-spacer"></span>
 
       <div class="nav-actions">
-        <button matButton type="button" (click)="onSave()" i18n>
+        <button disabled="true" matButton type="button" (click)="onSave()" i18n>
           <mat-icon aria-hidden="true">save</mat-icon> Save
         </button>
 
