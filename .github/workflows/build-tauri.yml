@@ -5,7 +5,7 @@ on:
 
 jobs:
   build-tauri:
-    name: Build Tauri (${{ runner.os }})
+    name: Build Tauri (${{ matrix.target.os }})
     runs-on: ${{ matrix.target.runner }}
     permissions:
       contents: write
