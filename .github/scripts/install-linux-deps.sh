@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+#
+# This file is part of UBUMonitorWeb.
+#
+# @author Marcelo Verteramo Pérsico
+#
+
+# Installs required system and WebKitGTK dependencies for building Tauri on Ubuntu/Debian.
+
 set -euo pipefail
 
 sudo apt-get update

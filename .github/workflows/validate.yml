@@ -5,17 +5,17 @@ on:
 
 jobs:
   validate:
-    name: Validation & Tests
+    name: Validation and tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Setup Environment
+      - name: Setup environment
         uses: ./.github/actions/setup
 
-      - name: Check code format (Ktlint)
+      - name: Run linter
         run: ./gradlew ktlintCheck
 
-      - name: Run Tests
+      - name: Run tests
         run: ./gradlew test

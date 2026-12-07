@@ -1,59 +1,62 @@
-name: 'Setup Environment & Gradle'
-description: 'Sets up Java, Gradle, Node.js, Rust, Tauri CLI, extracts version from tag, and ensures gradlew permissions'
+name: Setup environment
+description: Sets up GraalVM, Gradle, Node.js, Rust, Tauri CLI, extracts versions, and ensures gradlew permissions
 
 inputs:
-  distribution:
-    description: 'Java distribution (temurin, graalvm, etc.)'
-    required: false
-    default: 'temurin'
-  with-node:
-    description: 'Whether to set up Node.js'
+  install-node:
+    description: Whether to set up Node.js
     required: false
     default: 'false'
-  with-rust:
-    description: 'Whether to set up Rust toolchain and Tauri CLI'
+  install-tauri:
+    description: Whether to set up Tauri CLI (Includes Rust toolchain)
     required: false
     default: 'false'
 
 outputs:
-  version:
-    description: 'Clean version extracted from the tag'
-    value: ${{ steps.version.outputs.VERSION }}
+  tag-version:
+    description: Tag version
+    value: ${{ steps.versions.outputs.TAG }}
 
 runs:
-  using: 'composite'
+  using: composite
   steps:
-    - name: Extract Version
-      id: version
+    - name: Extract versions
+      id: versions
       shell: bash
-      run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
+      run: |
+        echo "TAG=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
+        echo "JAVA=$(bash .github/scripts/java-version.sh)" >> $GITHUB_OUTPUT
 
     - name: Set up Java
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@v6
       with:
-        distribution: ${{ inputs.distribution }}
-        java-version: '25'
+        distribution: graalvm
+        java-version: ${{ steps.versions.outputs.JAVA }}
 
     - name: Set up Node.js
-      if: inputs.with-node == 'true'
-      uses: actions/setup-node@v4
+      if: inputs.install-node == 'true'
+      uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version: '24'
 
     - name: Set up Rust
-      if: inputs.with-rust == 'true'
+      if: inputs.install-tauri == 'true'
       uses: dtolnay/rust-toolchain@stable
 
-    - name: Install Tauri CLI
-      if: inputs.with-rust == 'true'
+    - name: Set up Tauri CLI
+      if: inputs.install-tauri == 'true'
       uses: taiki-e/install-action@v2
       with:
         tool: tauri-cli@2
 
-    - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@v4
+    - name: Install Linux dependencies (WebKitGTK)
+      if: inputs.install-tauri == 'true' && runner.os == 'Linux'
+      shell: bash
+      run: bash .github/scripts/install-linux-deps.sh
+
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v6
 
     - name: Make gradlew executable (Unix)
-      if: runner.os != 'Windows'
+      if: runner.os == 'Linux' || runner.os == 'macOS'
       shell: bash
       run: chmod +x gradlew
