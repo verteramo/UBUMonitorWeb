@@ -34,18 +34,18 @@ jobs:
   build-war:
     name: Build WAR
     needs: validate
-    if: ${{ inputs.war-artifact != false }}
+    if: ${{ github.event_name == 'push' || inputs.war-artifact }}
     uses: ./.github/workflows/build-war.yml
 
   build-desktop:
     name: Build Desktop
     needs: validate
-    if: ${{ inputs.macos-artifact != false || inputs.linux-artifact != false || inputs.windows-artifact != false }}
+    if: ${{ github.event_name == 'push' || inputs.macos-artifact || inputs.linux-artifact || inputs.windows-artifact }}
     uses: ./.github/workflows/build-desktop.yml
     with:
-      macos-artifact: ${{ inputs.macos-artifact != false }}
-      linux-artifact: ${{ inputs.linux-artifact != false }}
-      windows-artifact: ${{ inputs.windows-artifact != false }}
+      macos-artifact: ${{ github.event_name == 'push' || inputs.macos-artifact }}
+      linux-artifact: ${{ github.event_name == 'push' || inputs.linux-artifact }}
+      windows-artifact: ${{ github.event_name == 'push' || inputs.windows-artifact }}
 
   publish-release:
     name: Publish release
