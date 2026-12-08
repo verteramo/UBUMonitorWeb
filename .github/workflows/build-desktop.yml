@@ -1,0 +1,76 @@
+name: Desktop artifacts
+
+on:
+  workflow_call:
+    inputs:
+      macos-artifact:
+        description: Build and upload macOS artifact
+        type: boolean
+        default: true
+      linux-artifact:
+        description: Build and upload Linux artifact
+        type: boolean
+        default: true
+      windows-artifact:
+        description: Build and upload Windows artifact
+        type: boolean
+        default: true
+
+jobs:
+  desktop-artifact:
+    name: Build and upload ${{ matrix.target.os }} artifact
+    runs-on: ${{ matrix.target.runner }}
+    if: >
+      ${{
+        (matrix.target.os == 'macos' && inputs.macos-artifact) ||
+        (matrix.target.os == 'linux' && inputs.linux-artifact) ||
+        (matrix.target.os == 'windows' && inputs.windows-artifact)
+      }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - os: macos
+            runner: macos-latest
+            native-image-options: '-J-Xmx10g'
+          - os: linux
+            runner: ubuntu-latest
+          - os: windows
+            runner: windows-latest
+
+    steps:
+      - name: Setup environment
+        id: setup
+        uses: ./.github/actions/setup
+        with:
+          install-node: 'true'
+          install-tauri: 'true'
+
+      - name: Build ${{ matrix.target.os }} artifact
+        env:
+          NATIVE_IMAGE_OPTIONS: ${{ matrix.target.native-image-options }}
+        run: |
+          ./gradlew tauriBuild --no-configuration-cache
+
+      - name: Package ${{ matrix.target.os }} artifact
+        env:
+          PACKAGE: ${{ steps.setup.outputs.name }}-${{ steps.setup.outputs.version }}-${{ matrix.target.os }}.tar.gz
+        shell: bash
+        run: |
+          shopt -s nullglob extglob
+          dir=tauri/target/release
+          main_bin='${{ steps.setup.outputs.name }}'
+          sidecar_bin='${{ steps.setup.outputs.sidecar-name }}'
+          files=("$dir"/@("$main_bin"|"$sidecar_bin")?(.exe))
+          tar -czf "$PACKAGE" -C "$dir" "${files[@]#"$dir"/}"
+          echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
+
+      - name: Upload ${{ matrix.target.os }} artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PACKAGE }}
+          path: ${{ env.PACKAGE }}
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7

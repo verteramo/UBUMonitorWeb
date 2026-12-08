@@ -16,8 +16,8 @@ val cleanTaskName = "clean"
 val bootWarTaskName = "bootWar"
 val nativeCompileTaskName = "nativeCompile"
 val processResourcesTaskName = "processResources"
-val serviceBootPackageTaskName = "serviceBootPackage"
-val serviceNativePackageTaskName = "serviceNativePackage"
+val serviceWarBuildTaskName = "serviceWarBuild"
+val serviceNativeBuildTaskName = "serviceNativeBuild"
 
 // Directories
 val serviceNativeOutputDir =
@@ -147,23 +147,23 @@ tasks.named(cleanTaskName) {
 }
 
 /* ****************************************************************************
- * Server Packaging (WAR & Native Executable)
+ * Server Builds (WAR & Native Executable)
  *****************************************************************************/
 
 /**
- * Registers a backend packaging task that embeds the compiled Angular client
- * into static resources before packaging and cleans up temporary assets afterward.
+ * Registers a backend build task that embeds the compiled Angular client
+ * into static resources before building and cleans up temporary assets afterward.
  *
- * @param packagingTaskName Name of the root packaging task to register.
- * @param packagingDescription Description for the registered root packaging task.
+ * @param buildTaskName Name of the root build task to register.
+ * @param buildDescription Description for the registered root build task.
  * @param targetProjectName Gradle subproject name hosting the backend service.
- * @param targetTaskName Packaging task name in the target subproject (e.g., `bootWar`, `nativeCompile`).
+ * @param targetTaskName Build task name in the target subproject (e.g., `bootWar`, `nativeCompile`).
  * @param copyTask Task provider that stages client assets into backend static resources.
- * @param cleanTask Task provider that removes temporary client assets once packaging finishes.
+ * @param cleanTask Task provider that removes temporary client assets once build finishes.
  */
 fun registerClientEmbeddingTask(
-  packagingTaskName: String,
-  packagingDescription: String,
+  buildTaskName: String,
+  buildDescription: String,
   targetProjectName: String,
   targetTaskName: String,
   copyTask: TaskProvider<Copy>,
@@ -177,19 +177,19 @@ fun registerClientEmbeddingTask(
       mustRunAfter(copyTask)
     }
 
-  return tasks.register(packagingTaskName) {
+  return tasks.register(buildTaskName) {
     group = "build"
-    description = packagingDescription
+    description = buildDescription
     dependsOn(copyTask, ":$targetProjectName:$targetTaskName")
     finalizedBy(cleanTask)
   }
 }
 
-// Packages the Spring Boot WAR with the compiled Angular frontend embedded
-val serviceBootPackageTask =
+// Builds the Spring Boot WAR with the compiled Angular frontend embedded
+val serviceWarBuildTask =
   registerClientEmbeddingTask(
-    packagingTaskName = serviceBootPackageTaskName,
-    packagingDescription = "Runs :${projectMetadata.serviceDir}:$bootWarTaskName with Angular client embedded.",
+    buildTaskName = serviceWarBuildTaskName,
+    buildDescription = "Runs :${projectMetadata.serviceDir}:$bootWarTaskName with Angular client embedded.",
     targetProjectName = projectMetadata.serviceDir,
     targetTaskName = bootWarTaskName,
     copyTask = clientCopyTask,
@@ -197,10 +197,10 @@ val serviceBootPackageTask =
   )
 
 // Compiles the GraalVM native executable with the compiled Angular frontend embedded
-val serviceNativePackageTask =
+val serviceNativeBuildTask =
   registerClientEmbeddingTask(
-    packagingTaskName = serviceNativePackageTaskName,
-    packagingDescription = "Runs :${projectMetadata.serviceDir}:$nativeCompileTaskName with Angular client embedded.",
+    buildTaskName = serviceNativeBuildTaskName,
+    buildDescription = "Runs :${projectMetadata.serviceDir}:$nativeCompileTaskName with Angular client embedded.",
     targetProjectName = projectMetadata.serviceDir,
     targetTaskName = nativeCompileTaskName,
     copyTask = clientCopyTask,
@@ -208,7 +208,7 @@ val serviceNativePackageTask =
   )
 
 /* ****************************************************************************
- * Tauri Standalone Packaging & Native Sidecar
+ * Tauri Standalone Build & Native Sidecar
  *****************************************************************************/
 
 // Stages the compiled native API binary with target triple and companion libraries for Tauri
@@ -220,7 +220,7 @@ val tauriPrepareSidecarTask =
     val metadata = projectMetadata
     val binariesDirectory = tauriBinariesDir
 
-    dependsOn(syncProjectMetadataTaskName, serviceNativePackageTask)
+    dependsOn(syncProjectMetadataTaskName, serviceNativeBuildTask)
 
     doFirst {
       binariesDirectory.deleteRecursively()
@@ -258,7 +258,7 @@ val tauriPrepareSidecarTask =
   }
 
 // Builds the standalone Tauri desktop executable bundling the native API sidecar without an installer
-tasks.register<Exec>("tauriPackage") {
+tasks.register<Exec>("tauriBuild") {
   group = "build"
   description = "Builds standalone Tauri executable with the native API sidecar (no installer)."
 

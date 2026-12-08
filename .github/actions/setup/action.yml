@@ -1,5 +1,5 @@
 name: Setup environment
-description: Sets up GraalVM, Gradle, Node.js, Rust, Tauri CLI, extracts versions, and ensures gradlew permissions
+description: Sets up GraalVM, Gradle, Node.js, Rust, Tauri CLI, extracts project metadata, and ensures gradlew permissions
 
 inputs:
   install-node:
@@ -12,51 +12,87 @@ inputs:
     default: 'false'
 
 outputs:
-  tag-version:
-    description: Tag version
-    value: ${{ steps.versions.outputs.TAG }}
+  name:
+    description: Project package name from project.json
+    value: ${{ steps.metadata.outputs.name }}
+  sidecar-name:
+    description: Project sidecar name from project.json
+    value: ${{ steps.metadata.outputs.sidecarName }}
+  version:
+    description: Resolved release tag version or fallback version from project.json
+    value: ${{ steps.tag-version.outputs.value || steps.metadata.outputs.version }}
 
 runs:
   using: composite
   steps:
-    - name: Extract versions
-      id: versions
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    - name: Project metadata
+      id: metadata
+      uses: RadovanPelka/github-action-json@main
+      with:
+        path: project.json
+
+    - name: Tag version
+      id: tag-version
+      if: ${{ startsWith(github.ref, 'refs/tags/v') }}
       shell: bash
       run: |
-        echo "TAG=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
-        echo "JAVA=$(bash .github/scripts/java-version.sh)" >> $GITHUB_OUTPUT
+        echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+    - name: Java version
+      id: java-version
+      uses: cssnr/toml-action@v2
+      with:
+        file: gradle/libs.versions.toml
+        path: $.versions.java
 
     - name: Set up Java
       uses: actions/setup-java@v6
       with:
         distribution: graalvm
-        java-version: ${{ steps.versions.outputs.JAVA }}
+        java-version: ${{ fromJSON(steps.java-version.outputs.value) }}
 
     - name: Set up Node.js
-      if: inputs.install-node == 'true'
+      if: ${{ inputs.install-node == 'true' }}
       uses: actions/setup-node@v7
       with:
-        node-version: '24'
+        node-version-file: app/package.json
+        cache: npm
+        cache-dependency-path: app/package-lock.json
 
     - name: Set up Rust
-      if: inputs.install-tauri == 'true'
+      if: ${{ inputs.install-tauri == 'true' }}
       uses: dtolnay/rust-toolchain@stable
 
     - name: Set up Tauri CLI
-      if: inputs.install-tauri == 'true'
+      if: ${{ inputs.install-tauri == 'true' }}
       uses: taiki-e/install-action@v2
       with:
         tool: tauri-cli@2
 
     - name: Install Linux dependencies (WebKitGTK)
-      if: inputs.install-tauri == 'true' && runner.os == 'Linux'
+      if: ${{ inputs.install-tauri == 'true' && runner.os == 'Linux' }}
       shell: bash
-      run: bash .github/scripts/install-linux-deps.sh
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          libwebkit2gtk-4.1-dev \
+          build-essential \
+          curl \
+          wget \
+          file \
+          libxdo-dev \
+          libssl-dev \
+          libayatana-appindicator3-dev \
+          librsvg2-dev
 
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@v6
 
     - name: Make gradlew executable (Unix)
-      if: runner.os == 'Linux' || runner.os == 'macOS'
+      if: ${{ runner.os == 'Linux' || runner.os == 'macOS' }}
       shell: bash
-      run: chmod +x gradlew
+      run: |
+        chmod +x gradlew

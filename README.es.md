@@ -86,13 +86,16 @@ Para desinstalar la PWA posteriormente:
 ./gradlew syncProjectMetadata
 
 # Generar el WAR de Spring Boot con el frontend Angular embebido (salida: api/build/libs)
-./gradlew serviceBootPackage
+./gradlew serviceWarBuild
 
 # Generar el ejecutable nativo GraalVM con el frontend Angular embebido (salida: api/build/native/nativeCompile)
-./gradlew serviceNativePackage
+./gradlew serviceNativeBuild
 
 # Generar el ejecutable de escritorio Tauri independiente con el sidecar nativo de la API (salida: tauri/target/release)
-./gradlew tauriPackage
+./gradlew tauriBuild
+
+# Ejecutar la batería de pruebas del backend
+./gradlew test
 
 # Verificar el estilo de código Kotlin en los scripts de compilación de Gradle
 ./gradlew ktlintCheck

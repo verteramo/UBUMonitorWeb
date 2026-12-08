@@ -8,14 +8,13 @@ jobs:
     name: Validation and tests
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
       - name: Setup environment
         uses: ./.github/actions/setup
 
-      - name: Run linter
-        run: ./gradlew ktlintCheck
+      - name: Run validation
+        run: |
+          ./gradlew ktlintCheck
 
       - name: Run tests
-        run: ./gradlew test
+        run: |
+          ./gradlew test

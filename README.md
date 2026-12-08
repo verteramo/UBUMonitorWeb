@@ -86,13 +86,16 @@ To uninstall the PWA later:
 ./gradlew syncProjectMetadata
 
 # Build Spring Boot WAR with embedded Angular frontend (output: api/build/libs)
-./gradlew serviceBootPackage
+./gradlew serviceWarBuild
 
 # Build GraalVM native executable with embedded Angular frontend (output: api/build/native/nativeCompile)
-./gradlew serviceNativePackage
+./gradlew serviceNativeBuild
 
 # Build standalone Tauri desktop executable bundling the native API sidecar (output: tauri/target/release)
-./gradlew tauriPackage
+./gradlew tauriBuild
+
+# Run backend test suite
+./gradlew test
 
 # Verify Kotlin code style across Gradle build scripts
 ./gradlew ktlintCheck

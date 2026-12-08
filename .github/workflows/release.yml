@@ -1,0 +1,80 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      war-artifact:
+        description: Build WAR artifact
+        type: boolean
+        default: true
+      macos-artifact:
+        description: Build macOS artifact
+        type: boolean
+        default: true
+      linux-artifact:
+        description: Build Linux artifact
+        type: boolean
+        default: true
+      windows-artifact:
+        description: Build Windows artifact
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    name: Validate
+    uses: ./.github/workflows/validate.yml
+
+  build-war:
+    name: Build WAR
+    needs: validate
+    if: ${{ inputs.war-artifact != false }}
+    uses: ./.github/workflows/build-war.yml
+
+  build-desktop:
+    name: Build Desktop
+    needs: validate
+    if: ${{ inputs.macos-artifact != false || inputs.linux-artifact != false || inputs.windows-artifact != false }}
+    uses: ./.github/workflows/build-desktop.yml
+    with:
+      macos-artifact: ${{ inputs.macos-artifact != false }}
+      linux-artifact: ${{ inputs.linux-artifact != false }}
+      windows-artifact: ${{ inputs.windows-artifact != false }}
+
+  publish-release:
+    name: Publish release
+    runs-on: ubuntu-latest
+    needs: [ build-war, build-desktop ]
+    if: >
+      ${{
+        !cancelled() &&
+        startsWith(github.ref, 'refs/tags/v') &&
+        (needs.build-war.result != 'skipped' || needs.build-desktop.result != 'skipped')
+      }}
+
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate release metadata
+        id: metadata
+        shell: bash
+        run: |
+          echo "name=${GITHUB_REF_NAME} (Build: $(date +%Y%m%d))" >> "$GITHUB_OUTPUT"
+
+      - name: Create and publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: ${{ steps.metadata.outputs.name }}
+          files: dist/*
+          draft: false
+          prerelease: false
