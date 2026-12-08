@@ -14,22 +14,26 @@ inputs:
 outputs:
   name:
     description: Project package name from project.json
-    value: ${{ fromJSON(steps.metadata.outputs.name) }}
+    value: ${{ steps.metadata.outputs.name }}
   sidecar-name:
     description: Project sidecar name from project.json
-    value: ${{ fromJSON(steps.metadata.outputs.sidecarName) }}
+    value: ${{ steps.metadata.outputs.sidecar-name }}
   version:
     description: Resolved release tag version or fallback version from project.json
-    value: ${{ steps.tag-version.outputs.value || fromJSON(steps.metadata.outputs.version) }}
+    value: ${{ steps.tag-version.outputs.value || steps.metadata.outputs.version }}
 
 runs:
   using: composite
   steps:
     - name: Project metadata
       id: metadata
-      uses: RadovanPelka/github-action-json@main
-      with:
-        path: project.json
+      shell: bash
+      run: |
+        {
+          echo "name=$(jq -r '.name' project.json)"
+          echo "sidecar-name=$(jq -r '.sidecarName' project.json)"
+          echo "version=$(jq -r '.version' project.json)"
+        } >> "$GITHUB_OUTPUT"
 
     - name: Tag version
       id: tag-version
