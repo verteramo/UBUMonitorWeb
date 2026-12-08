@@ -20,12 +20,6 @@ jobs:
   desktop-artifact:
     name: Build and upload ${{ matrix.target.os }} artifact
     runs-on: ${{ matrix.target.runner }}
-    if: >
-      ${{
-        (matrix.target.os == 'macos' && inputs.macos-artifact) ||
-        (matrix.target.os == 'linux' && inputs.linux-artifact) ||
-        (matrix.target.os == 'windows' && inputs.windows-artifact)
-      }}
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +31,16 @@ jobs:
             runner: ubuntu-latest
           - os: windows
             runner: windows-latest
+        exclude:
+          - target:
+              os: macos
+            if: ${{ !inputs.macos-artifact }}
+          - target:
+              os: linux
+            if: ${{ !inputs.linux-artifact }}
+          - target:
+              os: windows
+            if: ${{ !inputs.windows-artifact }}
 
     steps:
       - name: Setup environment
