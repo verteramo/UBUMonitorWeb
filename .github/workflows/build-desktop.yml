@@ -20,6 +20,7 @@ jobs:
   desktop-artifact:
     name: Build and upload ${{ matrix.target.os }} artifact
     runs-on: ${{ matrix.target.runner }}
+    if: ${{ matrix.target.enabled }}
     strategy:
       fail-fast: false
       matrix:
@@ -27,20 +28,13 @@ jobs:
           - os: macos
             runner: macos-latest
             native-image-options: '-J-Xmx10g'
+            enabled: ${{ inputs.macos-artifact }}
           - os: linux
             runner: ubuntu-latest
+            enabled: ${{ inputs.linux-artifact }}
           - os: windows
             runner: windows-latest
-        exclude:
-          - target:
-              os: macos
-            if: ${{ !inputs.macos-artifact }}
-          - target:
-              os: linux
-            if: ${{ !inputs.linux-artifact }}
-          - target:
-              os: windows
-            if: ${{ !inputs.windows-artifact }}
+            enabled: ${{ inputs.windows-artifact }}
 
     steps:
       - name: Checkout repository
