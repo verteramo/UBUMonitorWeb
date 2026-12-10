@@ -196,27 +196,34 @@ export class TauriPlatformService extends PlatformService {
   private async initializeProxy(): Promise<void> {
     const port = await this.resolveApiPort();
 
-    if (!('serviceWorker' in navigator)) {
+    const isHttpProtocol =
+      window.location.protocol === 'http:' || window.location.protocol === 'https:';
+
+    if (!isHttpProtocol || !('serviceWorker' in navigator)) {
       return;
     }
 
-    const registration = await navigator.serviceWorker.register(PROXY_PATH, {
-      scope: '/',
-    });
-
-    await navigator.serviceWorker.ready;
-
-    if (!navigator.serviceWorker.controller) {
-      await new Promise<void>((resolve) => {
-        navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), {
-          once: true,
-        });
+    try {
+      const registration = await navigator.serviceWorker.register(PROXY_PATH, {
+        scope: '/',
       });
-    }
 
-    const worker = navigator.serviceWorker.controller ?? registration.active;
-    if (worker) {
-      await this.sendPortToWorker(worker, port);
+      await navigator.serviceWorker.ready;
+
+      if (!navigator.serviceWorker.controller) {
+        await new Promise<void>((resolve) => {
+          navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), {
+            once: true,
+          });
+        });
+      }
+
+      const worker = navigator.serviceWorker.controller ?? registration.active;
+      if (worker) {
+        await this.sendPortToWorker(worker, port);
+      }
+    } catch (err) {
+      console.warn('Proxy Service Worker unavailable on this platform:', err);
     }
   }
 
