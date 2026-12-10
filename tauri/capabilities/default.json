@@ -12,7 +12,7 @@
       "identifier" : "shell:allow-execute",
       "allow" : [
         {
-          "name" : "binaries/ubumonitorweb-api",
+          "name" : "binaries/ubumonitorweb-service",
           "sidecar" : true,
           "args" : [
             "--server.port=0"

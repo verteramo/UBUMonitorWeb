@@ -4,27 +4,17 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import core.projectMetadata
-
 plugins {
   alias(libs.plugins.ktlint)
-  id("core.metadata")
-  id("core.packaging")
+  id("metadata")
+  id("building")
 }
 
 repositories {
   mavenCentral()
 }
 
-// Enforce Kotlin style checks across root and included build scripts
-ktlint {
-  android.set(false)
-  ignoreFailures.set(false)
-}
-
-val meta = projectMetadata()
-
 allprojects {
-  group = meta.group
-  version = meta.version
+  group = metadata.group
+  version = metadata.version
 }

@@ -1,0 +1,62 @@
+name: App artifacts
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        required: true
+        type: string
+
+      runner:
+        required: true
+        type: string
+
+      native-image-options:
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  app-artifact:
+    name: Build and upload ${{ inputs.os }} artifact
+    runs-on: ${{ inputs.runner }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup environment
+        id: setup
+        uses: ./.github/actions/setup
+        with:
+          install-node: 'true'
+          install-tauri: 'true'
+
+      - name: Build ${{ inputs.os }} artifact
+        env:
+          NATIVE_IMAGE_OPTIONS: ${{ inputs.native-image-options }}
+        run: |
+          ./gradlew buildApp --no-configuration-cache
+
+      - name: Package ${{ inputs.os }} artifact
+        env:
+          PACKAGE: ${{ steps.setup.outputs.name }}-${{ steps.setup.outputs.version }}-${{ inputs.os }}.tar.gz
+        shell: bash
+        run: |
+          shopt -s nullglob extglob
+          dir="${{ steps.setup.outputs.tauri-dir }}/target/release"
+          main_bin='${{ steps.setup.outputs.name }}'
+          sidecar_bin='${{ steps.setup.outputs.sidecar-name }}'
+          files=("$dir"/@("$main_bin"|"$sidecar_bin")?(.exe))
+          tar -czf "$PACKAGE" -C "$dir" "${files[@]#"$dir"/}"
+          echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
+
+      - name: Upload ${{ inputs.os }} artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PACKAGE }}
+          path: ${{ env.PACKAGE }}
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7

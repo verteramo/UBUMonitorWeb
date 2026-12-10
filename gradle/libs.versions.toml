@@ -13,9 +13,13 @@ springDependencyManagement = "1.1.7"
 
 # Packaging
 graalvmNative = "1.1.9"
+nodeGradle = "7.1.0"
 
 # Logging
 kotlinLogging = "7.0.3"
+
+# Serialization
+jackson = "3.1.8"
 
 # Parsing
 jsoup = "1.23.2"
@@ -27,7 +31,6 @@ springdoc = "3.2.0"
 # Testing
 mockk = "1.14.9"
 springmockk = "4.0.2"
-
 
 ################################################################################
 [plugins]
@@ -45,7 +48,7 @@ spring-dependencyManagement = { id = "io.spring.dependency-management", version.
 
 # Packaging
 graalvm-native = { id = "org.graalvm.buildtools.native", version.ref = "graalvmNative" }
-
+node-gradle = { id = "com.github.node-gradle.node", version.ref = "nodeGradle" }
 
 ################################################################################
 [libraries]
@@ -63,6 +66,9 @@ spring-boot-starter-aspectj = { module = "org.springframework.boot:spring-boot-s
 spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
 spring-boot-starter-cache = { module = "org.springframework.boot:spring-boot-starter-cache" }
 spring-boot-starter-tomcat-runtime = { module = "org.springframework.boot:spring-boot-starter-tomcat-runtime" }
+
+# Packaging
+node-gradle-plugin = { module = "com.github.node-gradle:gradle-node-plugin", version.ref = "nodeGradle" }
 
 # Logging
 kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlinLogging" }
@@ -82,6 +88,11 @@ jackson-dataformat-csv = { module = "tools.jackson.dataformat:jackson-dataformat
 jackson-dataformat-xml = { module = "tools.jackson.dataformat:jackson-dataformat-xml" }
 jackson-dataformat-yaml = { module = "tools.jackson.dataformat:jackson-dataformat-yaml" }
 woodstox-core = { module = "com.fasterxml.woodstox:woodstox-core" }
+
+# Build
+build-jackson-module-kotlin = { module = "tools.jackson.module:jackson-module-kotlin", version.ref = "jackson" }
+build-jackson-dataformat-toml = { module = "tools.jackson.dataformat:jackson-dataformat-toml", version.ref = "jackson" }
+build-shared = { module = "build:shared" }
 
 # Parsing
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }

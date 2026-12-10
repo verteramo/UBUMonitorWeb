@@ -1,0 +1,169 @@
+<!--
+  This file is part of UBUMonitorWeb.
+
+  @author Marcelo Verteramo Pérsico
+-->
+
+@if (store.displayedColumns().length > 0) {
+  <div #tableContainer class="table-container" (scroll)="onTableScroll()">
+    <table
+      #tableEl
+      mat-table
+      matSort
+      [matSortActive]="store.sortActive()"
+      [matSortDirection]="store.sortDirection()"
+      cdkDropList
+      cdkDropListOrientation="horizontal"
+      cdkDropListLockAxis="x"
+      [cdkDropListSortPredicate]="canSortColumnAt"
+      [class.is-fixed-layout]="store.hasLockedInitialWidths()"
+      [style.width.px]="store.totalTableWidth()"
+      [dataSource]="store.pagedRows()"
+      (matSortChange)="onSortChange($event)"
+      (cdkDropListDropped)="onColumnDrop($event)"
+    >
+      <colgroup>
+        @for (column of store.orderedColumns(); track column.key) {
+          <col [style.width.px]="store.resolvedColumnWidths()[column.key] ?? null" />
+        }
+      </colgroup>
+
+      @for (column of store.orderedColumns(); track column.key) {
+        @let isStickyCol = store.isColumnSticky(column);
+        @let colWidth = store.resolvedColumnWidths()[column.key] ?? null;
+        @let pinAriaLabel = isStickyCol ? unpinColumnAriaLabel : pinColumnAriaLabel;
+
+        <!-- Sortable, reorderable, pinnable & resizable header definition -->
+        <ng-container [matColumnDef]="column.key" [sticky]="isStickyCol">
+          <th
+            mat-header-cell
+            *matHeaderCellDef
+            mat-sort-header
+            cdkDrag
+            [cdkDragDisabled]="store.resizingColumnKey() !== null || isStickyCol"
+            class="column-header-cell"
+            [class.sticky-column]="isStickyCol"
+            [attr.data-column-key]="column.key"
+            [style.width.px]="colWidth"
+            [style.min-width.px]="colWidth"
+            [style.max-width.px]="colWidth"
+          >
+            <div class="header-cell-inner">
+              <span class="header-label-text">{{ column.label }}</span>
+              <button
+                type="button"
+                class="column-pin-btn"
+                [class.is-pinned]="isStickyCol"
+                [attr.aria-pressed]="isStickyCol"
+                [attr.aria-label]="pinAriaLabel"
+                (click)="onToggleColumnSticky($event, column)"
+                (pointerdown)="$event.stopPropagation()"
+              >
+                <mat-icon aria-hidden="true">push_pin</mat-icon>
+              </button>
+            </div>
+            <span
+              class="column-resize-handle"
+              [class.active]="store.resizingColumnKey() === column.key"
+              role="separator"
+              aria-orientation="vertical"
+              i18n-aria-label
+              aria-label="Resize column"
+              (click)="$event.stopPropagation()"
+              (dblclick)="onResizeReset($event, column)"
+              (pointerdown)="onResizeStart($event, column)"
+            ></span>
+          </th>
+          <td mat-cell *matCellDef="let row" [class.sticky-column]="isStickyCol">
+            @let cellValue =
+              column.type === 'timestamp' && typeof row[column.key] === 'number'
+                ? (row[column.key] | seconds: 'datetime')
+                : row[column.key];
+            <span [title]="cellValue">{{ cellValue }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Per-column text filter header definition -->
+        <ng-container [matColumnDef]="column.key + '__filter'" [sticky]="isStickyCol">
+          <th
+            mat-header-cell
+            *matHeaderCellDef
+            class="filter-header-cell"
+            [class.sticky-column]="isStickyCol"
+            [style.width.px]="colWidth"
+            [style.min-width.px]="colWidth"
+            [style.max-width.px]="colWidth"
+          >
+            @if (column.filterable !== false) {
+              @let filterValue = store.columnFilters()[column.key] ?? '';
+              <div class="column-filter-wrapper">
+                <input
+                  #filterAuto="appAutocomplete"
+                  type="text"
+                  size="1"
+                  class="column-filter-input"
+                  i18n-placeholder
+                  placeholder="Filter..."
+                  [attr.aria-label]="column.label"
+                  [value]="filterValue"
+                  [appAutocomplete]="store.columnDistinctValues()[column.key] ?? []"
+                  autocompletePanelClass="table-filter-autocomplete-panel"
+                  autocompleteMatchMode="contains"
+                  [autocompleteMaxSuggestions]="20"
+                  (focus)="store.ensureDistinctValues(column.key)"
+                  (input)="onColumnFilterInput(column.key, $any($event.target).value)"
+                />
+                @if (filterValue) {
+                  <button
+                    type="button"
+                    class="column-filter-clear"
+                    i18n-aria-label
+                    aria-label="Clear search"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="onClearColumnFilter(column.key); filterAuto.close()"
+                  >
+                    <mat-icon aria-hidden="true">close</mat-icon>
+                  </button>
+                }
+              </div>
+            }
+          </th>
+        </ng-container>
+      }
+
+      <tr
+        mat-header-row
+        *matHeaderRowDef="store.displayedColumns(); sticky: true"
+        class="column-header-row"
+      ></tr>
+      <tr
+        mat-header-row
+        *matHeaderRowDef="store.filterColumnIds(); sticky: true"
+        class="filter-header-row"
+      ></tr>
+      <tr mat-row *matRowDef="let row; columns: store.displayedColumns()"></tr>
+
+      <tr class="mat-row" *matNoDataRow>
+        <td class="mat-cell no-data-cell" [attr.colspan]="store.displayedColumns().length">
+          <div class="empty-state">
+            <mat-icon class="empty-icon" aria-hidden="true">{{ emptyIcon() }}</mat-icon>
+            <p class="empty-message">{{ emptyMessage() }}</p>
+          </div>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <mat-paginator
+    class="table-paginator"
+    [length]="store.totalFilteredCount()"
+    [pageIndex]="store.pageIndex()"
+    [pageSize]="store.pageSize()"
+    [pageSizeOptions]="pageSizeOptions()"
+    [selectConfig]="{ panelClass: 'app-compact-select-panel' }"
+    showFirstLastButtons
+    i18n-aria-label
+    aria-label="Pagination"
+    (page)="onPageChange($event)"
+  />
+}

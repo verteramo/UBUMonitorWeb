@@ -1,0 +1,307 @@
+#
+# This file is part of UBUMonitorWeb.
+#
+# @author Marcelo Verteramo Pérsico
+#
+
+################################################################################
+# Application profile
+################################################################################
+
+spring:
+  application:
+    name: ubumonitorweb
+
+  # Default to production; activate 'dev' explicitly for local development
+  profiles:
+    default: prod
+
+  ##############################################################################
+  # Locale and Problem Details (RFC 9457)
+  #
+  # https://www.rfc-editor.org/info/rfc9457/
+  # https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html
+  ##############################################################################
+
+  web:
+    locale: en
+    error:
+      include-message: always
+  messages:
+    fallback-to-system-locale: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+  ##############################################################################
+  # Persistence (H2, JPA)
+  ##############################################################################
+
+  # Embedded file-based H2 storage; DB_CLOSE_DELAY=-1 keeps the in-memory state
+  # alive while the JVM runs, and a small pool suffices for local file I/O
+  datasource:
+    url: jdbc:h2:file:~/.umw/database;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ''
+    hikari:
+      minimum-idle: 1
+      maximum-pool-size: 3
+
+  # Disable OSIV to prevent lazy-loading outside transactional boundaries
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+################################################################################
+# Session cookies
+################################################################################
+
+# Blocks JS access (http-only) and allows credentialed cross-origin requests over
+# HTTPS (same-site: none, secure: true) across web (PWA) and Tauri contexts
+server:
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: none
+        secure: true
+
+################################################################################
+# Logging
+################################################################################
+
+logging:
+  level:
+    es.ubu.lsi.ubumonitorweb.core.logging: trace
+    es:
+      ubu:
+        lsi:
+          ubumonitorweb:
+            core:
+              client: debug
+
+################################################################################
+# Application-specific properties (umw.*)
+################################################################################
+
+umw:
+  ##############################################################################
+  # Security, SSO Passports, and CORS
+  ##############################################################################
+
+  security:
+    public-routes:
+      - /
+      - /{service}/system/settings
+      - /{service}/auth/discover
+      - /{service}/auth/login
+      - /{service}/auth/login-sso
+      - /icons/**
+      - /index.html
+      - /*.js
+      - /*.css
+      - /*.ico
+      - /*.svg
+      - /*.gif
+      - /*.png
+      - /*.jpg
+      - /*.jpeg
+      - /*.webmanifest
+
+    passport:
+      max-size: 1000
+      ttl: 15m
+
+    cors:
+      "[/{service}/**]":
+        allowed-origins:
+          - http://localhost:4200
+          - https://tauri.localhost
+          - tauri://localhost
+        allowed-methods: [ "*" ]
+        allowed-headers: [ "*" ]
+        allow-credentials: true
+
+  ##############################################################################
+  # Aspect Logging and Data Masking
+  ##############################################################################
+
+  # Sensitive parameters and headers redacted from debug method and HTTP logs
+  logging:
+    mask: '<REDACTED>'
+    redacted-params:
+      - username
+      - password
+      - token
+      - privatetoken
+      - wstoken
+      - sesskey
+      - key
+      - firstname
+      - lastname
+      - fullname
+    redacted-headers:
+      - Cookie
+      - Set-Cookie
+
+  ##############################################################################
+  # Moodle Log Normalization
+  ##############################################################################
+
+  # Rules for parsing and normalizing exported CSV log records:
+  # - boolean-prefixes: attribute prefixes mapped to boolean flags
+  # - internal-template-resources: YAML templates used to parse log events
+  # - replacements: regex substitutions applied to sanitize raw log text
+  logs:
+    boolean-prefixes: [ is, has ]
+    internal-template-resources:
+      - classpath:log-templates.yaml
+    # Collapses consecutive whitespace characters into a single space
+    replacements: { '[\s+]': ' ' }
+
+  ##############################################################################
+  # Declarative HTTP Clients
+  ##############################################################################
+
+  client:
+    # Bypass SSL certificate/hostname validation to support Moodle instances
+    # using self-signed, incomplete, or institutional CA certificates
+    factory:
+      ssl-trust-strategy: trust_all
+
+    # Translates Moodle Web Service error payloads (returned with HTTP 200 OK)
+    # into semantically meaningful HTTP status codes based on their 'errorcode'
+    errors:
+      service:
+        invalidlogin: unauthorized
+        invalidtoken: unauthorized
+        invalidresponse: service_unavailable
+        apprequired: forbidden
+        nopermissions: forbidden
+        codingerror: bad_request
+        invalid_parameter: bad_request
+        sitepolicynotagreed: unavailable_for_legal_reasons
+        autologinkeygenerationlockout: too_many_requests
+        redirecterrordetected: internal_server_error
+
+      # Remaps Moodle HTML error statuses to more accurate HTTP statuses and
+      # extracts the RFC 9457 ProblemDetail 'detail' message via CSS selector
+      scraping:
+        not-found:
+          status: forbidden
+          detail-selector: .errormessage
+
+    profiles:
+      ##########################################################################
+      #### Base Profiles #######################################################
+
+      # Root profiles inherited by all concrete clients; resolve the target Moodle
+      # URL from the active session by default and forward Accept-Language
+      default-get:
+        site-url-provider: es.ubu.lsi.ubumonitorweb.core.provider.PrivateSiteUrlProvider
+        method: GET
+        forward-headers: [ Accept-Language ]
+
+      default-post:
+        site-url-provider: es.ubu.lsi.ubumonitorweb.core.provider.PrivateSiteUrlProvider
+        method: POST
+        forward-headers: [ Accept-Language ]
+
+      ##########################################################################
+      #### Authentication & Bootstrap Profiles #################################
+
+      # Unauthenticated Moodle AJAX service used for site discovery (e.g.,
+      # resolving site metadata and available authentication methods)
+      ajax-client:
+        inherit: default-post
+        site-url-provider: es.ubu.lsi.ubumonitorweb.core.provider.PublicSiteUrlProvider
+        endpoint: /lib/ajax/service.php
+        multiple: true
+        headers:
+          Content-Type: application/json
+        params:
+          index: 0
+        providers:
+          args:
+            location: param
+            bean: es.ubu.lsi.ubumonitorweb.core.provider.ArgsProvider
+          methodname:
+            location: param
+            bean: es.ubu.lsi.ubumonitorweb.core.provider.FunctionProvider
+
+      # Exchanges user credentials for a Web Service token and privatetoken
+      token-client:
+        inherit: default-post
+        site-url-provider: es.ubu.lsi.ubumonitorweb.core.provider.PublicSiteUrlProvider
+        endpoint: /login/token.php
+        headers:
+          Content-Type: application/x-www-form-urlencoded
+        params:
+          service: moodle_mobile_app
+
+      # Base profile for pre-session Moodle REST Web Service calls where wstoken
+      # is supplied explicitly via method arguments (e.g., getSiteInfo, getUsersByField)
+      bootstrap-client:
+        inherit: default-post
+        site-url-provider: es.ubu.lsi.ubumonitorweb.core.provider.PublicSiteUrlProvider
+        endpoint: /webservice/rest/server.php
+        headers:
+          Content-Type: application/x-www-form-urlencoded
+        params:
+          moodlewsrestformat: json
+        providers:
+          wsfunction:
+            location: param
+            bean: es.ubu.lsi.ubumonitorweb.core.provider.FunctionProvider
+
+      # Requests a single-use autologin URL to establish a web session and capture
+      # the MoodleSession cookie (rate-limited by Moodle to once every 6 minutes)
+      autologin-client:
+        inherit: bootstrap-client
+        headers:
+          User-Agent: MoodleMobile
+
+      # Scrapes the user's profile edit form to verify an active web session
+      # and extract the session key (sesskey) and site timezone
+      profile-client:
+        inherit: default-get
+        site-url-provider: es.ubu.lsi.ubumonitorweb.core.provider.PublicSiteUrlProvider
+        endpoint: /user/edit.php
+        params:
+          lang: en
+
+      ##########################################################################
+      #### Authenticated Data Profiles #########################################
+
+      # General-purpose profile for executing authenticated Moodle REST Web Service
+      # functions, automatically injecting wstoken from the active session keyring
+      webservice-client:
+        inherit: bootstrap-client
+        site-url-provider: es.ubu.lsi.ubumonitorweb.core.provider.PrivateSiteUrlProvider
+        providers:
+          wstoken:
+            location: param
+            bean: es.ubu.lsi.ubumonitorweb.core.provider.TokenProvider
+
+      # Exports course activity logs in CSV format, enforcing English column
+      # headers (lang=en) for predictable, locale-independent field mapping
+      log-record-client:
+        inherit: default-get
+        endpoint: /report/log/index.php
+        params:
+          logreader: logstore_standard
+          download: csv
+          chooselog: 1
+          lang: en
+
+      # Fetches protected user assets (e.g., profile avatars) directly via Web
+      # Service token, avoiding the overhead of a full web session cookie
+      pluginfile-client:
+        inherit: default-get
+        endpoint: /webservice/pluginfile.php
+        providers:
+          token:
+            location: param
+            bean: es.ubu.lsi.ubumonitorweb.core.provider.TokenProvider

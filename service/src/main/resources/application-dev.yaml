@@ -1,0 +1,52 @@
+#
+# This file is part of UBUMonitorWeb.
+#
+# @author Marcelo Verteramo Pérsico
+#
+
+################################################################################
+# Persistence (Multi-process H2 access)
+################################################################################
+
+#spring:
+#  # Allow external tools (e.g., IDE database console) to connect while running
+#  datasource:
+#    url: jdbc:h2:file:~/.umw/database;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE
+
+################################################################################
+# Session
+################################################################################
+
+# Prevent stale session deserialization warnings across DevTools restarts
+server:
+  servlet:
+    session:
+      persistent: false
+
+################################################################################
+# Public routes
+################################################################################
+
+# Expose Actuator, OpenAPI/Swagger UI endpoints in development
+umw:
+  security:
+    public-routes:
+      - /
+      - /{service}/system/settings
+      - /{service}/auth/discover
+      - /{service}/auth/login
+      - /{service}/auth/login-sso
+      - /icons/**
+      - /index.html
+      - /*.js
+      - /*.css
+      - /*.ico
+      - /*.svg
+      - /*.gif
+      - /*.png
+      - /*.jpg
+      - /*.jpeg
+      - /*.webmanifest
+      - /actuator**
+      - /v3/api-docs
+      - /swagger-ui/**

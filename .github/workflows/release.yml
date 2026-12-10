@@ -45,17 +45,17 @@ jobs:
     name: Build macOS
     needs: validate
     if: ${{ github.event_name == 'push' || inputs.macos-artifact }}
-    uses: ./.github/workflows/build-desktop.yml
+    uses: ./.github/workflows/build-app.yml
     with:
       os: macos
       runner: macos-latest
-      native-image-options: -J-Xmx10g
+      native-image-options: --parallelism=2 -J-Xmx10g
 
   build-linux:
     name: Build Linux
     needs: validate
     if: ${{ github.event_name == 'push' || inputs.linux-artifact }}
-    uses: ./.github/workflows/build-desktop.yml
+    uses: ./.github/workflows/build-app.yml
     with:
       os: linux
       runner: ubuntu-latest
@@ -64,7 +64,7 @@ jobs:
     name: Build Windows
     needs: validate
     if: ${{ github.event_name == 'push' || inputs.windows-artifact }}
-    uses: ./.github/workflows/build-desktop.yml
+    uses: ./.github/workflows/build-app.yml
     with:
       os: windows
       runner: windows-latest

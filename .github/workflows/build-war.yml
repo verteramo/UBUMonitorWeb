@@ -20,14 +20,14 @@ jobs:
 
       - name: Build WAR artifact
         run: |
-          ./gradlew serviceWarBuild
+          ./gradlew buildServiceWar
 
       - name: Package WAR artifact
         env:
           PACKAGE: ${{ steps.setup.outputs.name }}-${{ steps.setup.outputs.version }}.war
         shell: bash
         run: |
-          cp api/build/libs/*.war "$PACKAGE"
+          cp "${{ steps.setup.outputs.service-dir }}"/build/libs/*.war "$PACKAGE"
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
 
       - name: Upload WAR artifact

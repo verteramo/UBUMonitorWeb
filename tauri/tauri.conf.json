@@ -4,10 +4,10 @@
   "version" : "0.0.4",
   "identifier" : "es.ubu.lsi.ubumonitorweb",
   "build" : {
-    "beforeDevCommand" : "npm start --prefix app",
+    "beforeDevCommand" : "npm start --prefix client",
     "devUrl" : "http://localhost:4200",
-    "beforeBuildCommand" : "npm run build --prefix app",
-    "frontendDist" : "../app/dist/ubumonitorweb/browser"
+    "beforeBuildCommand" : "npm run build --prefix client",
+    "frontendDist" : "../client/dist/ubumonitorweb/browser"
   },
   "app" : {
     "windows" : [
@@ -38,7 +38,7 @@
       "debugApplicationIdSuffix" : ".debug"
     },
     "externalBin" : [
-      "binaries/ubumonitorweb-api"
+      "binaries/ubumonitorweb-service"
     ]
   },
   "plugins" : {

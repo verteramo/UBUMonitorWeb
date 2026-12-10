@@ -12,15 +12,14 @@ pluginManagement {
     gradlePluginPortal()
     mavenCentral()
   }
-  plugins {
-    kotlin("plugin.jpa") version "2.3.21"
-  }
 }
 
-@Suppress("UNCHECKED_CAST")
-val meta = JsonSlurper().parse(file("project.json")) as Map<String, Any>
-val displayName: String by meta
-val serviceDir: String by meta
+includeBuild("gradle")
 
-rootProject.name = displayName
-include(serviceDir)
+(JsonSlurper().parse(file("project.json")) as Map<*, *>).let { meta ->
+  val displayName = meta["displayName"] as String
+  val serviceDir = meta["serviceDir"] as String
+
+  rootProject.name = displayName
+  include(serviceDir)
+}
