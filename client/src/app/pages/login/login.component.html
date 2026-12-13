@@ -21,7 +21,7 @@
       />
       <div class="dialog-heading">
         <h2>{{ data.title }}</h2>
-        <p class="dialog-subtitle" [class.maintenance]="data.isAlert">{{ data.subtitle }}</p>
+        <p class="dialog-subtitle">{{ data.subtitle }}</p>
       </div>
     </div>
 
@@ -90,7 +90,10 @@
   <!-- ================= 0. COLD SSO EXCHANGE ================= -->
   <form novalidate>
     <ng-container
-      *ngTemplateOutlet="cardHeader; context: buildHeaderContext('Login', false, 'logo.png')"
+      *ngTemplateOutlet="
+        cardHeader;
+        context: buildHeaderContext('Login', false, '/assets/img/logo.png')
+      "
     />
 
     <div class="sso-loading-state">
@@ -102,7 +105,10 @@
   <!-- ================= 1. DISCOVERY ================= -->
   <form novalidate (submit)="onDiscover($event)">
     <ng-container
-      *ngTemplateOutlet="cardHeader; context: buildHeaderContext('Login', false, 'logo.png')"
+      *ngTemplateOutlet="
+        cardHeader;
+        context: buildHeaderContext('Login', false, '/assets/img/logo.png')
+      "
     />
 
     <div class="form-content">

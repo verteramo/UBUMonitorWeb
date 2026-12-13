@@ -14,10 +14,17 @@ import { DatasetStore } from '@core/stores/dataset.store';
 import { SessionStore } from '@core/stores/session.store';
 import { DashboardStore } from './dashboard.store';
 import { VisualAnalysisComponent } from './main/visual-analysis/vis.component';
+import { VisualAnalysisStore } from './main/visual-analysis/vis.store';
 import { NavbarComponent } from './navbar.component';
-import { SettingsDialogComponent } from './settings.component';
+import { SettingsDialogComponent } from './settings-dialog.component';
 import { MetricsPanelComponent } from './sidenav/metrics/metrics-panel.component';
+import { MetricsStore } from './sidenav/metrics/metrics.store';
+import { MetricComponentsStore } from './sidenav/metrics/tabs/metric-components.component';
+import { MetricEventsStore } from './sidenav/metrics/tabs/metric-events.component';
+import { MetricModulesStore } from './sidenav/metrics/tabs/metric-modules.component';
+import { MetricSectionsStore } from './sidenav/metrics/tabs/metric-sections.component';
 import { ParticipantsPanelComponent } from './sidenav/participants/participants-panel.component';
+import { ParticipantsStore } from './sidenav/participants/participants.store';
 import { StatusbarComponent } from './statusbar.component';
 
 /**
@@ -37,7 +44,16 @@ import { StatusbarComponent } from './statusbar.component';
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
-  providers: [DashboardStore],
+  providers: [
+    DashboardStore,
+    ParticipantsStore,
+    MetricComponentsStore,
+    MetricEventsStore,
+    MetricSectionsStore,
+    MetricModulesStore,
+    MetricsStore,
+    VisualAnalysisStore,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardComponent {

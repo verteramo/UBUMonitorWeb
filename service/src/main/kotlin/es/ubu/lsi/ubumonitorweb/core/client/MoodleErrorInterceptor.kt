@@ -20,6 +20,7 @@ import org.springframework.http.client.ClientHttpResponse
 import org.springframework.stereotype.Component
 import org.springframework.web.ErrorResponseException
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.json.JsonMapper
 import tools.jackson.dataformat.xml.XmlMapper
 import tools.jackson.module.kotlin.treeToValue
 
@@ -40,7 +41,7 @@ import tools.jackson.module.kotlin.treeToValue
 class MoodleErrorInterceptor(
   private val properties: ClientProperties,
   private val xmlMapper: XmlMapper,
-  private val jsonMapper: ObjectMapper,
+  private val jsonMapper: JsonMapper,
 ) : ClientHttpRequestInterceptor {
   private val MediaType?.mapper: ObjectMapper?
     get() =

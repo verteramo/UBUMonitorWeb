@@ -4,98 +4,205 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { DOCUMENT } from '@angular/common';
-import {
-  DestroyRef,
-  Injector,
-  Service,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-} from '@angular/core';
+import { computed, effect, inject, untracked } from '@angular/core';
+import { PlatformService } from '@core/platform/platform.service';
 import { SessionStore } from '@core/stores/session.store';
-import { SystemSettingsStore } from '@core/stores/system-settings.store';
-import { UserSettingsStore } from '@core/stores/user-settings.store';
-import { AppLocale, Palette, Theme } from './settings.model';
-import { applyRuntimeTranslations, resolveDocumentLocale } from './settings.runtime';
-
-const RELOAD_GUARD_KEY = 'ubumonitor.locale.reloading';
+import { signalStore, withComputed, withHooks, withMethods } from '@ngrx/signals';
+import { Observable, map, shareReplay, switchMap, tap } from 'rxjs';
+import { SettingsSystemStore } from './settings-system.store';
+import { SettingsUserStore } from './settings-user.store';
+import { AppLocale, Palette, SettingsFacade, Theme } from './settings.model';
+import { resolveDocumentLocale } from './settings.runtime';
 
 /**
- * Unified reactive facade delegating UI settings state and mutations to
- * {@link UserSettingsStore} when authenticated, or {@link SystemSettingsStore} otherwise.
+ * Session-scoped guard key preventing consecutive reload loops for the same target locale
+ * if the document root fails to reflect the persisted locale on reload.
  */
-@Service()
-export class SettingsStore {
-  private readonly document = inject(DOCUMENT);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly injector = inject(Injector);
-  private readonly session = inject(SessionStore);
-  private readonly systemSettings = inject(SystemSettingsStore);
+const LOCALE_RELOAD_GUARD_KEY = 'ubumonitor.locale.reload.guard';
 
-  private readonly prefersDarkScheme = signal(false);
+/**
+ * Unified root NgRx SignalStore facade implementing {@link SettingsFacade}.
+ *
+ * Delegates reactive appearance state and mutations to {@link SettingsUserStore} when
+ * authenticated or {@link SettingsSystemStore} otherwise, orchestrates deterministic
+ * hydration across authentication transitions, and performs a single clean document reload
+ * whenever the resolved `locale` differs from `<html lang>` (deferring reloads while an
+ * incoming SSO deep-link token is awaiting consumption).
+ */
+export const SettingsStore = signalStore(
+  { providedIn: 'root' },
 
-  private readonly active = computed(() =>
-    this.session.user() ? this.injector.get(UserSettingsStore) : this.systemSettings,
-  );
+  withComputed(
+    (
+      _store,
+      session = inject(SessionStore),
+      settingsSystem = inject(SettingsSystemStore),
+      settingsUser = inject(SettingsUserStore),
+    ) => {
+      const active = computed(() => (session.isAuthenticated() ? settingsUser : settingsSystem));
 
-  readonly locale = computed(() => this.active().locale());
-  readonly theme = computed(() => this.active().theme());
-  readonly nextTheme = computed(() => this.active().nextTheme());
-  readonly palette = computed(() => this.active().palette());
+      return {
+        /** Whether initial hydration of the active settings store is still in progress. */
+        isLoading: computed(() => active().isLoading()),
 
-  /** Resolved dark-mode flag taking `'system'` preference into account. */
-  readonly isDarkTheme = computed(() => {
-    const current = this.theme();
-    return current === 'dark' || (current === 'system' && this.prefersDarkScheme());
-  });
+        /** Active UI locale identifier (`'en'` or `'es'`). */
+        locale: computed(() => active().locale()),
 
-  constructor() {
-    sessionStorage.removeItem(RELOAD_GUARD_KEY);
+        /** Active theme mode (`'system'`, `'light'`, or `'dark'`). */
+        theme: computed(() => active().theme()),
 
-    effect(() => {
-      const targetLocale = this.locale();
-      const docLocale = resolveDocumentLocale();
+        /** Next theme mode in the cyclic {@link ThemeCycle} sequence. */
+        nextTheme: computed(() => active().nextTheme()),
 
-      if (targetLocale !== docLocale) {
-        untracked(() => {
-          if (sessionStorage.getItem(RELOAD_GUARD_KEY) === targetLocale) {
-            return;
+        /** Whether the resolved active color scheme is effectively dark. */
+        isDarkTheme: computed(() => active().isDarkTheme()),
+
+        /** Active visual color palette identifier. */
+        palette: computed(() => active().palette()),
+      };
+    },
+  ),
+
+  withMethods(
+    (
+      store,
+      session = inject(SessionStore),
+      platform = inject(PlatformService),
+      settingsSystem = inject(SettingsSystemStore),
+      settingsUser = inject(SettingsUserStore),
+    ) => {
+      let lastAuthState: boolean | null = null;
+      let initialReady$: Observable<void> | null = null;
+
+      const active = () => (session.isAuthenticated() ? settingsUser : settingsSystem);
+
+      const reloadIfLocaleChanged = (targetLocale: AppLocale = store.locale()): void => {
+        const documentLocale = resolveDocumentLocale();
+
+        if (targetLocale === documentLocale) {
+          sessionStorage.removeItem(LOCALE_RELOAD_GUARD_KEY);
+          return;
+        }
+
+        // Never reload before an incoming SSO deep-link token has been consumed
+        if (platform.pendingDeepLink() !== null) return;
+
+        // Prevent infinite reload loops if a reload for this exact target locale already occurred
+        if (sessionStorage.getItem(LOCALE_RELOAD_GUARD_KEY) === targetLocale) {
+          sessionStorage.removeItem(LOCALE_RELOAD_GUARD_KEY);
+          return;
+        }
+
+        sessionStorage.setItem(LOCALE_RELOAD_GUARD_KEY, targetLocale);
+        window.location.reload();
+      };
+
+      const hydrateForAuthState = (isAuthenticated: boolean): Observable<void> => {
+        if (isAuthenticated) {
+          return settingsSystem.hydrate().pipe(switchMap(() => settingsUser.hydrate()));
+        }
+
+        if (lastAuthState === true) {
+          settingsUser.clear();
+        }
+        return settingsSystem.hydrate();
+      };
+
+      return {
+        /**
+         * Ensures the active settings store for the current authentication state is hydrated
+         * and reloads the document if the resolved locale differs from `<html lang>`.
+         *
+         * Shares the in-flight initialization observable across concurrent callers so initial
+         * hydration runs exactly once.
+         *
+         * @returns Observable completing once active settings are ready.
+         */
+        whenReady(): Observable<void> {
+          if (initialReady$) {
+            return initialReady$;
           }
-          sessionStorage.setItem(RELOAD_GUARD_KEY, targetLocale);
-          applyRuntimeTranslations(targetLocale);
-          this.document.defaultView?.location.reload();
-        });
-      }
-    });
 
-    const mediaQuery = this.document.defaultView?.matchMedia?.('(prefers-color-scheme: dark)');
-    if (!mediaQuery) return;
+          const isAuthenticated = session.isAuthenticated();
+          lastAuthState = isAuthenticated;
 
-    this.prefersDarkScheme.set(mediaQuery.matches);
-    const onChange = (event: MediaQueryListEvent): void => {
-      this.prefersDarkScheme.set(event.matches);
-    };
+          initialReady$ = hydrateForAuthState(isAuthenticated).pipe(
+            tap(() => reloadIfLocaleChanged()),
+            map(() => void 0),
+            shareReplay(1),
+          );
 
-    mediaQuery.addEventListener('change', onChange);
-    this.destroyRef.onDestroy(() => mediaQuery.removeEventListener('change', onChange));
-  }
+          return initialReady$;
+        },
 
-  setLocale(locale: AppLocale): void {
-    this.active().setLocale(locale);
-  }
+        /**
+         * Reconciles active store lifecycle when authentication state changes reactively
+         * (e.g., on login, logout, or external session reset).
+         *
+         * @param isAuthenticated Current authentication status.
+         */
+        reconcileAuthState(isAuthenticated: boolean): void {
+          if (lastAuthState === null || lastAuthState === isAuthenticated) return;
 
-  toggleTheme(): void {
-    this.active().toggleTheme();
-  }
+          const previousAuthState = lastAuthState;
+          lastAuthState = isAuthenticated;
 
-  setTheme(theme: Theme): void {
-    this.active().setTheme(theme);
-  }
+          const hydration$ = isAuthenticated
+            ? settingsSystem.hydrate().pipe(switchMap(() => settingsUser.hydrate()))
+            : (() => {
+                if (previousAuthState) {
+                  settingsUser.clear();
+                }
+                return settingsSystem.hydrate();
+              })();
 
-  setPalette(palette: Palette): void {
-    this.active().setPalette(palette);
-  }
-}
+          hydration$.subscribe(() => {
+            reloadIfLocaleChanged();
+          });
+        },
+
+        /** Updates the active UI locale and reloads once backend persistence settles. */
+        setLocale(locale: AppLocale): void {
+          sessionStorage.removeItem(LOCALE_RELOAD_GUARD_KEY);
+          active().setLocale(locale, () => reloadIfLocaleChanged(locale));
+        },
+
+        /** Cycles the active theme mode. */
+        toggleTheme(): void {
+          active().toggleTheme();
+        },
+
+        /** Sets the active theme mode. */
+        setTheme(theme: Theme): void {
+          active().setTheme(theme);
+        },
+
+        /** Updates the active visual color palette. */
+        setPalette(palette: Palette): void {
+          active().setPalette(palette);
+        },
+      } satisfies Omit<
+        SettingsFacade,
+        'isLoading' | 'locale' | 'theme' | 'nextTheme' | 'isDarkTheme' | 'palette'
+      > & {
+        whenReady(): Observable<void>;
+        reconcileAuthState(isAuthenticated: boolean): void;
+      };
+    },
+  ),
+
+  withHooks({
+    onInit(store) {
+      const session = inject(SessionStore);
+
+      // Kick off initial hydration immediately at root startup so App splash resolves
+      // before any routed components are mounted.
+      store.whenReady().subscribe();
+
+      effect(() => {
+        const isAuthenticated = session.isAuthenticated();
+        untracked(() => store.reconcileAuthState(isAuthenticated));
+      });
+    },
+  }),
+);

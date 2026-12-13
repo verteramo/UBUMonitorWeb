@@ -1,0 +1,111 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+import org.apache.tools.ant.taskdefs.condition.Os
+
+/******************************************************************************
+ * Directories
+ *****************************************************************************/
+
+def clientDir = layout.projectDirectory.dir('client')
+def serviceDir = layout.projectDirectory.dir('service')
+def tauriDir = layout.projectDirectory.dir('tauri')
+
+/******************************************************************************
+ * Plugins
+ *****************************************************************************/
+
+node {
+  download = false
+  nodeProjectDir = clientDir
+}
+
+/******************************************************************************
+ * Client tasks
+ *****************************************************************************/
+
+tasks.named('npmInstall') {
+  dependsOn('syncProjectMetadata')
+}
+
+tasks.named('npm_run_build') {
+  dependsOn('npmInstall')
+
+  inputs.dir(clientDir.dir('src'))
+  inputs.dir(clientDir.dir('public'))
+  inputs.files(fileTree(clientDir) { include('*.json') })
+  outputs.dir(clientDir.dir('dist/browser'))
+}
+
+/******************************************************************************
+ * Service tasks
+ *****************************************************************************/
+
+evaluationDependsOn(':service')
+
+tasks.register('embedClient', Sync) {
+  description = 'Stages the compiled Angular bundle under a static/ folder for service resources.'
+  dependsOn('npm_run_build')
+
+  from(clientDir.dir('dist/browser'))
+  into(layout.buildDirectory.dir('generated/client/static'))
+}
+
+/******************************************************************************
+ * WAR
+ */
+
+project(':service').sourceSets.named('main') {
+  resources.srcDir(tasks.named('embedClient').map { it.destinationDir.parentFile })
+}
+
+tasks.register('buildWar') {
+  group = 'ci'
+  description = 'Builds the service WAR with the Angular client embedded.'
+
+  dependsOn(':service:bootWar')
+}
+
+/******************************************************************************
+ * App
+ */
+
+tasks.register('embedService', Sync) {
+  dependsOn(':service:nativeCompile')
+
+  def triple = providers
+    .exec { commandLine('rustc', '-vV') }
+    .standardOutput.asText.map { it.find(~/(?<=host:\s)\S+/) }
+
+  def extension = Os.isFamily(Os.FAMILY_WINDOWS) ? '.exe' : ''
+
+  from(serviceDir.file("build/native/nativeCompile/service${extension}"))
+  into(tauriDir.dir('binaries'))
+  rename { "service-${triple.get()}${extension}" }
+}
+
+tasks.register('buildApp', Exec) {
+  group = 'ci'
+  description = 'Builds the native desktop application bundle using Tauri.'
+
+  dependsOn('embedService')
+
+  inputs.dir(clientDir.dir('dist/browser'))
+  inputs.dir(tauriDir.dir('src'))
+  inputs.dir(tauriDir.dir('capabilities'))
+  inputs.dir(tauriDir.dir('icons'))
+  inputs.dir(tauriDir.dir('binaries'))
+
+  inputs.files(tauriDir.files('Cargo.toml',
+    'Cargo.lock',
+    'tauri.conf.json',
+    'build.rs'))
+
+  outputs.dir(tauriDir.dir('target/release'))
+
+  workingDir = tauriDir.asFile
+  commandLine('cargo', 'tauri', 'build', '--no-bundle')
+}

@@ -1,0 +1,22 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+plugins {
+  id 'base'
+  alias(libs.plugins.node.gradle)
+}
+
+apply from: 'gradle/metadata.gradle'
+apply from: 'gradle/building.gradle'
+
+repositories {
+  mavenCentral()
+}
+
+subprojects {
+  group = rootProject.ext.metadata.group
+  version = rootProject.ext.metadata.version
+}

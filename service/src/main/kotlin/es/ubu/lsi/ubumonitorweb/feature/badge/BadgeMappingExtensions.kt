@@ -28,7 +28,7 @@ object BadgeMappingExtensions {
     Badge(
       id = id,
       name = name,
-      picture = resourceResolver.resolve(badgeurl),
+      picture = resourceResolver.resolvePrivate(badgeurl),
       url = "$siteUrl/badges/badge.php?hash=$uniquehash",
     )
 }

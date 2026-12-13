@@ -7,6 +7,7 @@
 package es.ubu.lsi.ubumonitorweb.core.system
 
 import es.ubu.lsi.ubumonitorweb.Application
+import es.ubu.lsi.ubumonitorweb.domain.ProjectMetadata
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -15,11 +16,11 @@ import org.springframework.core.io.ClassPathResource
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.config.annotation.PathMatchConfigurer
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
-import shared.ProjectMetadata
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.dataformat.csv.CsvMapper
 import tools.jackson.dataformat.yaml.YAMLMapper
 import tools.jackson.module.kotlin.kotlinModule
+import tools.jackson.module.kotlin.readValue
 
 /**
  * Configuration for registering system-wide infrastructure beans, MVC path prefixes,
@@ -30,7 +31,10 @@ import tools.jackson.module.kotlin.kotlinModule
  * @see NativeProxyHintsRegistrar
  */
 @Configuration
-@EnableConfigurationProperties(SystemProperties::class)
+@EnableConfigurationProperties(
+  SystemProperties::class,
+  HttpProperties::class,
+)
 @ImportRuntimeHints(NativeProxyHintsRegistrar::class)
 class SystemConfiguration {
   /**
@@ -41,9 +45,7 @@ class SystemConfiguration {
    */
   @Bean
   fun projectMetadata(mapper: JsonMapper): ProjectMetadata =
-    ClassPathResource("project.json").inputStream.use { input ->
-      mapper.readValue(input, ProjectMetadata::class.java)
-    }
+    ClassPathResource("project.json").inputStream.use { mapper.readValue<ProjectMetadata>(it) }
 
   /**
    * Bean for prefixing all application [RestController] endpoints with [ProjectMetadata.serviceBaseUrl].

@@ -4,56 +4,42 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DOCUMENT,
-  effect,
-  inject,
-  Renderer2,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { PlatformService } from '@core/platform';
-import { SettingsStore } from '@core/settings';
+import { PlatformService } from '@core/platform/platform.service';
+import { SettingsFacade } from '@core/settings/settings.model';
+import { applyDocumentAppearance } from '@core/settings/settings.runtime';
+import { SettingsStore } from '@core/settings/settings.store';
+import { SplashComponent } from '@shared/components/splash.component';
 
 /**
  * Root application component managing the router outlet, platform runtime hooks,
- * and active theme/palette synchronization.
+ * active theme/palette synchronization, and splash overlay while active settings
+ * hydration completes.
  *
  * @see https://angular.dev/reference/configs/file-structure
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
-  template: `<router-outlet />`,
+  imports: [RouterOutlet, SplashComponent],
+  template: `
+    @if (settings.isLoading()) {
+      <app-splash />
+    } @else {
+      <router-outlet />
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
-  private readonly document = inject(DOCUMENT);
-  private readonly renderer = inject(Renderer2);
-  private readonly settings = inject(SettingsStore);
+  protected readonly settings: SettingsFacade = inject(SettingsStore);
   private readonly platformService = inject(PlatformService);
 
   constructor() {
     this.platformService.initialize();
 
     effect(() => {
-      const element = this.document.documentElement;
-      this.renderer.removeClass(element, 'light');
-      this.renderer.removeClass(element, 'dark');
-
-      const theme = this.settings.theme();
-      if (theme !== 'system') {
-        this.renderer.addClass(element, theme);
-      }
-    });
-
-    effect(() => {
-      this.renderer.setAttribute(
-        this.document.documentElement,
-        'data-palette',
-        this.settings.palette(),
-      );
+      applyDocumentAppearance(this.settings.theme(), this.settings.palette());
     });
   }
 }

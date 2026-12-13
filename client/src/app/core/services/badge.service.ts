@@ -5,7 +5,7 @@
  */
 
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Service, inject } from '@angular/core';
 import { Badge } from '@core/models/badge';
 import { environment as env } from '@env/environment';
 import { Observable } from 'rxjs';
@@ -13,7 +13,7 @@ import { Observable } from 'rxjs';
 /**
  * Badge service.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class BadgeService {
   private readonly http = inject(HttpClient);
 

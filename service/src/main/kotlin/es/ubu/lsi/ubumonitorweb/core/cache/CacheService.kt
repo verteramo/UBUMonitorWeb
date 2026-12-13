@@ -64,6 +64,25 @@ class CacheService(
   }
 
   /**
+   * Returns the cached value for [partition] and [scope] in [cacheName] if currently present, or `null` otherwise.
+   *
+   * @param T type of the cached value.
+   * @param cacheName target cache name.
+   * @param partition top-level isolation identifier.
+   * @param scope secondary isolation identifier.
+   * @return cached value if present, or `null` on miss.
+   */
+  fun <T : Any> getIfPresent(
+    cacheName: String,
+    partition: Any,
+    scope: Any,
+  ): T? {
+    val nativeCache = (requireCache(cacheName) as? CaffeineCache)?.nativeCache
+    @Suppress("UNCHECKED_CAST")
+    return nativeCache?.getIfPresent(CacheKey(partition, scope)) as? T
+  }
+
+  /**
    * Returns a partition-level cached value for [partition] in [cacheName], loading it via [loader] on miss.
    *
    * @param T type of the cached value.

@@ -5,7 +5,8 @@
  */
 
 import { computed, inject } from '@angular/core';
-import { SettingsStore } from '@core/settings';
+import { SettingsFacade } from '@core/settings/settings.model';
+import { SettingsStore } from '@core/settings/settings.store';
 import {
   patchState,
   signalStore,
@@ -53,7 +54,7 @@ const INITIAL_CHART_CANVAS_STATE: ChartCanvasState = {
 export const ChartCanvasStore = signalStore(
   withState<ChartCanvasState>(INITIAL_CHART_CANVAS_STATE),
   withProps(() => ({
-    settings: inject(SettingsStore),
+    settings: inject<SettingsFacade>(SettingsStore),
   })),
   withComputed(({ settings }) => ({
     isDarkTheme: settings.isDarkTheme,

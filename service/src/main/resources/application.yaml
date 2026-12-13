@@ -33,6 +33,10 @@ spring:
     problemdetails:
       enabled: true
 
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
   ##############################################################################
   # Persistence (H2, JPA)
   ##############################################################################
@@ -46,13 +50,15 @@ spring:
     hikari:
       minimum-idle: 1
       maximum-pool-size: 3
-
+      connection-timeout: 2000
+      initialization-fail-timeout: 1
   # Disable OSIV to prevent lazy-loading outside transactional boundaries
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: update
     show-sql: false
+    database-platform: org.hibernate.dialect.H2Dialect
 
 ################################################################################
 # Session cookies
@@ -95,20 +101,17 @@ umw:
     public-routes:
       - /
       - /{service}/system/settings
+      - /{service}/resources/public
       - /{service}/auth/discover
       - /{service}/auth/login
       - /{service}/auth/login-sso
-      - /icons/**
-      - /index.html
-      - /*.js
+      - /assets/**
       - /*.css
       - /*.ico
-      - /*.svg
-      - /*.gif
-      - /*.png
-      - /*.jpg
-      - /*.jpeg
+      - /*.js
+      - /*.json
       - /*.webmanifest
+      - /index.html
 
     passport:
       max-size: 1000
@@ -175,13 +178,14 @@ umw:
     # into semantically meaningful HTTP status codes based on their 'errorcode'
     errors:
       service:
+        invalidresponse: service_unavailable
         invalidlogin: unauthorized
         invalidtoken: unauthorized
-        invalidresponse: service_unavailable
         apprequired: forbidden
         nopermissions: forbidden
         codingerror: bad_request
         invalid_parameter: bad_request
+        filenotfound: not_found
         sitepolicynotagreed: unavailable_for_legal_reasons
         autologinkeygenerationlockout: too_many_requests
         redirecterrordetected: internal_server_error

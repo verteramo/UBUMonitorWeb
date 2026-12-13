@@ -4,12 +4,11 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-//! Desktop application binary entry point.
+//! Desktop executable entry point delegating lifecycle execution to `app_lib`.
 
-// Prevents an additional console window on Windows in release builds; do not remove.
+// Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-/// Launches the Tauri application runtime.
 fn main() {
   app_lib::run();
 }

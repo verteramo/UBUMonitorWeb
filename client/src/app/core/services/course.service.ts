@@ -5,7 +5,7 @@
  */
 
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { Course } from '@core/models/course';
 import { LogRecord } from '@core/models/log-record';
 import { Participant } from '@core/models/participant';
@@ -30,7 +30,7 @@ export type CourseDataset = {
 /**
  * Course data and cache management service.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class CourseService {
   private readonly http = inject(HttpClient);
 

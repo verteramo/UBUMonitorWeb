@@ -4,102 +4,140 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { patchState, signalStoreFeature, watchState, withHooks } from '@ngrx/signals';
+import {
+  getState,
+  patchState,
+  signalStoreFeature,
+  type,
+  watchState,
+  withHooks,
+  withMethods,
+} from '@ngrx/signals';
 
 /**
- * Persistence lifecycle options for {@link withStorage}.
+ * Persistence lifecycle and serialization options for {@link withStorage}.
+ *
+ * @template T Type of store state slice.
  */
-export type StorageOptions = {
+export type StorageOptions<T extends Record<string, unknown> = Record<string, unknown>> = {
+  /** Removes the stored entry when the owning store instance is destroyed. */
   clearOnDestroy?: boolean;
+
+  /** Optional allowlist of state keys to persist instead of the entire state object. */
+  pick?: readonly (keyof T)[];
+
+  /** Optional predicate determining whether the current state snapshot should be persisted or evicted. */
+  shouldPersist?: (state: T) => boolean;
 };
 
-/** Tracks the active store instance owning each key per `Storage` object. */
-const activeKeyOwners = new WeakMap<Storage, Map<string, symbol>>();
+/** Tracks the active store token owning each key per `Storage` instance. */
+const activeOwners = new WeakMap<Storage, Map<string, symbol>>();
 
-/**
- * Registers the active store instance token as owner of {@link key} in {@link storage}.
- *
- * @param storage Target Web Storage instance.
- * @param key Storage key identifier.
- * @param owner Unique symbol identifying the owning store instance.
- */
-function setActiveOwner(storage: Storage, key: string, owner: symbol): void {
-  let owners = activeKeyOwners.get(storage);
-  if (!owners) {
-    owners = new Map<string, symbol>();
-    activeKeyOwners.set(storage, owners);
+function projectState<T extends Record<string, unknown>>(
+  state: T,
+  pick?: readonly (keyof T)[],
+): Partial<T> {
+  if (!pick) return state;
+
+  const projected: Partial<T> = {};
+  for (const key of pick) {
+    projected[key] = state[key];
   }
-  owners.set(key, owner);
-}
-
-/**
- * Checks whether {@link owner} is the current active owner of {@link key} in {@link storage}.
- *
- * @param storage Target Web Storage instance.
- * @param key Storage key identifier.
- * @param owner Unique symbol identifying the store instance.
- * @returns `true` if {@link owner} currently owns {@link key}; otherwise `false`.
- */
-function isActiveOwner(storage: Storage, key: string, owner: symbol): boolean {
-  return activeKeyOwners.get(storage)?.get(key) === owner;
-}
-
-/**
- * Releases ownership of {@link key} and removes its stored entry if {@link owner} is still active.
- *
- * @param storage Target Web Storage instance.
- * @param key Storage key identifier.
- * @param owner Unique symbol identifying the store instance being destroyed.
- */
-function releaseOwner(storage: Storage, key: string, owner: symbol): void {
-  const owners = activeKeyOwners.get(storage);
-  if (owners?.get(key) === owner) {
-    owners.delete(key);
-    storage.removeItem(key);
-  }
+  return projected;
 }
 
 /**
  * Store feature persisting store state in Web Storage and hydrating it on initialization.
+ * Deduplicates writes by comparing serialized snapshots so changes to non-persisted keys
+ * do not trigger redundant storage I/O.
  *
+ * @template T Type of store state slice.
  * @param storage Target Web Storage instance (`sessionStorage`, `localStorage`, etc.).
  * @param key Storage key identifier.
- * @param options Optional persistence lifecycle settings.
- * @returns Signal store feature managing state hydration and persistence.
+ * @param options Optional persistence lifecycle and projection settings.
+ * @returns Signal store feature managing state hydration, persistence, and cleanup.
  */
-export function withStorage(storage: Storage, key: string, options?: StorageOptions) {
+export function withStorage<T extends Record<string, unknown> = Record<string, unknown>>(
+  storage: Storage,
+  key: string,
+  options?: StorageOptions<T>,
+) {
+  const ownerToken = Symbol(key);
+  let lastSerialized: string | null = null;
+  let isDestroyed = false;
+
+  const isOwner = (): boolean => activeOwners.get(storage)?.get(key) === ownerToken;
+
+  const writeSnapshot = (state: T, force = false): void => {
+    if (isDestroyed || !isOwner()) return;
+
+    if (options?.shouldPersist && !options.shouldPersist(state)) {
+      if (lastSerialized !== null) {
+        lastSerialized = null;
+        storage.removeItem(key);
+      }
+      return;
+    }
+
+    const serialized = JSON.stringify(projectState(state, options?.pick));
+    if (!force && serialized === lastSerialized) return;
+
+    lastSerialized = serialized;
+    storage.setItem(key, serialized);
+  };
+
   return signalStoreFeature(
-    withHooks((store) => {
-      const instanceToken = Symbol(key);
-      let isDestroyed = false;
+    { state: type<T>() },
 
-      return {
-        onInit(): void {
-          setActiveOwner(storage, key, instanceToken);
-          const item = storage.getItem(key);
+    withMethods((store) => ({
+      /**
+       * Synchronously writes the current store state snapshot to {@link storage},
+       * bypassing Angular's asynchronous reactive effect flush.
+       */
+      persistStorage(): void {
+        writeSnapshot(getState(store), true);
+      },
 
-          if (item) {
-            try {
-              patchState(store, JSON.parse(item));
-            } catch (e) {
-              console.error(`ERROR: Can not parse storage key: '${key}'`, item, e);
-            }
+      /**
+       * Removes the persisted entry for {@link key} from {@link storage}.
+       */
+      clearStorage(): void {
+        lastSerialized = null;
+        storage.removeItem(key);
+      },
+    })),
+
+    withHooks((store) => ({
+      onInit(): void {
+        let owners = activeOwners.get(storage);
+        if (!owners) {
+          owners = new Map<string, symbol>();
+          activeOwners.set(storage, owners);
+        }
+        owners.set(key, ownerToken);
+
+        const raw = storage.getItem(key);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw) as T;
+            const projected = projectState(parsed, options?.pick);
+            lastSerialized = JSON.stringify(projected);
+            patchState(store, projected);
+          } catch (e) {
+            console.error(`ERROR: Cannot parse storage key '${key}'`, raw, e);
           }
+        }
 
-          watchState(store, (state) => {
-            if (!isDestroyed && isActiveOwner(storage, key, instanceToken)) {
-              storage.setItem(key, JSON.stringify(state));
-            }
-          });
-        },
+        watchState(store, (state) => writeSnapshot(state));
+      },
 
-        onDestroy(): void {
-          isDestroyed = true;
-          if (options?.clearOnDestroy) {
-            releaseOwner(storage, key, instanceToken);
-          }
-        },
-      };
-    }),
+      onDestroy(): void {
+        isDestroyed = true;
+        if (options?.clearOnDestroy && isOwner()) {
+          activeOwners.get(storage)?.delete(key);
+          storage.removeItem(key);
+        }
+      },
+    })),
   );
 }

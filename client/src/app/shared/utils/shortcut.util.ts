@@ -5,9 +5,42 @@
  */
 
 /**
+ * Supported keyboard shortcut action identifiers.
+ */
+export const SHORTCUT_ACTIONS = ['toggleSidenav', 'openSettings'] as const;
+
+/**
  * Identifiers for all configurable keyboard shortcut actions.
  */
-export type ShortcutAction = 'toggleSidenav' | 'openSettings';
+export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number];
+
+/**
+ * Metadata descriptor for displaying keyboard shortcut in UI and settings.
+ */
+export type ShortcutDescriptor = {
+  id: ShortcutAction;
+  label: string;
+  description: string;
+};
+
+/**
+ * Returns localized descriptors of available shortcut actions evaluated against
+ * the active `$localize` table.
+ */
+export function getShortcutDescriptors(): readonly ShortcutDescriptor[] {
+  return [
+    {
+      id: 'toggleSidenav',
+      label: $localize`Toggle sidebar`,
+      description: $localize`Show or hide the navigation sidebar`,
+    },
+    {
+      id: 'openSettings',
+      label: $localize`Open settings`,
+      description: $localize`Open the settings dialog`,
+    },
+  ];
+}
 
 /**
  * Key combination definition for keyboard shortcut.
@@ -29,31 +62,6 @@ export type ShortcutConfig = {
  * Dictionary of shortcut configurations keyed by {@link ShortcutAction}.
  */
 export type ShortcutsState = Record<ShortcutAction, ShortcutConfig>;
-
-/**
- * Metadata descriptor for displaying keyboard shortcut in UI and settings.
- */
-export type ShortcutDescriptor = {
-  id: ShortcutAction;
-  label: string;
-  description: string;
-};
-
-/**
- * Registry of available shortcut actions with localized labels and descriptions.
- */
-export const SHORTCUT_DESCRIPTORS: readonly ShortcutDescriptor[] = [
-  {
-    id: 'toggleSidenav',
-    label: $localize`Toggle sidebar`,
-    description: $localize`Show or hide the navigation sidebar`,
-  },
-  {
-    id: 'openSettings',
-    label: $localize`Open settings`,
-    description: $localize`Open the settings dialog`,
-  },
-];
 
 /**
  * Default keyboard shortcut combinations keyed by action.

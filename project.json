@@ -3,20 +3,13 @@
   "name": "ubumonitorweb",
   "shortName": "umw",
   "displayName": "UBUMonitorWeb",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "UBUMonitorWeb desktop client for Moodle log and course analytics",
   "license": "MIT",
   "repository": "https://github.com/verteramo/UBUMonitorWeb",
   "authors": [
     "Marcelo Verteramo Pérsico"
   ],
-  "gradleDir":  "gradle",
-  "serviceDir": "service",
-  "clientDir": "client",
-  "tauriDir": "tauri",
   "serviceBaseUrl": "/api",
-  "callbackEvent": "deep-link-received",
-  "callbackParam": "link",
-  "callbackScheme":  "ubumonitorweb",
-  "callbackComponent": "/#/login"
+  "scheme": "ubumonitorweb"
 }

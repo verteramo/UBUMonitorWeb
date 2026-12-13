@@ -4,49 +4,45 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { HttpErrorResponse } from '@angular/common/http';
-
-/**
- * Fallback error message used when no specific error detail is available.
- */
-const MESSAGE_FALLBACK = $localize`Unknown error`;
-
-/**
- * Error message used when the local backend service cannot be reached
- * (`status === 0` or a proxy `502` lacking a backend `ProblemDetail` payload).
- */
-const MESSAGE_BACKEND_UNREACHABLE = $localize`Application backend service is unavailable`;
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { isDevMode } from '@angular/core';
 
 /**
  * Normalized application error wrapping an {@link HttpErrorResponse} for `rxResource` compatibility.
  *
- * Extracts localized error descriptions from RFC 9457 `ProblemDetail` (`response.error.detail`),
- * falling back to {@link MESSAGE_BACKEND_UNREACHABLE} when the backend process is down.
- *
  * @see https://datatracker.ietf.org/doc/html/rfc9457/#section-3.1
  */
 export class AppError extends Error {
-  /**
-   * HTTP status code returned by the failed request (`0` on network failure).
-   */
-  public readonly status: number;
+  override readonly name = 'AppError';
 
   /**
    * Request URL where the HTTP error occurred, or `null` if unavailable.
    */
-  public readonly url: string | null;
+  readonly url: string | null;
+
+  /**
+   * HTTP status code returned by the failed request (`0` on transport failure).
+   */
+  readonly status: number;
+
+  /**
+   * Whether the local backend service could not be reached (`status === 0` on direct connections,
+   * or `502 Bad Gateway` with `error === null` emitted by the Angular dev-server proxy).
+   */
+  readonly isServerUnreachable: boolean;
 
   /**
    * Creates an {@link AppError} instance from an Angular {@link HttpErrorResponse}.
    *
-   * @param response HTTP error response to normalize.
+   * @param cause Original HTTP error response attached as the error cause.
    */
-  constructor(response: HttpErrorResponse) {
-    const detail: string | undefined = response.error?.detail;
-    const isBackendUnreachable = response.status === 0 || (response.status === 502 && !detail);
+  constructor(cause: HttpErrorResponse) {
+    super(cause.error?.detail ?? cause.message, { cause });
 
-    super(isBackendUnreachable ? MESSAGE_BACKEND_UNREACHABLE : detail || MESSAGE_FALLBACK);
-    this.status = response.status;
-    this.url = response.url;
+    this.url = cause.url;
+    this.status = cause.status;
+    this.isServerUnreachable =
+      cause.status === 0 ||
+      (isDevMode() && !cause.error && cause.status === HttpStatusCode.BadGateway);
   }
 }

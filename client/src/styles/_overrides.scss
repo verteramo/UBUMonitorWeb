@@ -11,6 +11,7 @@
 mat-toolbar.app-compact-toolbar {
   height: var(--app-navbar-height);
   min-height: var(--app-navbar-height);
+  max-width: 100%;
   padding: 0 12px;
   gap: 8px;
   background-color: inherit;
@@ -72,6 +73,7 @@ mat-toolbar.app-compact-toolbar {
 .mat-mdc-form-field.app-compact-field {
   --mat-form-field-container-height: 36px;
   --mat-form-field-container-vertical-padding: 6px;
+  max-width: 100%;
   font-size: 13px;
 
   .mat-mdc-text-field-wrapper {
@@ -89,6 +91,7 @@ mat-toolbar.app-compact-toolbar {
   .mat-mdc-select-arrow-wrapper {
     display: flex !important;
     align-items: center !important;
+    min-width: 0 !important;
     height: 36px !important;
     min-height: 36px !important;
     line-height: 1 !important;
@@ -102,10 +105,14 @@ mat-toolbar.app-compact-toolbar {
   .mat-mdc-select-value-text,
   .mat-mdc-input-element {
     font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .mat-mdc-select-arrow-wrapper {
     transform: none !important;
+    flex-shrink: 0;
   }
 
   .mat-mdc-form-field-icon-suffix mat-icon {

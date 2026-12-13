@@ -24,19 +24,19 @@ export const routes: Routes = [
   },
   {
     path: 'login',
-    title: $localize`Login`,
+    title: () => $localize`Login`,
     component: LoginComponent,
     canActivate: [sessionGuard],
   },
   {
     path: 'course',
-    title: $localize`Course selection`,
+    title: () => $localize`Course selection`,
     component: CourseSelectionComponent,
     canActivate: [sessionGuard],
   },
   {
     path: 'dashboard',
-    title: $localize`Dashboard`,
+    title: () => $localize`Dashboard`,
     component: DashboardComponent,
     canActivate: [sessionGuard],
   },

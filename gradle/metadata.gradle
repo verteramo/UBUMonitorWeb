@@ -1,0 +1,107 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+buildscript {
+  repositories {
+    mavenCentral()
+  }
+  dependencies {
+    classpath "org.apache.groovy:groovy-toml:${GroovySystem.version}"
+  }
+}
+
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import groovy.toml.TomlBuilder
+import groovy.toml.TomlSlurper
+
+/* *****************************************************************************
+ * Tasks
+ *****************************************************************************/
+
+tasks.register('syncProjectMetadata') {
+  def meta = metadata as Map<String, Object>
+  def clientDir = layout.projectDirectory.dir('client')
+  def tauriDir = layout.projectDirectory.dir('tauri')
+
+  inputs.file(layout.projectDirectory.file('project.json'))
+  outputs.files(
+    clientDir.files(
+      'package.json',
+      'public/manifest.webmanifest'
+    ),
+    tauriDir.files(
+      'Cargo.toml',
+      'tauri.conf.json'
+    )
+  )
+
+  doLast {
+    /**
+     * Reads, transforms in-place, and overwrites a structured configuration file.
+     * Assumes the target file exists; callers are responsible for ensuring its presence.
+     *
+     * @param read Parser closure receiving a {@link File} and returning a mutable tree structure.
+     * @param write Serializer closure receiving the modified tree and returning its formatted {@link String}.
+     * @param file Target {@link RegularFile} to update.
+     * @param edit Mutation closure applied to the parsed tree via {@code tap}.
+     */
+    def updateTree = { Closure read, Closure<String> write, RegularFile file, Closure edit ->
+      file.asFile.with { text = write(read(it).tap(edit)).trim() + '\n' }
+    }
+
+    /**
+     * Atomic strategy for updating JSON-based files (including {@code .json} and {@code .webmanifest})
+     * using pretty-printed formatting.
+     */
+    def updateJson = updateTree.curry(new JsonSlurper().&parse, {
+      Map data -> JsonOutput.prettyPrint(JsonOutput.toJson(data))
+    })
+
+    /**
+     * Atomic strategy for updating TOML-based files (such as {@code Cargo.toml}).
+     */
+    def updateToml = updateTree.curry(new TomlSlurper().&parse, {
+      Map data -> new TomlBuilder().tap { it(data) }.toString()
+    })
+
+    /**************************************************************************
+     * Client files synchronization
+     *************************************************************************/
+
+    updateJson(clientDir.file('package.json')) {
+      it.name = meta.name
+      it.version = meta.version
+    }
+
+    updateJson(clientDir.file('public/manifest.webmanifest')) {
+      it.name = meta.displayName
+      it.short_name = meta.shortName
+      it.protocol_handlers.first().protocol = "web+${meta.scheme}"
+    }
+
+    /**************************************************************************
+     * Tauri files synchronization
+     *************************************************************************/
+
+    updateToml(tauriDir.file('Cargo.toml')) {
+      it.package.authors = meta.authors
+      it.package.description = meta.description
+      it.package.license = meta.license
+      it.package.name = meta.name
+      it.package.repository = meta.repository
+      it.package.version = meta.version
+    }
+
+    updateJson(tauriDir.file('tauri.conf.json')) {
+      it.app.windows.first().title = meta.displayName
+      it.identifier = "${meta.group}.${meta.name}"
+      it.plugins.get('deep-link').desktop.schemes = [meta.scheme]
+      it.productName = meta.displayName
+      it.version = meta.version
+    }
+  }
+}

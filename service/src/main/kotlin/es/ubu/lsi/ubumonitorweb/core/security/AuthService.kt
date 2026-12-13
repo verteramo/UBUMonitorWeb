@@ -123,7 +123,7 @@ class AuthService(
       firstName = firstname,
       lastName = lastname,
       fullName = fullname,
-      picture = resourceResolver.resolve(userpictureurl),
+      picture = resourceResolver.resolvePrivate(userpictureurl),
       language = lang,
       timezone = moodleUser?.timezone?.toZoneId(resolvedSiteTimezone.id) ?: resolvedSiteTimezone,
       isAdmin = userissiteadmin == true,

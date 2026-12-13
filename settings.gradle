@@ -1,0 +1,16 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+import groovy.json.JsonSlurper
+
+def meta = providers.fileContents(layout.rootDirectory.file('project.json')).asText.get().with {
+  new JsonSlurper().parseText(it) as Map<String, Object>
+}
+
+rootProject.name = meta.displayName
+include('service')
+
+gradle.rootProject { it.ext.metadata = meta }

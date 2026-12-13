@@ -14,6 +14,7 @@ import es.ubu.lsi.ubumonitorweb.core.logs.LogRecordService
 import es.ubu.lsi.ubumonitorweb.core.system.MarkdownService
 import es.ubu.lsi.ubumonitorweb.core.system.VirtualThreadExecutor
 import es.ubu.lsi.ubumonitorweb.domain.Course
+import es.ubu.lsi.ubumonitorweb.domain.LogRecord
 import es.ubu.lsi.ubumonitorweb.domain.Participant
 import es.ubu.lsi.ubumonitorweb.domain.Section
 import es.ubu.lsi.ubumonitorweb.feature.course.CourseMappingExtensions.toCourse
@@ -26,6 +27,8 @@ import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleCategory
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleCourse
 import org.springframework.stereotype.Service
 import org.springframework.web.service.registry.ImportHttpServices
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /**
@@ -92,6 +95,49 @@ class CourseService(
   private fun getSections(courseId: Int): List<Section> = coreCourseClient.getContents(courseId).map { it.toSection() }
 
   /**
+   * Retrieves activity log records for [courseId], performing an incremental day-by-day fetch starting
+   * from the latest cached record timestamp when [cachedLogs] is non-empty, or a full fetch otherwise.
+   *
+   * @param courseId Moodle course identifier.
+   * @param timezone target time zone used to resolve day boundaries and localize timestamps.
+   * @param cachedLogs previously cached log records ordered by descending [LogRecord.timestamp].
+   * @return merged list of [LogRecord] items ordered by descending timestamp.
+   */
+  private fun resolveLogRecords(
+    courseId: Int,
+    timezone: ZoneId,
+    cachedLogs: List<LogRecord>,
+  ): List<LogRecord> {
+    val lastTimestamp =
+      cachedLogs.firstOrNull()?.timestamp ?: return catchClientError {
+        logRecordService.getLogRecords(
+          courseId,
+          timezone,
+        )
+      }.getOrDefault(emptyList())
+
+    val startDate = Instant.ofEpochSecond(lastTimestamp).atZone(timezone).toLocalDate()
+    val today = LocalDate.now(timezone)
+    val incrementalLogs =
+      generateSequence(startDate) { date -> date.plusDays(1).takeIf { !it.isAfter(today) } }
+        .toList()
+        .asReversed()
+        .flatMap { date ->
+          val sinceTs =
+            if (date == startDate) {
+              lastTimestamp + 1
+            } else {
+              date.atStartOfDay(timezone).toEpochSecond()
+            }
+          catchClientError {
+            logRecordService.getLogRecords(courseId, timezone, sinceTs)
+          }.getOrDefault(emptyList())
+        }
+
+    return incrementalLogs + cachedLogs
+  }
+
+  /**
    * Retrieves all courses in which [userId] is enrolled, enriched with their category names
    * and normalized URLs resolved against [siteUrl].
    *
@@ -143,8 +189,10 @@ class CourseService(
     uid: String,
     courseId: Int,
     timezone: ZoneId,
-  ): CourseDataset =
-    cacheService.getOrLoad("course", uid, courseId) {
+  ): CourseDataset {
+    val cachedLogs = cacheService.getIfPresent<CourseDataset>("course", uid, courseId)?.logRecords.orEmpty()
+
+    return cacheService.getOrLoad("course", uid, courseId) {
       virtualThreadExecutor.run {
         val participants =
           submit {
@@ -156,7 +204,7 @@ class CourseService(
           }
         val logRecords =
           submit {
-            catchClientError { logRecordService.getLogRecords(courseId, timezone) }.getOrDefault(emptyList())
+            resolveLogRecords(courseId, timezone, cachedLogs)
           }
 
         CourseDataset(
@@ -167,6 +215,7 @@ class CourseService(
         )
       }
     }
+  }
 
   /**
    * Evicts all cached datasets belonging to [courseId] within the user partition [uid].

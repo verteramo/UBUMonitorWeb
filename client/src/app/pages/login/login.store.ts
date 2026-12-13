@@ -7,10 +7,12 @@
 import { computed, inject, linkedSignal } from '@angular/core';
 import { Site } from '@core/models/site';
 import { User } from '@core/models/user';
-import { PlatformService } from '@core/platform';
+import { PlatformService } from '@core/platform/platform.service';
 import { AuthService } from '@core/services/auth.service';
+import { SettingsSystemStore } from '@core/settings/settings-system.store';
+import { SettingsStore } from '@core/settings/settings.store';
+import { withStorage } from '@core/stores/features/storage.feature';
 import { SessionStore } from '@core/stores/session.store';
-import { SystemSettingsStore } from '@core/stores/system-settings.store';
 import {
   patchState,
   signalStore,
@@ -20,11 +22,13 @@ import {
   withState,
 } from '@ngrx/signals';
 import { cleanUrl } from '@shared/utils/string.util';
-import { Observable, defer, finalize, tap } from 'rxjs';
+import { Observable, defer, finalize, map, switchMap, tap } from 'rxjs';
 
 /******************************************************************************
  * Domain Types & Initial State
  ******************************************************************************/
+
+const LOGIN_STORAGE_KEY = 'login';
 
 /**
  * Form fields model for the multi-step login workflow.
@@ -52,6 +56,7 @@ const initialModelState: LoginModelState = {
  * Internal authentication flow state.
  */
 type LoginState = {
+  site: string;
   siteConfig: Site | null;
   isLoading: boolean;
 };
@@ -60,6 +65,7 @@ type LoginState = {
  * Default initial authentication flow state.
  */
 const initialState: LoginState = {
+  site: '',
   siteConfig: null,
   isLoading: false,
 };
@@ -69,11 +75,18 @@ const initialState: LoginState = {
  ******************************************************************************/
 
 /**
- * SignalStore managing Moodle site discovery, persisted form preferences,
- * and credentials/SSO authentication flows.
+ * Component-scoped SignalStore managing Moodle site discovery, persisted form preferences,
+ * ephemeral discovery step survival across page reloads, and credentials/SSO authentication flows.
  */
 export const LoginStore = signalStore(
-  withState(initialState),
+  withState<LoginState>(initialState),
+
+  withStorage<LoginState>(sessionStorage, LOGIN_STORAGE_KEY, {
+    clearOnDestroy: true,
+    pick: ['site', 'siteConfig'],
+    shouldPersist: (state) =>
+      state.siteConfig !== null && state.siteConfig.status !== 'MAINTENANCE',
+  }),
 
   /****************************************************************************
    * Dependencies
@@ -81,23 +94,25 @@ export const LoginStore = signalStore(
   withProps(() => ({
     authService: inject(AuthService),
     sessionStore: inject(SessionStore),
-    systemSettings: inject(SystemSettingsStore),
+    settingsSystem: inject(SettingsSystemStore),
+    settingsStore: inject(SettingsStore),
     platformService: inject(PlatformService),
   })),
 
   /****************************************************************************
    * Model Hydration & Binding
    ****************************************************************************/
-  withComputed(({ systemSettings }) => ({
+  withComputed(({ site, settingsSystem }) => ({
     /**
-     * Initial form model state hydrated with saved user preferences.
+     * Initial form model state hydrated with saved user preferences and any
+     * ephemeral discovered site restored across page reloads.
      */
     loadedState: computed<LoginModelState>(() => ({
       ...initialModelState,
-      site: systemSettings.site(),
-      rememberSite: systemSettings.rememberSite(),
-      username: systemSettings.username(),
-      rememberUsername: systemSettings.rememberUsername(),
+      site: site() || settingsSystem.site(),
+      rememberSite: settingsSystem.rememberSite(),
+      username: settingsSystem.username(),
+      rememberUsername: settingsSystem.rememberUsername(),
     })),
   })),
 
@@ -111,7 +126,7 @@ export const LoginStore = signalStore(
   /****************************************************************************
    * Derived State (Validation & Saved Candidates)
    ********************************************/
-  withComputed(({ model, systemSettings }) => {
+  withComputed(({ model, settingsSystem }) => {
     const cleanSite = computed(() => cleanUrl(model().site.trim().toLowerCase()));
 
     return {
@@ -123,20 +138,20 @@ export const LoginStore = signalStore(
       /**
        * All persisted site URLs.
        */
-      savedSites: systemSettings.sites,
+      savedSites: settingsSystem.sites,
 
       /**
        * All persisted usernames.
        */
-      savedUsernames: systemSettings.usernames,
+      savedUsernames: settingsSystem.usernames,
     };
   }),
 
   /****************************************************************************
    * Store Operations
-   ********************************************/
+   ****************************************************************************/
   withMethods((store) => {
-    const { authService, sessionStore, systemSettings, platformService } = store;
+    const { authService, sessionStore, settingsSystem, settingsStore, platformService } = store;
 
     /**
      * Wraps an asynchronous request with loading state tracking, success handling,
@@ -163,28 +178,29 @@ export const LoginStore = signalStore(
       });
 
     /**
-     * Merges a partial update into the writable form model signal.
+     * Finalizes authenticated session setup by hydrating user settings before navigating.
+     * Navigates to `/course` first so any locale-triggered reload lands directly on the
+     * authenticated route.
      *
-     * @param partial Partial form model fields to update.
+     * @param user Authenticated user profile.
+     * @returns Observable emitting the authenticated {@link User} once settings are synchronized.
      */
+    const completeAuthentication = (user: User): Observable<User> => {
+      patchState(store, { site: '', siteConfig: null });
+      store.clearStorage();
+      sessionStore.setUser(user, true);
+
+      return settingsStore.whenReady().pipe(map(() => user));
+    };
+
     const patchModel = (partial: Partial<LoginModelState>): void => {
       store.model.update((state) => ({ ...state, ...partial }));
     };
 
-    /**
-     * Updates the site-related fields of the form model from a source state.
-     *
-     * @param source State providing `site` and `rememberSite` values.
-     */
     const patchSiteFields = ({ site, rememberSite }: LoginModelState): void => {
       patchModel({ site, rememberSite });
     };
 
-    /**
-     * Updates the username-related fields of the form model from a source state.
-     *
-     * @param source State providing `username` and `rememberUsername` values.
-     */
     const patchUsernameFields = ({ username, rememberUsername }: LoginModelState): void => {
       patchModel({ username, rememberUsername });
     };
@@ -194,6 +210,7 @@ export const LoginStore = signalStore(
        * Resets the site-related fields to their default empty values.
        */
       cleanSite(): void {
+        patchState(store, { site: '', siteConfig: null });
         patchSiteFields(initialModelState);
       },
 
@@ -201,6 +218,7 @@ export const LoginStore = signalStore(
        * Restores the site-related fields from saved user preferences.
        */
       restoreSite(): void {
+        patchState(store, { site: '', siteConfig: null });
         patchSiteFields(store.loadedState());
       },
 
@@ -222,8 +240,13 @@ export const LoginStore = signalStore(
        * Returns to the initial Moodle site discovery step and restores username preferences.
        */
       stepBack(): void {
-        patchUsernameFields(store.loadedState());
-        patchState(store, { siteConfig: null });
+        const currentSite = store.model().site;
+        patchState(store, { site: '', siteConfig: null });
+        patchModel({
+          site: currentSite,
+          username: store.loadedState().username,
+          rememberUsername: store.loadedState().rememberUsername,
+        });
       },
 
       /**
@@ -237,9 +260,9 @@ export const LoginStore = signalStore(
         const { site, rememberSite } = store.model();
 
         return executeRequest(authService.discover(site), (siteConfig) => {
-          systemSettings.setSitePreferences(site, rememberSite);
+          settingsSystem.setSitePreferences(site, rememberSite);
           if (updateState) {
-            patchState(store, { siteConfig });
+            patchState(store, { site, siteConfig });
           }
         });
       },
@@ -252,10 +275,9 @@ export const LoginStore = signalStore(
       login(): Observable<User> {
         const { site, username, password, rememberUsername } = store.model();
 
-        return executeRequest(authService.login(site, username, password), (user) => {
-          sessionStore.setUser(user);
-          systemSettings.setUsernamePreferences(username, rememberUsername);
-        });
+        return executeRequest(authService.login(site, username, password), () => {
+          settingsSystem.setUsernamePreferences(username, rememberUsername);
+        }).pipe(switchMap((user) => completeAuthentication(user)));
       },
 
       /**
@@ -265,7 +287,7 @@ export const LoginStore = signalStore(
         const loginUrl = store.siteConfig()?.loginUrl;
         if (!loginUrl) return;
 
-        const scheme = encodeURIComponent(platformService.callbackScheme);
+        const scheme = encodeURIComponent(platformService.scheme);
         void platformService.openExternalUrl(`${loginUrl}&urlscheme=${scheme}`);
       },
 
@@ -280,9 +302,8 @@ export const LoginStore = signalStore(
         sessionStore.reset();
 
         return executeRequest(authService.loginSso(token), (user) => {
-          sessionStore.setUser(user);
-          systemSettings.setSitePreferences(user.siteUrl, store.model().rememberSite);
-        });
+          settingsSystem.setSitePreferences(user.siteUrl, store.model().rememberSite);
+        }).pipe(switchMap((user) => completeAuthentication(user)));
       },
     };
   }),

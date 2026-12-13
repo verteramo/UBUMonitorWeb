@@ -6,63 +6,63 @@
 
 package es.ubu.lsi.ubumonitorweb.feature.resource
 
-import org.springframework.http.CacheControl
+import es.ubu.lsi.ubumonitorweb.core.system.HttpProperties
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
-import org.springframework.http.server.PathContainer
 import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import org.springframework.web.util.pattern.PathPatternParser
-import java.util.concurrent.TimeUnit
+import java.net.URI
 
 /**
  * REST controller for serving binary media and static resources proxied from Moodle.
  *
- * Restricts access to allowed `pluginfile.php` path patterns and applies private browser
- * caching directives while preserving the upstream resource media type.
+ * Applies browser/WebView caching directives configured via [HttpProperties.cache]
+ * while preserving the upstream resource media type.
  *
  * @property resourceService service for retrieving binary resources and resolving content types.
+ * @property httpProperties HTTP configuration properties providing client cache directives.
  *
  * @see ResourceService
+ * @see HttpProperties
  */
 @RestController
 @RequestMapping("/resources")
 class ResourceController(
   private val resourceService: ResourceService,
+  private val httpProperties: HttpProperties,
 ) {
-  companion object {
-    private val PATTERNS =
-      listOf(
-        "/{id:\\d+}/user/**",
-        "/{id:\\d+}/course/**",
-        "/{id:\\d+}/badges/**",
-      ).map(PathPatternParser.defaultInstance::parse)
-  }
+  private val Pair<MediaType, ByteArray>.response: ResponseEntity<ByteArray>
+    get() =
+      ResponseEntity
+        .ok()
+        .contentType(first)
+        .cacheControl(httpProperties.cache.toCacheControl())
+        .body(second)
 
   /**
-   * Retrieves a proxied Moodle resource matching one of the allowed `pluginfile.php` path patterns,
-   * instructing the client browser to cache the response privately for 1 hour.
+   * Retrieves an authenticated proxied Moodle resource using the active user session.
    *
-   * @param path relative resource path after `/resources/` (without leading slash).
-   * @return [ResponseEntity] containing resource bytes, resolved content type, and private cache headers.
+   * @param path relative resource path after `pluginfile.php` (with leading slash).
+   * @return [ResponseEntity] containing resource bytes, resolved content type, and cache headers,
+   * or `404 Not Found` when the resource is unavailable.
    */
-  @GetMapping("{*path}")
-  fun getResource(
-    @PathVariable path: String,
-  ): ResponseEntity<ByteArray> =
-    PathContainer
-      .parsePath(path)
-      .takeIf { container -> PATTERNS.any { it.matches(container) } }
-      ?.let { resourceService.getResource(path) }
-      ?.let { (body, contentType) ->
-        body?.takeIf { it.isNotEmpty() }?.let {
-          ResponseEntity
-            .ok()
-            .contentType(contentType ?: MediaType.APPLICATION_OCTET_STREAM)
-            .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePrivate())
-            .body(it)
-        }
-      } ?: ResponseEntity.notFound().build()
+  @GetMapping
+  fun getPrivateResource(
+    @RequestParam path: String,
+  ): ResponseEntity<ByteArray> = resourceService.getPrivateResource(path)?.response ?: ResponseEntity.notFound().build()
+
+  /**
+   * Retrieves a public proxied Moodle resource directly from [uri] without requiring
+   * an authenticated session.
+   *
+   * @param uri full target URI of the public Moodle asset.
+   * @return [ResponseEntity] containing resource bytes, resolved content type, and cache headers,
+   * or `404 Not Found` when the resource is unavailable.
+   */
+  @GetMapping("/public")
+  fun getPublicResource(
+    @RequestParam uri: URI,
+  ): ResponseEntity<ByteArray> = resourceService.getPublicResource(uri)?.response ?: ResponseEntity.notFound().build()
 }

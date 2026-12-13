@@ -5,7 +5,7 @@
  */
 
 import { inject, Service } from '@angular/core';
-import { UserSettingsStore } from '@core/stores/user-settings.store';
+import { SettingsUserStore } from '@core/settings/settings-user.store';
 import { matchesShortcut, ShortcutAction } from '@shared/utils/shortcut.util';
 
 /**
@@ -13,7 +13,7 @@ import { matchesShortcut, ShortcutAction } from '@shared/utils/shortcut.util';
  */
 @Service()
 export class ShortcutsService {
-  private readonly userSettings = inject(UserSettingsStore);
+  private readonly settingsUser = inject(SettingsUserStore);
   private readonly actionHandlers = new Map<ShortcutAction, () => void>();
 
   /**
@@ -52,7 +52,7 @@ export class ShortcutsService {
       }
     }
 
-    const shortcuts = this.userSettings.shortcuts();
+    const shortcuts = this.settingsUser.shortcuts();
     if (!shortcuts) {
       return false;
     }

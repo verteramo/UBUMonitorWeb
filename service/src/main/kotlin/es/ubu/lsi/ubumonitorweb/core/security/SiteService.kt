@@ -15,6 +15,7 @@ import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.resolveRelativeUr
 import es.ubu.lsi.ubumonitorweb.domain.Passport
 import es.ubu.lsi.ubumonitorweb.domain.Site
 import es.ubu.lsi.ubumonitorweb.domain.SiteStatus
+import es.ubu.lsi.ubumonitorweb.feature.resource.ResourceResolver
 import es.ubu.lsi.ubumonitorweb.moodle.client.ToolMobileClient
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodlePublicConfig
 import org.springframework.http.HttpStatus
@@ -43,6 +44,7 @@ class SiteService(
   private val i18n: I18nService,
   private val properties: SecurityProperties,
   private val toolMobileClient: ToolMobileClient,
+  private val resourceResolver: ResourceResolver,
 ) {
   companion object {
     private const val URL_TEMPLATE: String = "%s?service=moodle_mobile_app&passport=%s"
@@ -107,13 +109,13 @@ class SiteService(
   private fun MoodlePublicConfig.toSite(): Site =
     Site(
       name = sitename,
-      logo = compactlogourl,
+      logo = resourceResolver.resolvePublic(compactlogourl),
       status = siteStatus,
       loginUrl = createLoginUrl(),
       loginInstructions = loginInstructions,
       maintenanceMessage = maintenanceMessage,
       logoutUrl = "$siteUrl/login/logout.php",
-    )
+    ).also { println(it) }
 
   /**
    * Queries and extracts the public configuration of the target Moodle site.

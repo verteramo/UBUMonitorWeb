@@ -5,22 +5,72 @@
  */
 
 import { HttpInterceptorFn } from '@angular/common/http';
-import { inject, LOCALE_ID } from '@angular/core';
+import { EnvironmentProviders, LOCALE_ID, inject, makeEnvironmentProviders } from '@angular/core';
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import esMessages from '@locale/messages.es.json';
-import { AppLocale } from './settings.model';
-
-const LOCALE_STORAGE_KEY = 'ubumonitor.locale';
+import {
+  AppLocale,
+  AppearanceState,
+  Palette,
+  SETTINGS_SYSTEM_STORAGE_KEY,
+  SETTINGS_USER_STORAGE_KEY,
+  Theme,
+  appearanceInitialState,
+  isAppLocale,
+  isPalette,
+  isTheme,
+} from './settings.model';
 
 /**
- * Persists the locale in `localStorage`, loads or clears runtime `@angular/localize`
- * translations, and updates `<html lang="...">`.
+ * Normalizes an arbitrary locale candidate to a supported {@link AppLocale}.
  *
- * @param locale Target application locale.
+ * @param candidate Raw locale identifier or browser language tag.
+ * @returns Supported {@link AppLocale} (`'en'` or `'es'`).
+ */
+export function normalizeLocale(candidate: string | null | undefined): AppLocale {
+  if (candidate) {
+    const base = candidate.toLowerCase().split('-')[0];
+    if (isAppLocale(base)) {
+      return base;
+    }
+  }
+  return appearanceInitialState.locale;
+}
+
+/**
+ * Reads the active locale directly from `<html lang>` on the document root.
+ *
+ * @returns Normalized {@link AppLocale} currently stamped on `document.documentElement.lang`.
+ */
+export function resolveDocumentLocale(): AppLocale {
+  return normalizeLocale(document.documentElement.lang);
+}
+
+/**
+ * Applies theme classes (`.light` / `.dark`) and `[data-palette]` onto `<html>`
+ * before or during rendering to prevent unstyled flashes.
+ *
+ * @param theme Active theme mode (`'system'`, `'light'`, or `'dark'`).
+ * @param palette Active palette identifier.
+ */
+export function applyDocumentAppearance(theme: Theme, palette: Palette): void {
+  const root = document.documentElement;
+  root.classList.remove('light', 'dark');
+
+  if (theme !== 'system') {
+    root.classList.add(theme);
+  }
+
+  root.setAttribute('data-palette', palette);
+}
+
+/**
+ * Loads or clears runtime `@angular/localize` translation tables for `locale`
+ * and updates `<html lang>`.
+ *
+ * @param locale Target UI locale.
  */
 export function applyRuntimeTranslations(locale: AppLocale): void {
-  localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-
   if (locale === 'es') {
     loadTranslations(esMessages.translations);
   } else {
@@ -31,28 +81,48 @@ export function applyRuntimeTranslations(locale: AppLocale): void {
 }
 
 /**
- * Reads the persisted locale before Angular bootstraps components and applies
- * its runtime `$localize` translation table.
- *
- * @returns Active locale code (`'en'` or `'es'`).
+ * Synchronously bootstraps initial theme, palette, and runtime translations from Web Storage
+ * prior to `bootstrapApplication()`, prioritizing active user session settings over system defaults.
  */
-export function initLocaleFromStorage(): AppLocale {
-  const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
-  const locale: AppLocale = stored === 'es' ? 'es' : 'en';
+export function initSettingsFromStorage(): void {
+  const readSnapshot = (storage: Storage, key: string): Partial<AppearanceState> | null => {
+    try {
+      const raw = storage.getItem(key);
+      return raw ? (JSON.parse(raw) as Partial<AppearanceState>) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const active =
+    readSnapshot(sessionStorage, SETTINGS_USER_STORAGE_KEY) ??
+    readSnapshot(localStorage, SETTINGS_SYSTEM_STORAGE_KEY);
+
+  const locale = normalizeLocale(active?.locale ?? navigator.language);
+  const theme = isTheme(active?.theme) ? active.theme : appearanceInitialState.theme;
+  const palette = isPalette(active?.palette) ? active.palette : appearanceInitialState.palette;
+
+  applyDocumentAppearance(theme, palette);
   applyRuntimeTranslations(locale);
-  return locale;
 }
 
 /**
- * Returns the active {@link AppLocale} derived from `<html lang>`.
+ * Registers Angular's root `LOCALE_ID` provider synchronized with `<html lang>`.
+ *
+ * @returns Environment providers configuring `LOCALE_ID`.
  */
-export function resolveDocumentLocale(): AppLocale {
-  return document.documentElement.lang === 'es' ? 'es' : 'en';
+export function provideSettings(): EnvironmentProviders {
+  return makeEnvironmentProviders([
+    {
+      provide: LOCALE_ID,
+      useFactory: resolveDocumentLocale,
+    },
+  ]);
 }
 
 /**
- * HTTP interceptor that attaches the active {@link LOCALE_ID} as the `Accept-Language`
- * header on every outgoing request.
+ * HTTP interceptor attaching the active {@link LOCALE_ID} as the `Accept-Language`
+ * header on outgoing requests.
  */
 export const localeInterceptor: HttpInterceptorFn = (req, next) =>
   next(req.clone({ setHeaders: { 'Accept-Language': inject(LOCALE_ID) } }));

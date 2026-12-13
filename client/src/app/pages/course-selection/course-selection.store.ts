@@ -4,11 +4,12 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { computed, effect, inject, linkedSignal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Course } from '@core/models/course';
 import { CourseService } from '@core/services/course.service';
 import { withStorage } from '@core/stores/features/storage.feature';
+import { SessionStore } from '@core/stores/session.store';
 import {
   patchState,
   signalStore,
@@ -25,7 +26,7 @@ import { catchError, finalize, of } from 'rxjs';
  * Domain Types & Constants
  ********************************************************************/
 
-const STORAGE_KEY = 'course-selection';
+const COURSE_SELECTION_STORAGE_KEY = 'course-selection';
 
 /**
  * Supported course classification filter categories.
@@ -58,7 +59,7 @@ export const classifications: ReadonlyMap<CourseClassification, string> = new Ma
 export type CourseStatus = 'current' | 'future' | 'past';
 
 /**
- * Course selection state persisted in `sessionStorage`.
+ * Course selection state persisted in `sessionStorage` across page reloads.
  * `startDateTs` and `endDateTs` represent filter bounds in Unix milliseconds.
  */
 export type CourseSelectionPersistedState = {
@@ -68,6 +69,16 @@ export type CourseSelectionPersistedState = {
   isFavouritesOnly: boolean;
   temporalFilter: CourseStatus | null;
   courseId: number | null;
+  expandedCourseId: number | null;
+  snapshotId: string | null;
+};
+
+/**
+ * Full internal state of {@link CourseSelectionStore}, combining persisted UI state
+ * with transient request flags.
+ */
+type CourseSelectionState = CourseSelectionPersistedState & {
+  isEvicting: boolean;
 };
 
 /**
@@ -88,7 +99,25 @@ const initialPersistedState: CourseSelectionPersistedState = {
   isFavouritesOnly: false,
   temporalFilter: null,
   courseId: null,
+  expandedCourseId: null,
+  snapshotId: null,
 };
+
+const initialState: CourseSelectionState = {
+  ...initialPersistedState,
+  isEvicting: false,
+};
+
+const PERSISTED_KEYS: readonly (keyof CourseSelectionState)[] = [
+  'term',
+  'startDateTs',
+  'endDateTs',
+  'isFavouritesOnly',
+  'temporalFilter',
+  'courseId',
+  'expandedCourseId',
+  'snapshotId',
+];
 
 /*********************************************************************
  * Pure Helpers
@@ -194,14 +223,22 @@ const matchesDateRange = (
 
 /**
  * Component-scoped signal store managing enrolled courses fetching, multi-criteria
- * filtering, course selection, and `sessionStorage` persistence.
+ * filtering, course selection, and ephemeral `sessionStorage` persistence across reloads.
  */
 export const CourseSelectionStore = signalStore(
-  withState<CourseSelectionPersistedState>(initialPersistedState),
-  withStorage(sessionStorage, STORAGE_KEY, { clearOnDestroy: true }),
+  withState<CourseSelectionState>(initialState),
+
+  withStorage<CourseSelectionState>(sessionStorage, COURSE_SELECTION_STORAGE_KEY, {
+    clearOnDestroy: true,
+    pick: PERSISTED_KEYS,
+  }),
+
+  /****************************************************************************
+   * Dependencies & Resource Hydration
+   ********************************************/
   withProps((store) => {
     const courseService = inject(CourseService);
-    const isEvicting = signal(false);
+    const sessionStore = inject(SessionStore);
 
     const courses = rxResource({
       defaultValue: [],
@@ -218,11 +255,15 @@ export const CourseSelectionStore = signalStore(
 
     return {
       courseService,
-      isEvicting,
+      sessionStore,
       courses,
       model,
     };
   }),
+
+  /****************************************************************************
+   * Derived State (Filtering, Bounds & Selection)
+   ********************************************/
   withComputed((store) => {
     /** Whether enrolled courses are currently loading or evicting remote cache. */
     const isLoading = computed(() => store.isEvicting() || store.courses.isLoading());
@@ -336,6 +377,10 @@ export const CourseSelectionStore = signalStore(
       canProceed: computed(() => Boolean(selectedCourse())),
     };
   }),
+
+  /****************************************************************************
+   * Store Operations
+   ********************************************/
   withMethods((store) => ({
     /**
      * Clears the search term filter.
@@ -378,12 +423,32 @@ export const CourseSelectionStore = signalStore(
     },
 
     /**
-     * Sets the selected course identifier.
+     * Sets the selected course identifier and resets any previously selected snapshot.
      *
      * @param courseId Target course identifier, or `null` to clear.
      */
     setCourseId(courseId: number | null): void {
-      patchState(store, { courseId });
+      patchState(store, { courseId, snapshotId: null });
+    },
+
+    /**
+     * Toggles the expandable detail drawer for a given course identifier.
+     *
+     * @param courseId Target course identifier.
+     */
+    toggleExpandedCourse(courseId: number): void {
+      patchState(store, {
+        expandedCourseId: store.expandedCourseId() === courseId ? null : courseId,
+      });
+    },
+
+    /**
+     * Sets the active snapshot identifier for the selected course.
+     *
+     * @param snapshotId Snapshot identifier, or `null` for live Moodle state.
+     */
+    setSnapshotId(snapshotId: string | null): void {
+      patchState(store, { snapshotId });
     },
 
     /**
@@ -393,23 +458,35 @@ export const CourseSelectionStore = signalStore(
     refresh(): void {
       if (store.isLoading()) return;
 
-      store.isEvicting.set(true);
+      patchState(store, { isEvicting: true });
       store.courseService
         .evictCourses()
-        .pipe(
-          finalize(() => {
-            store.isEvicting.set(false);
-          }),
-        )
+        .pipe(finalize(() => patchState(store, { isEvicting: false })))
         .subscribe({
           next: () => {
             store.courses.reload();
           },
         });
     },
+
+    /**
+     * Clears ephemeral course-selection storage, commits the chosen course to {@link SessionStore},
+     * and navigates to the dashboard view.
+     */
+    confirmSelection(): void {
+      const course = store.selectedCourse();
+      if (!course || !store.canProceed()) return;
+
+      store.clearStorage();
+      store.sessionStore.setCourse(course);
+    },
   })),
+
+  /****************************************************************************
+   * Lifecycle Hooks
+   ********************************************/
   withHooks((store) => ({
-    onInit() {
+    onInit(): void {
       effect(() => {
         const nextTerm = store.model().term;
         if (nextTerm !== untracked(store.term)) {

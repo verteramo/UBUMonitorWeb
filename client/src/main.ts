@@ -9,10 +9,10 @@
 import { registerLocaleData } from '@angular/common';
 import localeEs from '@angular/common/locales/es';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { initLocaleFromStorage } from '@core/settings';
+import { initSettingsFromStorage } from '@core/settings/settings.runtime';
 
 registerLocaleData(localeEs, 'es');
-initLocaleFromStorage();
+initSettingsFromStorage();
 
 Promise.all([import('./app/app'), import('./app/app.config')])
   .then(([{ App }, { appConfig }]) => bootstrapApplication(App, appConfig))

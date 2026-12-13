@@ -10,6 +10,7 @@ import { Module } from '@core/models/module';
 import { Participant } from '@core/models/participant';
 import { Section } from '@core/models/section';
 import { DatasetStore, LogComponent, LogEvent } from '@core/stores/dataset.store';
+import { withStorage } from '@core/stores/features/storage.feature';
 import { SessionStore } from '@core/stores/session.store';
 import {
   patchState,
@@ -117,12 +118,10 @@ const DEFAULT_SESSION_TIMEOUT_MINUTES = 60;
  ********************************************************************/
 
 /**
- * Central state store coordinating participant and metric selections, date range bounds
+ * Scoped state store coordinating participant and metric selections, date range bounds
  * and setters, cohort definitions, hover highlighting, and visualization context projection.
  */
 export const VisualAnalysisStore = signalStore(
-  { providedIn: 'root' },
-
   withProps(() => ({
     locale: inject(LOCALE_ID),
     sessionStore: inject(SessionStore),
@@ -139,6 +138,8 @@ export const VisualAnalysisStore = signalStore(
     sessionSplitMode: 'inactivity',
     options: { ...DEFAULT_VIS_OPTIONS },
   })),
+
+  withStorage<VisualAnalysisState>(sessionStorage, 'vis-analysis', { clearOnDestroy: true }),
 
   withComputed((store) => {
     const { datasetStore, metricsStore, participantsStore, sessionStore } = store;

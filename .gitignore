@@ -42,3 +42,6 @@ out/
 ### Tauri ###
 tauri/binaries/
 tauri/target/
+
+### Moodle backups ###
+*.mbz

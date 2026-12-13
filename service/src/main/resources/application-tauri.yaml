@@ -1,0 +1,12 @@
+#
+# This file is part of UBUMonitorWeb.
+#
+# @author Marcelo Verteramo Pérsico
+#
+
+################################################################################
+# Tauri desktop sidecar server binding
+################################################################################
+
+server:
+  address: 127.0.0.1

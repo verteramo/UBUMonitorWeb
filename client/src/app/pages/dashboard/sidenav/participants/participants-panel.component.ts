@@ -18,7 +18,7 @@ import {
 } from '@shared/components/filterable-collection/filterable-collection.component';
 import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.component';
 import { ParticipantItemComponent } from './participant-item.component';
-import { ParticipantProfileComponent } from './participant-profile.component';
+import { ParticipantProfileDialogComponent } from './participant-profile-dialog.component';
 import { ParticipantsStore } from './participants.store';
 
 /**
@@ -204,7 +204,7 @@ export class ParticipantsPanelComponent {
   }
 
   protected onOpenProfile(participant: Participant): void {
-    this.dialog.open(ParticipantProfileComponent, {
+    this.dialog.open(ParticipantProfileDialogComponent, {
       data: participant,
       width: '700px',
       maxWidth: '95vw',

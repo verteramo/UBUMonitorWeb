@@ -160,15 +160,18 @@ class LogRecordService(
 
   /**
    * Retrieves and transforms course log records into domain [LogRecord] objects localized to [timezone],
-   * guaranteed to be ordered by descending [LogRecord.timestamp].
+   * optionally restricted to records occurring at or after [sinceTimestamp], and guaranteed to be ordered
+   * by descending [LogRecord.timestamp].
    *
    * @param id Moodle course identifier.
    * @param timezone target time zone used to parse log timestamps into epoch seconds.
+   * @param sinceTimestamp optional inclusive Unix timestamp (in seconds) used to fetch incremental log records.
    * @return list of parsed domain [LogRecord] items sorted by descending timestamp.
    */
   fun getLogRecords(
     id: Int,
     timezone: ZoneId,
+    sinceTimestamp: Long? = null,
   ): List<LogRecord> {
     val stats: MutableStatsMap = mutableMapOf()
     val formatter = dateTimeFormatter.withZone(timezone)
@@ -177,7 +180,7 @@ class LogRecordService(
 
     val logRecords =
       logRecordClient
-        .getLogRecords(id)
+        .getLogRecords(id, date = sinceTimestamp)
         .csvToSequence<MoodleLogRecord>()
         .map { rawRecord ->
           rawRecord.toLogRecord(formatter, rawRecord.resolveAttributes(stats)).also { record ->
@@ -186,7 +189,8 @@ class LogRecordService(
             }
             previousTimestamp = record.timestamp
           }
-        }.toList()
+        }.filter { record -> sinceTimestamp == null || record.timestamp >= sinceTimestamp }
+        .toList()
         .let { records -> if (isDescending) records else records.sortedByDescending { it.timestamp } }
 
     logReport(stats)

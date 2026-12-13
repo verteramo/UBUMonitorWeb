@@ -25,7 +25,7 @@ const COMPONENT_TO_MODULE_TYPE: Record<string, string> = {
  */
 export function resolveModuleIconUrl(type: string | null | undefined): string | null {
   const normalized = type?.trim().toLowerCase();
-  return normalized ? `/modules/${normalized}.svg` : null;
+  return normalized ? `/assets/modules/${normalized}.svg` : null;
 }
 
 /**

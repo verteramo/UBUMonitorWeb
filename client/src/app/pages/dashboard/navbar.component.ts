@@ -84,7 +84,7 @@ import { UserProfileDialogComponent } from '@shared/components/user-profile-dial
         <mat-icon aria-hidden="true">{{ isSidebarOpen() ? 'menu_open' : 'menu' }}</mat-icon>
       </button>
 
-      <img src="logo-alt.png" alt="" aria-hidden="true" class="logo" />
+      <img src="/assets/img/logo-alt.png" alt="" aria-hidden="true" class="logo" />
       <span class="app-display-title">UBUMonitor<span class="title-suffix">Web</span></span>
 
       <span class="app-bar-spacer"></span>

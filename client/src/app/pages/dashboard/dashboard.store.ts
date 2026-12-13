@@ -43,7 +43,7 @@ const initialState: DashboardState = {
 };
 
 /**
- * Local store managing dashboard layout, active tab navigation, and side panel state.
+ * Scoped store managing dashboard layout, active tab navigation, and side panel state.
  */
 export const DashboardStore = signalStore(
   withState(initialState),
@@ -131,5 +131,5 @@ export const DashboardStore = signalStore(
     },
   })),
 
-  withStorage(sessionStorage, 'dashboard'),
+  withStorage(sessionStorage, 'dashboard', { clearOnDestroy: true }),
 );

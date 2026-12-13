@@ -7,10 +7,9 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withHashLocation } from '@angular/router';
-import { authInterceptor } from '@core/interceptors/auth.interceptor';
-import { errorInterceptor } from '@core/interceptors/error.interceptor';
+import { appErrorInterceptor } from '@core/interceptors/app-error.interceptor';
 import { platform } from '@core/platform';
-import { localeInterceptor, provideSettings } from '@core/settings';
+import { localeInterceptor, provideSettings } from '@core/settings/settings.runtime';
 import { provideEchartsCore } from 'ngx-echarts';
 import { routes } from './app.routes';
 
@@ -27,12 +26,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withHashLocation()),
     provideHttpClient(
-      withInterceptors([
-        ...platform.interceptors,
-        localeInterceptor,
-        authInterceptor,
-        errorInterceptor,
-      ]),
+      withInterceptors([...platform.interceptors, localeInterceptor, appErrorInterceptor]),
     ),
     provideEchartsCore({ echarts: () => import('echarts') }),
   ],

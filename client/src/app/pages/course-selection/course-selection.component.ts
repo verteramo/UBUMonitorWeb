@@ -5,14 +5,7 @@
  */
 
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  effect,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,7 +14,6 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatSort, MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Router } from '@angular/router';
 import { Course } from '@core/models/course';
 import { SessionStore } from '@core/stores/session.store';
 import { AboutDialogComponent } from '@shared/components/about-dialog.component';
@@ -69,7 +61,6 @@ import { CourseSelectionStore, CourseStatus, getCourseStatus } from './course-se
 export class CourseSelectionComponent {
   private readonly dialog = inject(MatDialog);
   private readonly liveAnnouncer = inject(LiveAnnouncer);
-  private readonly router = inject(Router);
 
   protected readonly session = inject(SessionStore);
   protected readonly store = inject(CourseSelectionStore);
@@ -89,9 +80,6 @@ export class CourseSelectionComponent {
     'endDate',
     'expand',
   ];
-
-  protected readonly expandedCourseId = signal<number | null>(null);
-  protected readonly selectedSnapshotId = signal<string | null>(null);
 
   /** Identity function enabling DOM node reuse in `mat-table[recycleRows]`. */
   protected readonly trackByCourseId = (_index: number, course: Course): number => course.id;
@@ -142,12 +130,12 @@ export class CourseSelectionComponent {
 
   /** Returns whether the detail drawer for the given course is currently expanded. */
   protected isExpanded(course: Course): boolean {
-    return this.expandedCourseId() === course.id;
+    return this.store.expandedCourseId() === course.id;
   }
 
   /** Toggles the expandable summary row for the given course. */
   protected onToggleExpand(course: Course): void {
-    this.expandedCourseId.update((current) => (current === course.id ? null : course.id));
+    this.store.toggleExpandedCourse(course.id);
   }
 
   /** Selects the target course identifier in the store. */
@@ -182,13 +170,9 @@ export class CourseSelectionComponent {
     this.session.logout();
   }
 
-  /** Persists the selected course in session state and navigates to the course dashboard. */
+  /** Commits the selected course to session state and navigates to the course dashboard. */
   protected onSubmit(event: Event): void {
     event.preventDefault();
-    const course = this.store.selectedCourse();
-    if (!course || !this.store.canProceed()) return;
-
-    this.session.setCourse(course);
-    void this.router.navigate(['/dashboard']);
+    this.store.confirmSelection();
   }
 }

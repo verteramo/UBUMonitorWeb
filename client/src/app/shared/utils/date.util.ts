@@ -167,7 +167,7 @@ export function rangeMsToSeconds(rangeMs: TimestampRange): TimestampRange {
  * @returns Localized relative elapsed-time string, or `Never` when absent.
  */
 export function formatTimeAgo(timestampMs: number | null | undefined, nowMs: number): string {
-  if (timestampMs == null) {
+  if (!timestampMs) {
     return $localize`Never`;
   }
 
@@ -217,7 +217,7 @@ export function formatTimestampMs(
     return formatTimeAgo(timestampMs, nowMs ?? Date.now());
   }
 
-  if (timestampMs == null) {
+  if (!timestampMs) {
     return '';
   }
 

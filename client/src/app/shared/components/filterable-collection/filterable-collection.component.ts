@@ -166,7 +166,7 @@ export class FilterableCollectionComponent<Item = unknown> {
     for (const icon of ['sort_alpha', 'sort_alpha_asc', 'sort_alpha_desc']) {
       this.iconRegistry.addSvgIcon(
         icon,
-        this.sanitizer.bypassSecurityTrustResourceUrl(`svg/${icon}.svg`),
+        this.sanitizer.bypassSecurityTrustResourceUrl(`/assets/svg/${icon}.svg`),
       );
     }
 

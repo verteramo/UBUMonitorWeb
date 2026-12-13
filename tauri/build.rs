@@ -14,12 +14,11 @@ use std::{env, fs, path::PathBuf};
 #[serde(rename_all = "camelCase")]
 struct BuildMetadata {
   name: String,
-  service_dir: String,
 }
 
 impl BuildMetadata {
   fn sidecar_name(&self) -> String {
-    format!("{}-{}", self.name, self.service_dir)
+    format!("{}-service", self.name)
   }
 }
 

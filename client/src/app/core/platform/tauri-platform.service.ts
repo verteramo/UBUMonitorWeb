@@ -6,27 +6,36 @@
 
 import { HttpInterceptorFn } from '@angular/common/http';
 import {
-  DOCUMENT,
-  DestroyRef,
   EnvironmentProviders,
   NgZone,
   Provider,
   inject,
   provideAppInitializer,
 } from '@angular/core';
-import { Params } from '@angular/router';
+import { AppError } from '@core/interceptors/app-error';
+import { SessionStore } from '@core/stores/session.store';
 import { environment as env } from '@env/environment';
 import { invoke } from '@tauri-apps/api/core';
 import { UnlistenFn, listen } from '@tauri-apps/api/event';
-import { getCurrent } from '@tauri-apps/plugin-deep-link';
+import { message } from '@tauri-apps/plugin-dialog';
+import { exit } from '@tauri-apps/plugin-process';
 import { open } from '@tauri-apps/plugin-shell';
-import { EMPTY, Observable, filter, from, map, merge, switchMap } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  filter,
+  from,
+  merge,
+  switchMap,
+  throwError,
+} from 'rxjs';
 import { PlatformService } from './platform.service';
 
 /**
- * Path to the Service Worker script that proxies relative API requests to the local sidecar port.
+ * Tauri IPC event channel name delivering incoming OS deep-link callback URLs.
  */
-const PROXY_PATH = '/tauri.proxy.js';
+const DEEP_LINK_EVENT = 'deep-link-event';
 
 /**
  * Maximum number of polling attempts while waiting for the backend sidecar to report its bound port.
@@ -39,11 +48,15 @@ const SIDECAR_POLL_ATTEMPTS = 100;
 const SIDECAR_POLL_INTERVAL_MS = 100;
 
 /**
+ * Localized fatal error message displayed when the embedded backend sidecar stops responding.
+ */
+const ERR_SIDECAR_UNREACHABLE = $localize`The internal backend service stopped responding. Please restart the application.`;
+
+/**
  * Tauri desktop runtime implementation.
  *
  * Encapsulates native IPC commands, backend sidecar port discovery, HTTP origin rewriting,
- * proxy Service Worker registration, external anchor delegation to the system browser,
- * and OS deep-link event handling.
+ * sidecar crash handling, external browser delegation, and OS deep-link event handling.
  */
 export class TauriPlatformService extends PlatformService {
   /**
@@ -57,79 +70,65 @@ export class TauriPlatformService extends PlatformService {
   private ngZone: NgZone | null = null;
 
   /**
-   * Custom URL scheme registered with the operating system for desktop SSO callbacks.
+   * Guard flag preventing duplicate modal dialogs when multiple concurrent requests fail.
    */
-  readonly callbackScheme = env.project.callbackScheme;
+  private isHandlingUnreachableSidecar = false;
 
   /**
-   * Prepends an HTTP interceptor that rewrites relative backend API requests to the local
-   * sidecar origin (`http://127.0.0.1:<port>`) with credentials enabled.
+   * Custom URL scheme registered with the operating system for desktop deep-link callbacks.
+   */
+  readonly scheme = env.project.scheme;
+
+  /**
+   * Prepends HTTP interceptors that rewrite relative backend API requests to the local
+   * sidecar origin (`http://127.0.0.1:<port>`) and terminate the desktop shell with a native
+   * error dialog if the embedded sidecar becomes unreachable.
    */
   override get interceptors(): HttpInterceptorFn[] {
-    return [
-      (req, next) => {
-        if (!req.url.startsWith(env.project.serviceBaseUrl)) {
-          return next(req);
-        }
+    const rewriteSidecarOrigin: HttpInterceptorFn = (req, next) => {
+      if (!req.url.startsWith(env.project.serviceBaseUrl)) {
+        return next(req);
+      }
 
-        return from(this.resolveApiBaseUrl()).pipe(
-          switchMap((baseUrl) =>
-            next(
-              req.clone({
-                url: `${baseUrl}${req.url}`,
-                withCredentials: true,
-              }),
-            ),
+      return from(this.resolveApiBaseUrl()).pipe(
+        switchMap((baseUrl) =>
+          next(
+            req.clone({
+              url: `${baseUrl}${req.url}`,
+              withCredentials: true,
+            }),
           ),
-        );
-      },
-    ];
+        ),
+      );
+    };
+
+    const handleSidecarUnreachable: HttpInterceptorFn = (req, next) =>
+      next(req).pipe(
+        catchError((error: unknown) => {
+          if (error instanceof AppError && error.isServerUnreachable) {
+            if (!this.isHandlingUnreachableSidecar) {
+              this.isHandlingUnreachableSidecar = true;
+              return from(this.notifyFatalSidecarError()).pipe(switchMap(() => EMPTY));
+            }
+            return EMPTY;
+          }
+
+          return throwError(() => error);
+        }),
+      );
+
+    return [handleSidecarUnreachable, rewriteSidecarOrigin];
   }
 
   /**
-   * Registers an application initializer that captures {@link NgZone} and configures
-   * the local proxy Service Worker once the sidecar port is available.
+   * Registers an application initializer capturing {@link NgZone} for marshaling native events.
    */
   override get providers(): Array<Provider | EnvironmentProviders> {
     return [
       provideAppInitializer(() => {
         this.ngZone = inject(NgZone);
-        return this.initializeProxy();
       }),
     ];
-  }
-
-  /**
-   * Registers global platform hooks and intercepts capture-phase clicks on external
-   * HTTP(S) anchors so they open in the operating system's default browser rather than
-   * inside the embedded WebView.
-   */
-  override initialize(): void {
-    super.initialize();
-
-    const document = inject(DOCUMENT);
-    const destroyRef = inject(DestroyRef);
-
-    const handleExternalClick = (event: MouseEvent): void => {
-      if (event.defaultPrevented) return;
-
-      const anchor = (event.target as Element | null)?.closest('a[href]');
-      if (!(anchor instanceof HTMLAnchorElement)) return;
-
-      const { protocol, origin } = anchor;
-      const isHttp = protocol === 'http:' || protocol === 'https:';
-      const isExternalOrigin = origin !== document.location.origin;
-
-      if (isHttp && (isExternalOrigin || anchor.target === '_blank')) {
-        event.preventDefault();
-        void this.openExternalUrl(anchor.href);
-      }
-    };
-
-    document.addEventListener('click', handleExternalClick, { capture: true });
-    destroyRef.onDestroy(() =>
-      document.removeEventListener('click', handleExternalClick, { capture: true }),
-    );
   }
 
   /**
@@ -142,25 +141,34 @@ export class TauriPlatformService extends PlatformService {
   }
 
   /**
-   * Merges query-parameter callback links, initial cold-start deep links, and live native
-   * Tauri deep-link events emitted on {@link env.project.callbackEvent}.
+   * Merges the single-use cold-start deep link (atomically consumed from the Rust backend)
+   * with live native Tauri deep-link events emitted on {@link DEEP_LINK_EVENT}.
    *
-   * @param queryParams$ Route query parameters stream to observe.
    * @returns Combined observable stream of raw callback URIs.
    */
-  protected override ssoCallbackLinks$(
-    queryParams$: Observable<Params> = EMPTY,
-  ): Observable<string> {
-    const initialDeepLink$ = from(getCurrent()).pipe(
-      map((urls) => urls?.[0]),
-      filter((url): url is string => typeof url === 'string' && url.length > 0),
-    );
+  protected override incomingLinks$(): Observable<string> {
+    const sessionStore = inject(SessionStore);
 
-    return merge(
-      super.ssoCallbackLinks$(queryParams$),
-      initialDeepLink$,
-      this.onEvent$<string>(env.project.callbackEvent),
-    );
+    const initialDeepLink$ = sessionStore.isAuthenticated()
+      ? EMPTY
+      : from(invoke<string | null>('take_initial_deep_link')).pipe(
+          filter((url): url is string => typeof url === 'string' && url.length > 0),
+        );
+
+    return merge(initialDeepLink$, this.onEvent$<string>(DEEP_LINK_EVENT));
+  }
+
+  /**
+   * Displays a native OS modal error dialog and exits the desktop process once dismissed.
+   *
+   * @param code Deterministic error code shown in the dialog caption (`Error {code}`).
+   */
+  private async notifyFatalSidecarError(code = 1): Promise<void> {
+    await message(ERR_SIDECAR_UNREACHABLE, {
+      title: `Error ${code}`,
+      kind: 'error',
+    });
+    await exit(code);
   }
 
   /**
@@ -190,44 +198,6 @@ export class TauriPlatformService extends PlatformService {
   }
 
   /**
-   * Registers the proxy Service Worker and transfers the resolved sidecar port over a
-   * {@link MessageChannel} so non-XHR asset/media requests are routed to the backend.
-   */
-  private async initializeProxy(): Promise<void> {
-    const port = await this.resolveApiPort();
-
-    const isHttpProtocol =
-      window.location.protocol === 'http:' || window.location.protocol === 'https:';
-
-    if (!isHttpProtocol || !('serviceWorker' in navigator)) {
-      return;
-    }
-
-    try {
-      const registration = await navigator.serviceWorker.register(PROXY_PATH, {
-        scope: '/',
-      });
-
-      await navigator.serviceWorker.ready;
-
-      if (!navigator.serviceWorker.controller) {
-        await new Promise<void>((resolve) => {
-          navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), {
-            once: true,
-          });
-        });
-      }
-
-      const worker = navigator.serviceWorker.controller ?? registration.active;
-      if (worker) {
-        await this.sendPortToWorker(worker, port);
-      }
-    } catch (err) {
-      console.warn('Proxy Service Worker unavailable on this platform:', err);
-    }
-  }
-
-  /**
    * Polls the Tauri `get_api_port` IPC command until the spawned Java sidecar reports its
    * listening port or {@link SIDECAR_POLL_ATTEMPTS} is exceeded.
    *
@@ -244,23 +214,6 @@ export class TauriPlatformService extends PlatformService {
     }
 
     throw new Error('Timed out waiting for UBUMonitorWeb backend sidecar port.');
-  }
-
-  /**
-   * Sends the active sidecar port and configured API base path to the controlling Service Worker
-   * and awaits acknowledgment.
-   *
-   * @param worker Target active {@link ServiceWorker} instance.
-   * @param port Bound TCP port of the backend sidecar.
-   */
-  private sendPortToWorker(worker: ServiceWorker, port: number): Promise<void> {
-    return new Promise((resolve) => {
-      const channel = new MessageChannel();
-      channel.port1.onmessage = () => resolve();
-      worker.postMessage({ type: 'SET_API_PORT', port, basePath: env.project.serviceBaseUrl }, [
-        channel.port2,
-      ]);
-    });
   }
 
   /**

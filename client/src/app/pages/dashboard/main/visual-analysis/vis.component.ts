@@ -108,11 +108,11 @@ export class VisualAnalysisComponent {
     return VisualizationRegistry.filter((item) => item.categories.includes(category));
   });
 
-  /** Active visualization identifier, preserving selection across compatible categories. */
+  /** Active visualization identifier, hydrated from `sessionStorage` when available. */
   protected readonly selectedVisualizationId = linkedSignal<readonly VisDefinition[], string>({
     source: this.availableVisualizations,
     computation: (available, previous) => {
-      const prevId = previous?.value;
+      const prevId = previous?.value ?? readStoredVisualizationId();
       if (prevId && available.some((item) => item.id === prevId)) {
         return prevId;
       }
@@ -184,5 +184,18 @@ export class VisualAnalysisComponent {
         { injector: this.injector },
       );
     });
+  }
+}
+
+function readStoredVisualizationId(): string | undefined {
+  try {
+    const raw = sessionStorage.getItem('vis-toolbar');
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as { selectedVisualizationId?: unknown };
+    return typeof parsed.selectedVisualizationId === 'string'
+      ? parsed.selectedVisualizationId
+      : undefined;
+  } catch {
+    return undefined;
   }
 }

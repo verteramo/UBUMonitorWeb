@@ -14,31 +14,30 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Params, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { SessionStore } from '@core/stores/session.store';
-import { environment as env } from '@env/environment';
-import { getURIParam } from '@shared/utils/string.util';
-import { EMPTY, Observable, distinctUntilChanged, filter, map, merge } from 'rxjs';
+import { Observable, distinctUntilChanged, filter } from 'rxjs';
 
 /**
  * Platform runtime abstraction decoupling application domain logic from the
- * underlying host environment (standard Web/PWA browser vs. Tauri desktop shell).
+ * underlying host environment (PWA browser vs. Tauri desktop shell).
  */
 export abstract class PlatformService {
   /**
-   * URL scheme used for external authentication callbacks (e.g., `https` or `umw`).
+   * URL scheme registered for incoming platform deep-link callbacks
+   * (e.g., `web+ubumonitorweb` or `ubumonitorweb`).
    */
-  abstract readonly callbackScheme: string;
+  abstract readonly scheme: string;
 
   /**
-   * Pending single-use SSO token captured from a callback query parameter or native deep link.
+   * Pending single-use deep-link URI captured from an OS callback or protocol handler.
    */
-  private readonly _pendingSsoToken = signal<string | null>(null);
+  private readonly _pendingDeepLink = signal<string | null>(null);
 
   /**
-   * Read-only reactive signal exposing any pending SSO authentication token awaiting consumption.
+   * Read-only reactive signal exposing any pending deep-link URI awaiting consumption.
    */
-  readonly pendingSsoToken = this._pendingSsoToken.asReadonly();
+  readonly pendingDeepLink = this._pendingDeepLink.asReadonly();
 
   /**
    * Platform-specific HTTP interceptors prepended to the application HTTP pipeline.
@@ -66,20 +65,20 @@ export abstract class PlatformService {
   }
 
   /**
-   * Atomically reads and clears the pending SSO token so it cannot be re-consumed.
+   * Atomically reads and clears the pending deep-link URI so it cannot be re-consumed.
    *
-   * @returns The pending SSO token string, or `null` if none is available.
+   * @returns The pending deep-link URI string, or `null` if none is available.
    */
-  consumePendingSsoToken(): string | null {
-    const token = untracked(() => this._pendingSsoToken());
-    if (token !== null) {
-      this._pendingSsoToken.set(null);
+  consumePendingDeepLink(): string | null {
+    const link = untracked(() => this._pendingDeepLink());
+    if (link !== null) {
+      this._pendingDeepLink.set(null);
     }
-    return token;
+    return link;
   }
 
   /**
-   * Registers root-level runtime hooks (such as global SSO callback capture
+   * Registers root-level runtime hooks (such as global deep-link capture
    * and platform-specific DOM listeners). Must be invoked within the root component's
    * injection context.
    */
@@ -87,60 +86,40 @@ export abstract class PlatformService {
     const router = inject(Router);
     const sessionStore = inject(SessionStore);
 
-    const routeQueryParams$ = router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map(() => router.routerState.root.snapshot.queryParams),
-    );
-
-    this.ssoTokens$(routeQueryParams$)
+    this.deepLinks$()
       .pipe(takeUntilDestroyed())
-      .subscribe((token) => {
-        this._pendingSsoToken.set(token);
+      .subscribe((link) => {
+        this._pendingDeepLink.set(link);
 
         if (!router.url.startsWith('/login')) {
           sessionStore.reset();
           void router.navigate(['/login'], { replaceUrl: true });
-        } else if (router.routerState.root.snapshot.queryParamMap.has(env.project.callbackParam)) {
-          void router.navigate([], {
-            queryParams: { [env.project.callbackParam]: null },
-            queryParamsHandling: 'merge',
-            replaceUrl: true,
-          });
         }
       });
   }
 
   /**
-   * Opens an external URL in the system browser (desktop) or current window (web).
+   * Opens an external URL in the system browser (desktop) or current window (PWA).
    *
    * @param url Target external URL.
    */
   abstract openExternalUrl(url: string): Promise<void>;
 
   /**
-   * Emits raw SSO callback URLs from route query parameters and/or native deep-link events.
+   * Emits raw deep-link callback URIs captured by the active platform mechanism.
    *
-   * @param queryParams$ Route query parameters stream to observe.
    * @returns Observable stream of raw callback URIs.
    */
-  protected ssoCallbackLinks$(queryParams$: Observable<Params> = EMPTY): Observable<string> {
-    return queryParams$.pipe(
-      map((params) => params[env.project.callbackParam]),
-      filter((link): link is string => typeof link === 'string' && link.length > 0),
-    );
-  }
+  protected abstract incomingLinks$(): Observable<string>;
 
   /**
-   * Emits distinct, non-empty SSO authentication tokens extracted from incoming
-   * callback query parameters or platform deep-link events.
+   * Emits distinct, non-empty deep-link URIs captured from the host platform.
    *
-   * @param queryParams$ Optional route query parameters stream to observe alongside native events.
-   * @returns Observable stream of extracted SSO token payloads.
+   * @returns Observable stream of normalized deep-link URIs.
    */
-  ssoTokens$(queryParams$: Observable<Params> = EMPTY): Observable<string> {
-    return merge(this.ssoCallbackLinks$(queryParams$)).pipe(
-      map((link) => getURIParam(link, 'token')),
-      filter((token): token is string => typeof token === 'string' && token.length > 0),
+  deepLinks$(): Observable<string> {
+    return this.incomingLinks$().pipe(
+      filter((link): link is string => typeof link === 'string' && link.length > 0),
       distinctUntilChanged(),
     );
   }

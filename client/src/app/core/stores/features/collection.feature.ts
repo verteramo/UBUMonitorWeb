@@ -6,15 +6,12 @@
 
 import { computed, inject, signal, Signal } from '@angular/core';
 import { DatasetStore } from '@core/stores/dataset.store';
-import { SessionStore } from '@core/stores/session.store';
 import {
   patchState,
   SignalStoreFeature,
   signalStoreFeature,
   StateSignals,
-  watchState,
   withComputed,
-  withHooks,
   withMethods,
   withProps,
   withState,
@@ -88,8 +85,8 @@ function isFilterActive<T>(currentValue: T, initialValue: T): boolean {
 
 /**
  * Store feature providing search, custom domain filters, sorting, selection,
- * filtered-selection intersection, transient hover highlighting, `sessionStorage`
- * persistence, and automatic reset on course change.
+ * filtered-selection intersection, transient hover highlighting, and scoped
+ * `sessionStorage` persistence cleared automatically when the owning view is destroyed.
  *
  * @template Item Type of collection item.
  * @template Filters Shape of serializable custom filter state.
@@ -329,26 +326,7 @@ export function withCollection<
       };
     }),
 
-    withStorage(sessionStorage, config.storageKey),
-
-    withHooks({
-      /**
-       * Resets collection state whenever the active course changes in {@link SessionStore}.
-       */
-      onInit(store) {
-        const sessionStore = inject(SessionStore);
-        const target = store as unknown as WritableStateSource<Record<string, unknown>>;
-        let previousCourseId: number | undefined = sessionStore.currentCourse()?.id;
-
-        watchState(sessionStore, ({ course }) => {
-          if (course?.id !== previousCourseId) {
-            previousCourseId = course?.id;
-            highlightedIdSource.set(null);
-            patchState(target, fullInitialState);
-          }
-        });
-      },
-    }),
+    withStorage(sessionStorage, config.storageKey, { clearOnDestroy: true }),
   );
 }
 

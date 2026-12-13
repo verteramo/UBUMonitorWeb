@@ -1,36 +1,42 @@
 services:
-    mariadb:
-      image: bitnami/mariadb:10.11
-      environment:
-        - ALLOW_EMPTY_PASSWORD=yes
-        - MARIADB_USER=bn_moodle
-        - MARIADB_DATABASE=bitnami_moodle
-      volumes:
-        - 'mariadb_data:/bitnami/mariadb'
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpassword
+      MARIADB_DATABASE: moodle
+      MARIADB_USER: bn_moodle
+      MARIADB_PASSWORD: moodlepassword
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
-    moodle:
-      image: bitnami/moodle:4.1
-      ports:
-        - '8080:8080'
-        - '8443:8443'
-      environment:
-        - MOODLE_DATABASE_HOST=mariadb
-        - MOODLE_DATABASE_PORT_NUMBER=3306
-        - MOODLE_DATABASE_USER=bn_moodle
-        - MOODLE_DATABASE_NAME=bitnami_moodle
-        - ALLOW_EMPTY_PASSWORD=yes
-        - MOODLE_USERNAME=admin
-        - MOODLE_PASSWORD=AdminPassword123*
-      volumes:
-        - 'moodle_data:/bitnami/moodle'
-        - 'moodledata_data:/bitnami/moodledata'
-      depends_on:
-        - mariadb
+  moodle:
+    image: oksigenia/moodle:5.3
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    ports:
+      - "8888:8080"
+    environment:
+      MOODLE_DATABASE_HOST: mariadb
+      MOODLE_DATABASE_PORT_NUMBER: 3306
+      MOODLE_DATABASE_NAME: moodle
+      MOODLE_DATABASE_USER: bn_moodle
+      MOODLE_DATABASE_PASSWORD: moodlepassword
+      MOODLE_USERNAME: admin
+      MOODLE_PASSWORD: AdminPassword123!
+      MOODLE_EMAIL: admin@example.com
+      MOODLE_SITE_NAME: "Moodle Test UBUMonitor"
+      MOODLE_URL: "http://localhost:8888"
+    volumes:
+      - moodle_data:/bitnami/moodle
+      - moodledata:/bitnami/moodledata
 
-  volumes:
-    mariadb_data:
-      driver: local
-    moodle_data:
-      driver: local
-    moodledata_data:
-      driver: local
+volumes:
+  mariadb_data:
+  moodle_data:
+  moodledata:

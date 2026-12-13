@@ -13,7 +13,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { BadgeComponent } from '@shared/components/badge.component';
+import { CounterBadgeComponent } from '@shared/components/counter-badge.component';
 import {
   CLASSIFICATION_OPTIONS,
   CourseClassification,
@@ -38,7 +38,7 @@ import {
     MatIconModule,
     MatInputModule,
     MatTooltipModule,
-    BadgeComponent,
+    CounterBadgeComponent,
   ],
   providers: [provideNativeDateAdapter()],
   styles: `
@@ -369,7 +369,7 @@ import {
         <mat-date-range-picker #rangePicker />
       </mat-form-field>
 
-      <app-badge
+      <app-counter-badge
         class="toolbar-badge"
         [value]="store.filteredCourses().length"
         [total]="store.courses.value().length"

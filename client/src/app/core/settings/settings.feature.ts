@@ -4,97 +4,67 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { computed } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import {
   patchState,
   signalStoreFeature,
   withComputed,
-  withHooks,
   withMethods,
   withState,
 } from '@ngrx/signals';
 import {
   AppLocale,
+  AppearanceState,
   Palette,
-  SettingsState,
   Theme,
   ThemeCycle,
-  settingsInitialState,
+  appearanceInitialState,
 } from './settings.model';
-import { applyRuntimeTranslations, resolveDocumentLocale } from './settings.runtime';
+import { resolveDocumentLocale } from './settings.runtime';
 
 /**
- * Store feature providing reactive `locale`, `theme`, and `palette` state
- * along with hot-reload styling mutations and deferred page reload after
- * remote locale persistence.
+ * Shared NgRx SignalStore feature encapsulating UI appearance and localization state
+ * (`locale`, `theme`, `palette`), derived dark-mode resolution, and pure state mutations.
+ *
+ * @returns SignalStore feature providing shared appearance state, computed signals, and setters.
  */
-export function withSettings() {
-  let pendingLocaleReload = false;
+export function withAppearance() {
+  const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  const systemPrefersDark = signal(darkMediaQuery.matches);
+  darkMediaQuery.addEventListener('change', (e) => systemPrefersDark.set(e.matches));
 
   return signalStoreFeature(
-    withState<SettingsState>(settingsInitialState),
+    withState<AppearanceState>({
+      ...appearanceInitialState,
+      locale: resolveDocumentLocale(),
+    }),
 
     withComputed(({ theme }) => ({
-      /** Next theme in {@link ThemeCycle} sequence. */
-      nextTheme: computed(() => ThemeCycle[theme()]),
+      /** Next theme mode in the cyclic {@link ThemeCycle} sequence. */
+      nextTheme: computed<Theme>(() => ThemeCycle[theme()]),
+
+      /** Whether the resolved active color scheme is effectively dark. */
+      isDarkTheme: computed<boolean>(() => {
+        const current = theme();
+        return current === 'dark' || (current === 'system' && systemPrefersDark());
+      }),
     })),
 
     withMethods((store) => ({
-      /**
-       * Updates the UI `locale`, persists it to `localStorage`, and schedules
-       * a clean page reload once remote storage persistence completes.
-       *
-       * @param locale Target UI locale identifier.
-       */
-      setLocale(locale: AppLocale): void {
-        if (store.locale() === locale) return;
-
-        pendingLocaleReload = true;
-        applyRuntimeTranslations(locale);
+      /** Updates the active UI locale in memory. */
+      patchLocale(locale: AppLocale): void {
         patchState(store, { locale });
       },
 
-      /**
-       * Flushes any pending page reload once `withRemoteStorage` finishes
-       * persisting the updated state to the backend.
-       */
-      onSettingsPersisted(): void {
-        if (pendingLocaleReload) {
-          pendingLocaleReload = false;
-          window.location.reload();
-        }
-      },
-
-      /**
-       * Cycles `theme` to the next value in {@link ThemeCycle}.
-       */
-      toggleTheme(): void {
-        patchState(store, { theme: store.nextTheme() });
-      },
-
-      /**
-       * Sets the active `theme` mode.
-       *
-       * @param theme Target theme mode.
-       */
-      setTheme(theme: Theme): void {
+      /** Updates the active theme mode in memory. */
+      patchTheme(theme: Theme): void {
         patchState(store, { theme });
       },
 
-      /**
-       * Updates the active color `palette`.
-       *
-       * @param palette Target palette identifier.
-       */
-      setPalette(palette: Palette): void {
+      /** Updates the active color palette in memory. */
+      patchPalette(palette: Palette): void {
         patchState(store, { palette });
       },
     })),
-
-    withHooks({
-      onInit(store) {
-        patchState(store, { locale: resolveDocumentLocale() });
-      },
-    }),
   );
 }

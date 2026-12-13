@@ -4,17 +4,23 @@
  * @author Marcelo Verteramo Pérsico
  */
 
+import { HttpClient } from '@angular/common/http';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
+  inject,
   input,
-  linkedSignal,
   numberAttribute,
+  signal,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { environment as env } from '@env/environment';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-picture',
@@ -55,19 +61,19 @@ import { MatTooltipModule } from '@angular/material/tooltip';
     }
   `,
   template: `
-    @if (!hasError()) {
+    @if (!hasError() && resolvedSrc(); as imgSrc) {
       <img
         class="frame-img"
         [class.loaded]="!isLoading()"
         [style.object-fit]="fit()"
-        [src]="src()"
+        [src]="imgSrc"
         [matTooltip]="tooltip()"
         alt=""
         loading="lazy"
         (load)="isLoading.set(false)"
         (error)="onError()"
       />
-    } @else {
+    } @else if (hasError()) {
       <mat-icon
         class="fallback-icon"
         [matTooltip]="tooltip()"
@@ -84,6 +90,9 @@ import { MatTooltipModule } from '@angular/material/tooltip';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PictureComponent {
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+
   /** URL de la imagen principal. */
   readonly src = input.required<string | null | undefined>();
 
@@ -108,15 +117,62 @@ export class PictureComponent {
   /** Forma circular si es `true`. */
   readonly circle = input(false, { transform: booleanAttribute });
 
-  protected readonly hasError = linkedSignal(() => !this.src()?.trim());
-  protected readonly isLoading = linkedSignal(() => Boolean(this.src()?.trim()));
+  protected readonly resolvedSrc = signal<string | null>(null);
+  protected readonly hasError = signal(false);
+  protected readonly isLoading = signal(false);
 
   protected readonly iconSize = computed(() =>
     Math.max(12, Math.min(this.width(), this.height()) - this.padding() * 2),
   );
 
+  private objectUrl: string | null = null;
+  private activeSub: Subscription | null = null;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.cleanup());
+
+    effect(() => {
+      const rawUrl = this.src()?.trim() ?? '';
+      this.cleanup();
+
+      if (!rawUrl) {
+        this.resolvedSrc.set(null);
+        this.hasError.set(true);
+        this.isLoading.set(false);
+        return;
+      }
+
+      this.hasError.set(false);
+      this.isLoading.set(true);
+
+      if (!rawUrl.startsWith(env.project.serviceBaseUrl)) {
+        this.resolvedSrc.set(rawUrl);
+        return;
+      }
+
+      this.resolvedSrc.set(null);
+      this.activeSub = this.http.get(rawUrl, { responseType: 'blob' }).subscribe({
+        next: (blob) => {
+          this.objectUrl = URL.createObjectURL(blob);
+          this.resolvedSrc.set(this.objectUrl);
+        },
+        error: () => this.onError(),
+      });
+    });
+  }
+
   protected onError(): void {
     this.hasError.set(true);
     this.isLoading.set(false);
+  }
+
+  private cleanup(): void {
+    this.activeSub?.unsubscribe();
+    this.activeSub = null;
+
+    if (this.objectUrl) {
+      URL.revokeObjectURL(this.objectUrl);
+      this.objectUrl = null;
+    }
   }
 }

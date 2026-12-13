@@ -7,7 +7,6 @@
 package es.ubu.lsi.ubumonitorweb.core.security
 
 import es.ubu.lsi.ubumonitorweb.core.cache.CacheService
-import es.ubu.lsi.ubumonitorweb.core.locale.I18nService
 import es.ubu.lsi.ubumonitorweb.core.provider.PublicSiteUrlProvider
 import es.ubu.lsi.ubumonitorweb.domain.Site
 import es.ubu.lsi.ubumonitorweb.domain.User
@@ -25,7 +24,6 @@ import org.springframework.web.bind.annotation.RestController
 /**
  * REST controller for managing user authentication lifecycles and HTTP sessions.
  *
- * @property i18n internationalization service used to format error messages.
  * @property authService service for managing user authentication and Moodle session lifecycles.
  * @property siteService service for discovering Moodle site configurations and SSO passports.
  * @property securityContextService service for creating and destroying HTTP security contexts.
@@ -39,7 +37,6 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/auth")
 class AuthController(
-  private val i18n: I18nService,
   private val authService: AuthService,
   private val siteService: SiteService,
   private val securityContextService: SecurityContextService,

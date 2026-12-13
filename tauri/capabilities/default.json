@@ -1,26 +1,16 @@
 {
-  "$schema" : "../gen/schemas/desktop-schema.json",
-  "identifier" : "default",
-  "description" : "enables the default permissions",
-  "windows" : [
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "enables the default permissions",
+  "windows": [
     "main"
   ],
-  "permissions" : [
+  "permissions": [
     "core:default",
     "shell:default",
-    {
-      "identifier" : "shell:allow-execute",
-      "allow" : [
-        {
-          "name" : "binaries/ubumonitorweb-service",
-          "sidecar" : true,
-          "args" : [
-            "--server.port=0"
-          ]
-        }
-      ]
-    },
     "deep-link:default",
-    "deep-link:allow-get-current"
+    "deep-link:allow-get-current",
+    "dialog:default",
+    "process:default"
   ]
 }

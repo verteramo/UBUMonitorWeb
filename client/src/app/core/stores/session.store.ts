@@ -30,12 +30,16 @@ const initialState: SessionState = {
 
 /**
  * Root signal store managing active session state (`user` and `course`),
- * session-driven navigation, and `sessionStorage` persistence.
+ * session-driven navigation, and synchronous Web Storage persistence.
  */
 export const SessionStore = signalStore(
   { providedIn: 'root' },
-  withState(initialState),
+  withState<SessionState>(initialState),
+  withStorage<SessionState>(localStorage, 'session'),
   withComputed(({ user, course }) => ({
+    /** Whether a user is currently authenticated in the active session. */
+    isAuthenticated: computed(() => user() != null),
+
     /** Non-null asserted authenticated user for guarded contexts. */
     currentUser: computed(() => user()!),
 
@@ -45,34 +49,49 @@ export const SessionStore = signalStore(
     /** Target route path derived from current authentication and course selection state. */
     location: computed(() => (!user() ? '/login' : !course() ? '/course' : '/dashboard')),
   })),
-  withMethods((store, router = inject(Router)) => ({
+  withMethods((store, router = inject(Router), authService = inject(AuthService)) => ({
     /**
      * Stores the authenticated user, resets any previous course selection,
-     * and navigates to the course selection view.
+     * and flushes storage synchronously.
      *
      * @param user Authenticated user profile.
+     * @param navigate Whether to immediately navigate to the next session route.
      */
-    setUser(user: User): void {
+    setUser(user: User, navigate = true): void {
       patchState(store, { user, course: null });
-      router.navigate(['/course']);
+      store.persistStorage();
+      if (navigate) {
+        void router.navigate(['/course']);
+      }
     },
 
     /**
-     * Stores the active course and navigates to the dashboard view.
+     * Navigates to the route derived from the current session state.
+     */
+    navigateToLocation(): void {
+      void router.navigate([store.location()]);
+    },
+
+    /**
+     * Stores the active course, flushes storage synchronously,
+     * and navigates to the dashboard view.
      *
      * @param course Selected course.
      */
     setCourse(course: Course): void {
       patchState(store, { course });
-      router.navigate(['/dashboard']);
+      store.persistStorage();
+      void router.navigate(['/dashboard']);
     },
 
     /**
-     * Clears the active course selection and navigates to the course selection view.
+     * Clears the active course selection, flushes storage synchronously,
+     * and navigates to the course selection view.
      */
     clearCourse(): void {
       patchState(store, { course: null });
-      router.navigate(['/course']);
+      store.persistStorage();
+      void router.navigate(['/course']);
     },
 
     /**
@@ -80,6 +99,7 @@ export const SessionStore = signalStore(
      */
     reset(): void {
       patchState(store, initialState);
+      store.persistStorage();
     },
 
     /**
@@ -87,19 +107,18 @@ export const SessionStore = signalStore(
      */
     clear(): void {
       patchState(store, initialState);
-      router.navigate(['/login']);
+      store.persistStorage();
+      void router.navigate(['/login']);
     },
-  })),
-  withMethods((store, service = inject(AuthService)) => ({
+
     /**
      * Terminates the backend session and clears local session state regardless of outcome.
      */
     logout(): void {
-      service.logout().subscribe({
-        complete: () => store.clear(),
-        error: () => store.clear(),
+      authService.logout().subscribe({
+        complete: () => this.clear(),
+        error: () => this.clear(),
       });
     },
   })),
-  withStorage(sessionStorage, 'session'),
 );

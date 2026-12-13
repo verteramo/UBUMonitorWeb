@@ -12,16 +12,17 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import {
   AppLocale,
-  LocaleOptions,
   Palette,
-  PaletteOptions,
-  SettingsStore,
-  Theme,
-} from '@core/settings';
+  SettingsFacade,
+  getLocaleOptions,
+  getPaletteOptions,
+  getThemeOptions,
+} from '@core/settings/settings.model';
+import { SettingsStore } from '@core/settings/settings.store';
 
 /**
  * Compact toolbar control to switch UI language, toggle application visual theme,
- * and select color palette through {@link SettingsStore}.
+ * and select color palette through {@link SettingsFacade}.
  */
 @Component({
   selector: 'app-appearance-toggle',
@@ -66,7 +67,7 @@ import {
       <div class="menu-header" i18n>Language</div>
       <mat-divider />
 
-      @for (option of localeOptions; track option.id) {
+      @for (option of localeOptions(); track option.id) {
         <button
           mat-menu-item
           role="menuitemradio"
@@ -105,7 +106,7 @@ import {
       <div class="menu-header" i18n>Color palette</div>
       <mat-divider />
 
-      @for (option of paletteOptions; track option.id) {
+      @for (option of paletteOptions(); track option.id) {
         <button
           mat-menu-item
           role="menuitemradio"
@@ -139,21 +140,32 @@ import {
       [matTooltip]="nextThemeLabel()"
       [attr.aria-label]="nextThemeLabel()"
     >
-      <mat-icon aria-hidden="true">{{ themeIcons[settings.theme()] }}</mat-icon>
+      <mat-icon aria-hidden="true">{{ currentThemeIcon() }}</mat-icon>
     </button>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppearanceComponent {
-  protected readonly settings = inject(SettingsStore);
-  protected readonly localeOptions = LocaleOptions;
-  protected readonly paletteOptions = PaletteOptions;
+  protected readonly settings: SettingsFacade = inject(SettingsStore);
 
-  protected readonly themeIcons: Record<Theme, string> = {
-    system: 'brightness_auto',
-    light: 'light_mode',
-    dark: 'dark_mode',
-  };
+  /** Localized UI language options synchronized with active {@link SettingsFacade.locale}. */
+  protected readonly localeOptions = computed(() => {
+    this.settings.locale();
+    return getLocaleOptions();
+  });
+
+  /** Localized color palette options synchronized with active {@link SettingsFacade.locale}. */
+  protected readonly paletteOptions = computed(() => {
+    this.settings.locale();
+    return getPaletteOptions();
+  });
+
+  /**
+   * Material icon name corresponding to the active theme mode.
+   */
+  protected readonly currentThemeIcon = computed(
+    () => getThemeOptions().find((option) => option.id === this.settings.theme())!.icon,
+  );
 
   /**
    * Localized accessible label and tooltip describing the next theme in the cycle.

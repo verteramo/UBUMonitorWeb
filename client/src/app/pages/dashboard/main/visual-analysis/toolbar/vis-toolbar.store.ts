@@ -6,6 +6,7 @@
 
 import { computed, linkedSignal } from '@angular/core';
 import { MetricCategory } from '@core/models/log-record';
+import { withStorage } from '@core/stores/features/storage.feature';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 import { TimeGrouping } from '../queries/time-axis';
 import {
@@ -73,6 +74,11 @@ export const VisToolbarStore = signalStore(
     options: { ...DEFAULT_VIS_OPTIONS },
     disabled: false,
   })),
+
+  withStorage<VisToolbarState>(sessionStorage, 'vis-toolbar', {
+    clearOnDestroy: true,
+    pick: ['selectedVisualizationId'],
+  }),
 
   withComputed((store) => {
     /** Visualizations supported by the active metric category. */

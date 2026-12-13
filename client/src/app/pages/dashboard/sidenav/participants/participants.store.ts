@@ -36,12 +36,10 @@ const initialFilters: ParticipantsFilters = {
 };
 
 /**
- * Root NgRx SignalStore managing participant selection, facet filtering (roles and groups),
+ * Scoped NgRx SignalStore managing participant selection, facet filtering (roles and groups),
  * and derived {@link ParticipantCohort} projections across analytical workspaces.
  */
 export const ParticipantsStore = signalStore(
-  { providedIn: 'root' },
-
   withCollection({
     storageKey: 'participants',
     itemMapFn: ({ participantMap }) => participantMap,

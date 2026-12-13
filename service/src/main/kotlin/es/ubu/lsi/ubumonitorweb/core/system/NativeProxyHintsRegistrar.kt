@@ -6,6 +6,7 @@
 
 package es.ubu.lsi.ubumonitorweb.core.system
 
+import es.ubu.lsi.ubumonitorweb.domain.ProjectMetadata
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.aop.SpringProxy
 import org.springframework.aop.framework.Advised
@@ -20,7 +21,6 @@ import org.springframework.context.annotation.ClassPathScanningCandidateComponen
 import org.springframework.core.DecoratingProxy
 import org.springframework.core.type.filter.RegexPatternTypeFilter
 import org.springframework.security.authentication.AuthenticationManager
-import shared.ProjectMetadata
 import java.util.regex.Pattern
 
 /**
@@ -95,12 +95,10 @@ class NativeProxyHintsRegistrar : RuntimeHintsRegistrar {
       caffeineGeneratedClasses.forEach { className ->
         if (classLoader?.let { runCatching { Class.forName(className, false, it) }.isSuccess } != false) {
           it.registerType(TypeReference.of(className)) { typeHint ->
-            typeHint
-              .withField("FACTORY")
-              .withMembers(
-                MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
-                MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS,
-              )
+            typeHint.withField("FACTORY").withMembers(
+              MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
+              MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS,
+            )
           }
         }
       }

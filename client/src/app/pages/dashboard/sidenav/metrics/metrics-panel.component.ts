@@ -12,10 +12,10 @@ import {
   MetricsCategory,
   MetricsStore,
 } from '@pages/dashboard/sidenav/metrics/metrics.store';
-import { ComponentsMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/components-metric.component';
-import { EventsMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/events-metric.component';
-import { ModulesMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/modules-metric.component';
-import { SectionsMetricComponent } from '@pages/dashboard/sidenav/metrics/tabs/sections-metric.component';
+import { MetricComponentsComponent } from '@pages/dashboard/sidenav/metrics/tabs/metric-components.component';
+import { MetricEventsComponent } from '@pages/dashboard/sidenav/metrics/tabs/metric-events.component';
+import { MetricModulesComponent } from '@pages/dashboard/sidenav/metrics/tabs/metric-modules.component';
+import { MetricSectionsComponent } from '@pages/dashboard/sidenav/metrics/tabs/metric-sections.component';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel.component';
 import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.component';
 
@@ -28,10 +28,10 @@ import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.c
     ExpansionPanelComponent,
     PanelCountBadgeComponent,
     MatIconModule,
-    ComponentsMetricComponent,
-    EventsMetricComponent,
-    SectionsMetricComponent,
-    ModulesMetricComponent,
+    MetricComponentsComponent,
+    MetricEventsComponent,
+    MetricSectionsComponent,
+    MetricModulesComponent,
   ],
   styles: `
     :host {
@@ -165,16 +165,16 @@ import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.c
 
           @switch (metricsStore.category()) {
             @case ('components') {
-              <app-components-metric />
+              <app-metric-components />
             }
             @case ('events') {
-              <app-events-metric />
+              <app-metric-events />
             }
             @case ('sections') {
-              <app-sections-metric />
+              <app-metric-sections />
             }
             @case ('modules') {
-              <app-modules-metric />
+              <app-metric-modules />
             }
           }
         }

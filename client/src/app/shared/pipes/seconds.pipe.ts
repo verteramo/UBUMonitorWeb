@@ -30,7 +30,7 @@ export class SecondsPipe implements PipeTransform {
     format: TimestampFormat = 'datetime',
     locale?: string,
   ): string {
-    const timestampMs = value == null ? null : secondsToMs(value);
+    const timestampMs = value ? secondsToMs(value) : null;
     return formatTimestampMs(timestampMs, locale ?? this.defaultLocale, format);
   }
 }

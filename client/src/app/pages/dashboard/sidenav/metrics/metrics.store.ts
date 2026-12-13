@@ -14,10 +14,10 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import { ComponentsStore } from '@pages/dashboard/sidenav/metrics/tabs/components-metric.component';
-import { EventsStore } from '@pages/dashboard/sidenav/metrics/tabs/events-metric.component';
-import { ModulesStore } from '@pages/dashboard/sidenav/metrics/tabs/modules-metric.component';
-import { SectionsStore } from '@pages/dashboard/sidenav/metrics/tabs/sections-metric.component';
+import { MetricComponentsStore } from './tabs/metric-components.component';
+import { MetricEventsStore } from './tabs/metric-events.component';
+import { MetricModulesStore } from './tabs/metric-modules.component';
+import { MetricSectionsStore } from './tabs/metric-sections.component';
 
 export const METRICS_CATEGORIES = [
   { id: 'components', icon: 'extension', label: $localize`Components` },
@@ -33,18 +33,16 @@ export type MetricsCategory = (typeof METRICS_CATEGORIES)[number]['id'];
  * unified selection sets across all metric collection stores.
  */
 export const MetricsStore = signalStore(
-  { providedIn: 'root' },
-
   withState({
     category: 'components' as MetricsCategory,
   }),
 
   withProps(() => ({
     collections: {
-      components: inject(ComponentsStore),
-      events: inject(EventsStore),
-      sections: inject(SectionsStore),
-      modules: inject(ModulesStore),
+      components: inject(MetricComponentsStore),
+      events: inject(MetricEventsStore),
+      sections: inject(MetricSectionsStore),
+      modules: inject(MetricModulesStore),
     },
   })),
 
@@ -71,5 +69,5 @@ export const MetricsStore = signalStore(
     },
   })),
 
-  withStorage(sessionStorage, 'metrics'),
+  withStorage(sessionStorage, 'metrics', { clearOnDestroy: true }),
 );

@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, inject, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -141,7 +141,11 @@ import { CourseSelectionStore } from './course-selection.store';
             class="app-compact-field snapshot-field"
           >
             <mat-label i18n>Saved state</mat-label>
-            <mat-select [(value)]="snapshotId" disabled>
+            <mat-select
+              [value]="store.snapshotId()"
+              (valueChange)="store.setSnapshotId($event)"
+              disabled
+            >
               <mat-option [value]="null" i18n>Live (Moodle)</mat-option>
             </mat-select>
           </mat-form-field>
@@ -167,7 +171,4 @@ import { CourseSelectionStore } from './course-selection.store';
 })
 export class CourseFooterComponent {
   protected readonly store = inject(CourseSelectionStore);
-
-  /** Active snapshot identifier, or `null` for live Moodle data. */
-  readonly snapshotId = model<string | null>(null);
 }

@@ -29,13 +29,13 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { useSnack } from '@core/composables/snack';
 import { AppError } from '@core/interceptors/app-error';
 import { Site } from '@core/models/site';
-import { PlatformService } from '@core/platform';
+import { PlatformService } from '@core/platform/platform.service';
 import { AppearanceComponent } from '@shared/components/appearance.component';
 import { ExternalContentComponent } from '@shared/components/external-content.component';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import { PictureComponent } from '@shared/components/picture.component';
 import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
-import { cleanUrl } from '@shared/utils/string.util';
+import { cleanUrl, getURIParam } from '@shared/utils/string.util';
 import { url } from '@shared/validators/url.validator';
 import { Observable, catchError, finalize, of } from 'rxjs';
 import { LoginStore } from './login.store';
@@ -50,7 +50,6 @@ type NoticeDialogContext = {
   htmlContent?: string | null;
   fallbackMessage?: string;
   logoutUrl?: string | null;
-  isAlert?: boolean;
 };
 
 /**
@@ -141,11 +140,12 @@ export class LoginComponent {
       }
     });
 
-    // Reactively consume any pending SSO token captured by PlatformService
+    // Reactively consume any pending deep link captured by PlatformService and extract the SSO token
     effect(() => {
-      if (this.platformService.pendingSsoToken() === null) return;
+      if (this.platformService.pendingDeepLink() === null) return;
 
-      const token = this.platformService.consumePendingSsoToken();
+      const link = this.platformService.consumePendingDeepLink();
+      const token = link ? getURIParam(link, 'token') : null;
       if (token) {
         untracked(() => this.consumeSsoToken(token));
       }
@@ -157,7 +157,7 @@ export class LoginComponent {
    *
    * @param title Heading displayed below the logo.
    * @param isShowInfo Whether to display the corner login instructions button.
-   * @param logo Logo URL (`'logo.png'` in discovery, or the remote Moodle site logo in step 2).
+   * @param logo Logo URL (App logo in discovery, or the remote Moodle site logo in step 2).
    * @returns Typed {@link CardHeaderContext} object.
    */
   protected buildHeaderContext(
@@ -190,7 +190,6 @@ export class LoginComponent {
       fallbackMessage: hasMaintenanceMessage
         ? undefined
         : $localize`This Moodle site is currently undergoing maintenance.`,
-      isAlert: true,
     });
   }
 
@@ -210,7 +209,6 @@ export class LoginComponent {
       logoUrl: siteConfig?.logo,
       fallbackMessage: $localize`Logging out of the Moodle website is required to regenerate the token.`,
       logoutUrl: siteConfig?.logoutUrl,
-      isAlert: true,
     });
   }
 
