@@ -15,6 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NumberInputComponent } from '@shared/components/number-input.component';
+import { TabularExportData } from '@shared/utils/export.util';
 import * as echarts from 'echarts';
 import { HeatmapDataset } from '../../queries/series.query';
 import {
@@ -144,7 +145,11 @@ function buildHeatmapPieces(effectiveMax: number): VisualMapPiece[] {
       />
     </ng-template>
 
-    <app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions" />
+    <app-chart-canvas
+      [option]="chartOption()"
+      [(displayOptions)]="displayOptions"
+      [exportData]="exportData()"
+    />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -168,6 +173,26 @@ export class HeatmapChartComponent {
 
   /** Chart-specific toolbar controls projected into the workspace filterbar. */
   readonly controlsTemplate = viewChild(ChartCanvasControlsDirective, { read: TemplateRef });
+
+  /** Participant × time matrix projection for CSV and JSON export. */
+  protected readonly exportData = computed<TabularExportData>(() => {
+    const { xCategories, yParticipants, cells } = this.dataset();
+    const matrix: number[][] = Array.from({ length: yParticipants.length }, () =>
+      new Array<number>(xCategories.length).fill(0),
+    );
+
+    for (const [xIdx, yIdx, count] of cells) {
+      if (matrix[yIdx] && xIdx >= 0 && xIdx < xCategories.length) {
+        matrix[yIdx][xIdx] = count;
+      }
+    }
+
+    return {
+      headers: [$localize`Participant`, ...xCategories],
+      keys: ['participant', ...xCategories],
+      rows: yParticipants.map((p, idx) => [p.label, ...matrix[idx]]),
+    };
+  });
 
   /** Reactive ECharts option for the participant × time heatmap. */
   protected readonly chartOption = computed<echarts.EChartsOption>(() => {

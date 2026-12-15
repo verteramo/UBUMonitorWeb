@@ -3,7 +3,7 @@
   "name": "ubumonitorweb",
   "shortName": "umw",
   "displayName": "UBUMonitorWeb",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "UBUMonitorWeb desktop client for Moodle log and course analytics",
   "license": "MIT",
   "repository": "https://github.com/verteramo/UBUMonitorWeb",

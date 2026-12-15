@@ -12,6 +12,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  computed,
   effect,
   inject,
   input,
@@ -22,8 +23,20 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTable, MatTableModule } from '@angular/material/table';
+import { useSnack } from '@core/composables/snack';
+import { PlatformService } from '@core/platform/platform.service';
 import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
+import { VisualizationExportHandler } from '@shared/models/visualization-export.model';
 import { SecondsPipe } from '@shared/pipes/seconds.pipe';
+import {
+  STRUCTURED_EXPORT_FILTERS,
+  UNIFIED_EXPORT_FILTERS,
+  buildExportFilename,
+  canvasToImageBlob,
+  isImageExtension,
+  serializeTabularData,
+} from '@shared/utils/export.util';
+import { VisToolbarStore } from '../../toolbar/vis-toolbar.store';
 import {
   DataTableStore,
   MAX_INITIAL_COLUMN_WIDTH,
@@ -35,7 +48,7 @@ import {
 /**
  * High-density data table supporting dual sticky headers (sort + per-column filters),
  * interactive pinned sticky columns, drag-and-drop column reordering, pointer-based resizing,
- * locale-aware column formatting, and pre-render client-side pagination.
+ * locale-aware column formatting, pre-render client-side pagination, and unified workspace export.
  */
 @Component({
   selector: 'app-table-chart',
@@ -58,8 +71,12 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DataTableComponent {
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly liveAnnouncer = inject(LiveAnnouncer);
+  private readonly platform = inject(PlatformService);
+  private readonly toolbarStore = inject(VisToolbarStore, { optional: true });
+  private readonly snack = useSnack();
   protected readonly store = inject(DataTableStore);
 
   /** Ordered column metadata definitions describing layout, formatting type, pinning, and filtering. */
@@ -67,6 +84,12 @@ export class DataTableComponent {
 
   /** Tabular row records rendered by the table. */
   readonly rows = input.required<readonly TableRow[]>();
+
+  /** Optional lowercase visualization identifier override (inferred from {@link VisToolbarStore} by default). */
+  readonly visualization = input<string | null>(null);
+
+  /** Optional course identifier override (inferred from {@link VisToolbarStore} by default). */
+  readonly courseId = input<number | string | null>(null);
 
   /** Message displayed in the empty state when no rows match active filters or selection. */
   readonly emptyMessage = input<string>(
@@ -99,7 +122,66 @@ export class DataTableComponent {
   protected readonly canSortColumnAt = (index: number): boolean =>
     index >= this.store.stickyColumnCount();
 
+  /** Resolved lowercase visualization identifier used in exported filenames. */
+  private readonly resolvedVisualization = computed<string>(
+    () => this.visualization() ?? this.toolbarStore?.visualization() ?? 'table',
+  );
+
+  /** Resolved Moodle course identifier prefixed to exported filenames. */
+  private readonly resolvedCourseId = computed<number | string | null>(
+    () => this.courseId() ?? this.toolbarStore?.courseId() ?? null,
+  );
+
+  /** Export and clipboard handler registered with the workspace filterbar. */
+  private readonly exportHandler = computed<VisualizationExportHandler>(() => {
+    const hasTimestampCol = this.store.orderedColumns().some((c) => c.type === 'timestamp');
+
+    return {
+      copyImage: async () => {
+        const blob = await this.renderTableSnapshotBlob('png');
+        await this.platform.copyImageToClipboard(blob);
+        this.snack($localize`Image copied to clipboard.`);
+      },
+      exportFile: async () => {
+        await this.platform.saveFile({
+          suggestedName: buildExportFilename(this.resolvedCourseId(), this.resolvedVisualization()),
+          filters: UNIFIED_EXPORT_FILTERS,
+          createContent: async (ext) => {
+            if (isImageExtension(ext)) {
+              return this.renderTableSnapshotBlob(ext);
+            }
+            return serializeTabularData(this.store.toTabularExportData(), ext);
+          },
+        });
+      },
+      ...(hasTimestampCol
+        ? {
+            exportDetailedFile: async () => {
+              const detailed = this.store.toDetailedTabularExportData();
+              if (!detailed) return;
+
+              await this.platform.saveFile({
+                suggestedName: buildExportFilename(
+                  this.resolvedCourseId(),
+                  `${this.resolvedVisualization()}_detailed`,
+                ),
+                filters: STRUCTURED_EXPORT_FILTERS,
+                createContent: (ext) => serializeTabularData(detailed, ext),
+              });
+            },
+          }
+        : {}),
+    };
+  });
+
   constructor() {
+    effect((onCleanup) => {
+      if (!this.toolbarStore) return;
+      const handler = this.exportHandler();
+      this.toolbarStore.setExportHandler(handler);
+      onCleanup(() => this.toolbarStore?.clearExportHandler(handler));
+    });
+
     effect(() => {
       this.store.setPage(0, this.initialPageSize());
     });
@@ -191,6 +273,89 @@ export class DataTableComponent {
         { injector: this.injector },
       );
     });
+  }
+
+  /**
+   * Renders a high-DPI raster snapshot of the currently visible table page and column layout
+   * onto an offscreen canvas using active Material 3 surface/text theme colors.
+   */
+  private async renderTableSnapshotBlob(extension: string): Promise<Blob> {
+    const styles = getComputedStyle(this.hostRef.nativeElement);
+    const surfaceBg = styles.backgroundColor || '#ffffff';
+    const textColor = styles.color || '#1b1b1f';
+    const headerBg =
+      styles.getPropertyValue('--app-subbar-surface').trim() || 'rgba(0, 0, 0, 0.04)';
+    const borderColor =
+      styles.getPropertyValue('--mat-sys-outline-variant').trim() || 'rgba(0, 0, 0, 0.16)';
+    const fontFamily = styles.fontFamily || 'sans-serif';
+
+    const cols = this.store.orderedColumns();
+    const widths = this.store.resolvedColumnWidths();
+    const visibleRows = this.store.pagedRows();
+
+    const colWidths = cols.map((c) => widths[c.key] ?? 140);
+    const totalWidth = Math.max(
+      320,
+      colWidths.reduce((sum, w) => sum + w, 0),
+    );
+    const headerHeight = 32;
+    const rowHeight = 28;
+    const totalHeight = headerHeight + Math.max(1, visibleRows.length) * rowHeight;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(totalWidth * dpr);
+    canvas.height = Math.round(totalHeight * dpr);
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Unable to acquire 2D canvas context for table snapshot.');
+    }
+
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = surfaceBg;
+    ctx.fillRect(0, 0, totalWidth, totalHeight);
+
+    ctx.fillStyle = headerBg;
+    ctx.fillRect(0, 0, totalWidth, headerHeight);
+
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, headerHeight - 0.5);
+    ctx.lineTo(totalWidth, headerHeight - 0.5);
+    ctx.stroke();
+
+    ctx.font = `600 11px ${fontFamily}`;
+    ctx.fillStyle = textColor;
+    ctx.textBaseline = 'middle';
+
+    let x = 0;
+    for (let i = 0; i < cols.length; i++) {
+      const w = colWidths[i];
+      drawTruncatedText(ctx, cols[i].label.toUpperCase(), x + 12, headerHeight / 2, w - 24);
+      x += w;
+    }
+
+    ctx.font = `400 11.5px ${fontFamily}`;
+    visibleRows.forEach((row, rowIdx) => {
+      const y = headerHeight + rowIdx * rowHeight;
+      let cellX = 0;
+      for (let colIdx = 0; colIdx < cols.length; colIdx++) {
+        const col = cols[colIdx];
+        const w = colWidths[colIdx];
+        const formatted = this.store.formatCell(row[col.key], col);
+        drawTruncatedText(ctx, formatted, cellX + 12, y + rowHeight / 2, w - 24);
+        cellX += w;
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(0, y + rowHeight - 0.5);
+      ctx.lineTo(totalWidth, y + rowHeight - 0.5);
+      ctx.stroke();
+    });
+
+    return canvasToImageBlob(canvas, extension, surfaceBg);
   }
 
   /**
@@ -325,4 +490,28 @@ export class DataTableComponent {
       auto.close();
     }
   }
+}
+
+/**
+ * Draws single-line text clipped with an ellipsis (`…`) when exceeding {@link maxWidth}.
+ */
+function drawTruncatedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+): void {
+  if (maxWidth <= 0) return;
+  if (ctx.measureText(text).width <= maxWidth) {
+    ctx.fillText(text, x, y);
+    return;
+  }
+
+  const ellipsis = '…';
+  let end = text.length;
+  while (end > 0 && ctx.measureText(text.slice(0, end) + ellipsis).width > maxWidth) {
+    end--;
+  }
+  ctx.fillText(text.slice(0, end) + ellipsis, x, y);
 }

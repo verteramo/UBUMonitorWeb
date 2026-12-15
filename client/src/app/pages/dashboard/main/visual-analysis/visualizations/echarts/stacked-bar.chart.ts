@@ -18,6 +18,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NumberInputComponent } from '@shared/components/number-input.component';
+import { TabularExportData } from '@shared/utils/export.util';
 import * as echarts from 'echarts';
 import { StackedBarDataset } from '../../queries/series.query';
 import {
@@ -118,6 +119,7 @@ import {
     <app-chart-canvas
       [option]="chartOption()"
       [(displayOptions)]="displayOptions"
+      [exportData]="exportData()"
       (chartInit)="onChartInit($event)"
     />
   `,
@@ -153,6 +155,25 @@ export class StackedBarChartComponent {
   protected readonly showMeanLines = signal<boolean>(true);
   private activeStackSeriesNames: string[] = [];
   private isDispatchingStackHover = false;
+
+  /** Structured tabular projection of participant and mean series across time buckets. */
+  protected readonly exportData = computed<TabularExportData>(() => {
+    const { bucketLabels, userSeries, meanSeries } = this.dataset();
+    const meanPrefix = $localize`Mean`;
+
+    const headers = [$localize`Participant`, $localize`Metric`, ...bucketLabels];
+    const keys = ['participant', 'metric', ...bucketLabels];
+    const rows: unknown[][] = [];
+
+    for (const item of userSeries) {
+      rows.push([item.userName, item.metricLabel, ...item.data]);
+    }
+    for (const mean of meanSeries) {
+      rows.push([meanPrefix, mean.metricLabel, ...mean.data]);
+    }
+
+    return { headers, keys, rows };
+  });
 
   /** Maps each bar series name to all series names belonging to the same stacked participant. */
   private readonly stackSeriesBySeriesName = computed<ReadonlyMap<string, readonly string[]>>(
@@ -257,8 +278,6 @@ export class StackedBarChartComponent {
         ? { ...valueAxisBase, max: configuredMax }
         : valueAxisBase;
 
-    // Pre-index non-zero metric rows per (userId, bucketIndex) so hovering any segment
-    // of a stacked bar renders the complete breakdown for that participant & bucket.
     const barRowsByUser = new Map<number, ChartCanvasTooltipRow[][]>();
     for (const item of userSeries) {
       let byBucket = barRowsByUser.get(item.userId);

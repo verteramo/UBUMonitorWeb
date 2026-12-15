@@ -24,15 +24,14 @@ import { VisToolbarStore } from './vis-toolbar.store';
 /**
  * Reusable container toolbar component for the visual analysis workspace.
  *
- * Provides a scoped {@link VisToolbarStore} instance and coordinates the visualization
- * selector row ({@link VisButtonbarComponent}) with the temporal/date filter row
- * ({@link VisFilterbarComponent}) via declarative inputs and outputs.
+ * Coordinates the visualization selector row ({@link VisButtonbarComponent}) with the
+ * temporal/date filter and export row ({@link VisFilterbarComponent}) via the shared
+ * workspace {@link VisToolbarStore}.
  */
 @Component({
   selector: 'app-vis-toolbar',
   standalone: true,
   imports: [VisButtonbarComponent, VisFilterbarComponent],
-  providers: [VisToolbarStore],
   host: {
     '[class.is-disabled]': 'toolbarStore.disabled()',
   },
@@ -88,6 +87,9 @@ import { VisToolbarStore } from './vis-toolbar.store';
 export class VisToolbarComponent {
   protected readonly toolbarStore = inject(VisToolbarStore);
 
+  /** Active Moodle course identifier prefixed to exported filenames. */
+  readonly courseId = input<number | string | null>(null);
+
   /** Active metric category determining available visualizations. */
   readonly category = input<MetricCategory>('components');
 
@@ -136,6 +138,7 @@ export class VisToolbarComponent {
   constructor() {
     effect(() => {
       this.toolbarStore.syncState({
+        courseId: this.courseId(),
         category: this.category(),
         selectedVisualizationId: this.selectedVisualization(),
         timeGrouping: this.timeGrouping(),

@@ -15,6 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NumberInputComponent } from '@shared/components/number-input.component';
+import { TabularExportData } from '@shared/utils/export.util';
 import * as echarts from 'echarts';
 import { SessionDataset } from '../../queries/session.query';
 import {
@@ -89,7 +90,11 @@ import { ChartCanvasTooltipRenderer } from '../chart-canvas/chart-canvas.tooltip
       />
     </ng-template>
 
-    <app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions" />
+    <app-chart-canvas
+      [option]="chartOption()"
+      [(displayOptions)]="displayOptions"
+      [exportData]="exportData()"
+    />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -116,6 +121,45 @@ export class SessionChartComponent {
 
   /** Chart-specific toolbar controls projected into the workspace filterbar. */
   readonly controlsTemplate = viewChild(ChartCanvasControlsDirective, { read: TemplateRef });
+
+  /** Structured session duration, count, and average projection per participant and bucket. */
+  protected readonly exportData = computed<TabularExportData>(() => {
+    const { categories, series, sessionTimeoutMinutes } = this.dataset();
+    const headers = [
+      $localize`Participant`,
+      this.categoryAxisTitle(),
+      $localize`Minutes`,
+      $localize`Sessions`,
+      $localize`Average minutes`,
+      $localize`Timeout (minutes)`,
+    ];
+    const keys = [
+      'participant',
+      'bucket',
+      'minutes',
+      'sessionCount',
+      'avgMinutes',
+      'sessionTimeoutMinutes',
+    ];
+    const rows: unknown[][] = [];
+
+    for (const entry of series) {
+      for (let idx = 0; idx < categories.length; idx++) {
+        const bucket = entry.buckets[idx];
+        if (!bucket || (bucket.minutes === 0 && bucket.sessionCount === 0)) continue;
+        rows.push([
+          entry.label,
+          categories[idx] ?? '',
+          bucket.minutes,
+          bucket.sessionCount,
+          bucket.avgMinutes,
+          sessionTimeoutMinutes,
+        ]);
+      }
+    }
+
+    return { headers, keys, rows };
+  });
 
   /**
    * Updates the session timeout model when a valid positive minute value is entered.

@@ -9,6 +9,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Participant } from '@core/models/participant';
 import { AvatarComponent } from '@shared/components/avatar.component';
 import { SecondsPipe } from '@shared/pipes/seconds.pipe';
+import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
 
 /**
  * Virtualized row item displaying a participant's clickable avatar, name,
@@ -17,7 +18,7 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 @Component({
   selector: 'app-participant-item',
   standalone: true,
-  imports: [MatTooltipModule, AvatarComponent, SecondsPipe],
+  imports: [MatTooltipModule, AvatarComponent, SecondsPipe, TitleCaseNamePipe],
   styles: `
     :host {
       display: flex;
@@ -97,7 +98,7 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
     </button>
 
     <div class="participant-info">
-      <span class="participant-name">{{ participant().fullName }}</span>
+      <span class="participant-name">{{ participant().fullName | titleCaseName }}</span>
 
       <span class="access-line">
         <span>

@@ -18,6 +18,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NumberInputComponent } from '@shared/components/number-input.component';
+import { TabularExportData } from '@shared/utils/export.util';
 import * as echarts from 'echarts';
 import {
   DistributionDataset,
@@ -110,9 +111,9 @@ import {
           [class.active]="isHorizontal()"
           [attr.aria-pressed]="isHorizontal()"
           i18n-aria-label
-          aria-label="Toggle horizontal orientation"
+          aria-label="Horizontal"
           i18n-matTooltip
-          matTooltip="Toggle horizontal orientation"
+          matTooltip="Horizontal"
           (click)="toggleOrientation()"
         >
           <mat-icon class="horizontal-bar-icon" aria-hidden="true">bar_chart</mat-icon>
@@ -163,7 +164,11 @@ import {
       />
     </ng-template>
 
-    <app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions" />
+    <app-chart-canvas
+      [option]="chartOption()"
+      [(displayOptions)]="displayOptions"
+      [exportData]="exportData()"
+    />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -199,6 +204,63 @@ export class BoxplotChartComponent {
   protected readonly isHorizontal = signal<boolean>(false);
   protected readonly notched = signal<boolean>(false);
   protected readonly showStdDev = signal<boolean>(false);
+
+  /** Structured statistical summary projection per cohort and category for CSV/JSON export. */
+  protected readonly exportData = computed<TabularExportData>(() => {
+    const { categories, cohorts } = this.dataset();
+    const headers = [
+      $localize`Cohort`,
+      this.categoryAxisTitle(),
+      'N',
+      $localize`Min`,
+      $localize`Whisker Min`,
+      'Q1',
+      $localize`Median`,
+      'Q3',
+      $localize`Whisker Max`,
+      $localize`Max`,
+      $localize`Mean`,
+      $localize`SD`,
+    ];
+    const keys = [
+      'cohort',
+      'category',
+      'n',
+      'min',
+      'whiskerMin',
+      'q1',
+      'median',
+      'q3',
+      'whiskerMax',
+      'max',
+      'mean',
+      'sd',
+    ];
+    const rows: unknown[][] = [];
+
+    for (const cohort of cohorts) {
+      for (let catIdx = 0; catIdx < categories.length; catIdx++) {
+        const stats = cohort.statsByCategory[catIdx];
+        if (!stats) continue;
+        rows.push([
+          cohort.cohortName,
+          categories[catIdx] ?? '',
+          stats.count,
+          stats.min,
+          stats.whiskerMin,
+          stats.q1,
+          stats.median,
+          stats.q3,
+          stats.whiskerMax,
+          stats.max,
+          stats.mean,
+          stats.sd,
+        ]);
+      }
+    }
+
+    return { headers, keys, rows };
+  });
 
   /** Switches between element and time distribution modes and syncs with the store. */
   protected toggleDistributionAxis(): void {

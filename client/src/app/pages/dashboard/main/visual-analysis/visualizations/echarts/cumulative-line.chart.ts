@@ -18,6 +18,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NumberInputComponent } from '@shared/components/number-input.component';
+import { TabularExportData } from '@shared/utils/export.util';
 import * as echarts from 'echarts';
 import { CumulativeLineDataset, CumulativeSeries } from '../../queries/series.query';
 import {
@@ -123,7 +124,11 @@ const SELECTED_MEAN_COLOR = '#0284c7';
       />
     </ng-template>
 
-    <app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions" />
+    <app-chart-canvas
+      [option]="chartOption()"
+      [(displayOptions)]="displayOptions"
+      [exportData]="exportData()"
+    />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -155,6 +160,24 @@ export class CumulativeLineChartComponent {
   readonly controlsTemplate = viewChild(ChartCanvasControlsDirective, { read: TemplateRef });
 
   protected readonly showMeanLines = signal<boolean>(true);
+
+  /** Tabular trajectory matrix across time buckets for CSV and JSON export. */
+  protected readonly exportData = computed<TabularExportData>(() => {
+    const { categories, participantSeries, filteredMeanSeries, selectedMeanSeries } =
+      this.dataset();
+    const allSeries: CumulativeSeries[] = [...participantSeries];
+
+    if (this.mode() === 'absolute') {
+      if (filteredMeanSeries) allSeries.push(filteredMeanSeries);
+      if (selectedMeanSeries) allSeries.push(selectedMeanSeries);
+    }
+
+    return {
+      headers: [$localize`Series`, ...categories],
+      keys: ['series', ...categories],
+      rows: allSeries.map((s) => [s.label, ...s.values]),
+    };
+  });
 
   /** Reactive ECharts option for absolute or relative cumulative line series. */
   protected readonly chartOption = computed<echarts.EChartsOption>(() => {

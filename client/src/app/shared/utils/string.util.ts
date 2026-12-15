@@ -5,6 +5,42 @@
  */
 
 /**
+ * Common name particles (prepositions, articles, and nobiliary connectors) kept in lowercase
+ * when appearing after the first word of a normalized personal name.
+ */
+const NAME_PARTICLES = new Set([
+  'a',
+  'al',
+  'da',
+  'das',
+  'de',
+  'del',
+  'della',
+  'delle',
+  'dello',
+  'des',
+  'di',
+  'do',
+  'dos',
+  'du',
+  'e',
+  'el',
+  'i',
+  'la',
+  'las',
+  'le',
+  'les',
+  'lo',
+  'los',
+  'van',
+  'von',
+  'y',
+]);
+
+/** Matches Unicode letter sequences while preserving whitespace, hyphens, and apostrophes. */
+const WORD_PATTERN = /\p{L}+/gu;
+
+/**
  * Capitalizes first character of input string while leaving remaining characters unchanged.
  *
  * @param value Input string to capitalize.
@@ -12,6 +48,56 @@
  */
 export function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+/**
+ * Formats personal names into smart title case without mutating intentional mixed casing
+ * (e.g., `'McDonald'`, `'De la Cruz'`, `'O'Connor'`).
+ *
+ * - Returns mixed-case inputs trimmed as-is so deliberate capitalization is preserved.
+ * - Normalizes uniform ALL-CAPS (`'MARLA OLMEDO'`, `'MARÍA DE LOS ÁNGELES'`) or all-lowercase
+ *   (`'marla olmedo'`) strings into proper name capitalization.
+ * - Capitalizes segments separated by whitespace, hyphens (`'Pérez-Gómez'`), or apostrophes
+ *   (`'O'Connor'`, `'D'Angelo'`), keeping internal particles (`'de'`, `'del'`, `'la'`, `'los'`,
+ *   `'y'`, etc.) in lowercase unless they appear at the beginning of the string.
+ *
+ * @param value Raw personal name string from Moodle or user input.
+ * @param locale Optional BCP 47 locale tag for locale-aware case conversion.
+ * @returns Normalized personal name string, or an empty string when input is nullish or blank.
+ */
+export function formatProperName(value: string | null | undefined, locale?: string): string {
+  if (!value) {
+    return '';
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return '';
+  }
+
+  const lower = trimmed.toLocaleLowerCase(locale);
+  const upper = trimmed.toLocaleUpperCase(locale);
+
+  // Preserve intentional mixed case (e.g., "McDonald", "De la Cruz", "Van der Waals")
+  if (trimmed !== lower && trimmed !== upper) {
+    return trimmed;
+  }
+
+  let isFirstWord = true;
+
+  return lower.replace(WORD_PATTERN, (word, offset: number) => {
+    const prevChar = offset > 0 ? lower[offset - 1] : '';
+    const isAfterJoiner = prevChar === '-' || prevChar === "'" || prevChar === '’';
+    const currentIsFirst = isFirstWord;
+    isFirstWord = false;
+
+    if (!currentIsFirst && !isAfterJoiner && NAME_PARTICLES.has(word)) {
+      return word;
+    }
+
+    const [firstChar = '', ...rest] = Array.from(word);
+    return firstChar.toLocaleUpperCase(locale) + rest.join('');
+  });
 }
 
 /**

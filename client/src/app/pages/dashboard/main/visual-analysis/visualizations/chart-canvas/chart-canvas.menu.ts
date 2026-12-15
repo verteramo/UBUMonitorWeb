@@ -4,10 +4,11 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, viewChild } from '@angular/core';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenu, MatMenuModule } from '@angular/material/menu';
+import { VisualizationExportHandler } from '@shared/models/visualization-export.model';
 import { CHART_COLOR_PALETTES, LegendPosition } from './chart-canvas.config';
 import { ChartCanvasStore } from './chart-canvas.store';
 
@@ -17,13 +18,26 @@ import { ChartCanvasStore } from './chart-canvas.store';
 
 /**
  * Contextual right-click menu for customizing chart display options, legend placement,
- * and color palettes backed by the host {@link ChartCanvasStore}.
+ * color palettes, and export actions backed by the host {@link ChartCanvasStore}.
  */
 @Component({
   selector: 'app-chart-canvas-menu',
   standalone: true,
   imports: [MatDividerModule, MatIconModule, MatMenuModule],
   styles: `
+    .submenu-chevron {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+      line-height: 16px;
+      margin-inline-end: -4px;
+      color: var(--mat-sys-on-surface-variant);
+    }
+
+    ::ng-deep .app-window-menu .mat-mdc-menu-submenu-icon {
+      display: none !important;
+    }
+
     .chart-canvas-palette-swatches {
       display: inline-flex;
       align-items: center;
@@ -75,10 +89,10 @@ import { ChartCanvasStore } from './chart-canvas.store';
         [attr.aria-checked]="chartStore.displayOptions().showLegend"
         (click)="chartStore.toggleOption('showLegend')"
       >
-        <span class="app-menu-item-row">
+        <span class="menu-item-row">
           <span i18n>Legend</span>
           @if (chartStore.displayOptions().showLegend) {
-            <mat-icon class="app-menu-check" aria-hidden="true">check</mat-icon>
+            <mat-icon class="menu-item-check" aria-hidden="true">check</mat-icon>
           }
         </span>
       </button>
@@ -89,10 +103,10 @@ import { ChartCanvasStore } from './chart-canvas.store';
         [attr.aria-checked]="chartStore.displayOptions().showAxisTitles"
         (click)="chartStore.toggleOption('showAxisTitles')"
       >
-        <span class="app-menu-item-row">
+        <span class="menu-item-row">
           <span i18n>Axis titles</span>
           @if (chartStore.displayOptions().showAxisTitles) {
-            <mat-icon class="app-menu-check" aria-hidden="true">check</mat-icon>
+            <mat-icon class="menu-item-check" aria-hidden="true">check</mat-icon>
           }
         </span>
       </button>
@@ -103,10 +117,10 @@ import { ChartCanvasStore } from './chart-canvas.store';
         [attr.aria-checked]="chartStore.displayOptions().showDataLabels"
         (click)="chartStore.toggleOption('showDataLabels')"
       >
-        <span class="app-menu-item-row">
+        <span class="menu-item-row">
           <span i18n>Data labels</span>
           @if (chartStore.displayOptions().showDataLabels) {
-            <mat-icon class="app-menu-check" aria-hidden="true">check</mat-icon>
+            <mat-icon class="menu-item-check" aria-hidden="true">check</mat-icon>
           }
         </span>
       </button>
@@ -117,10 +131,10 @@ import { ChartCanvasStore } from './chart-canvas.store';
         [attr.aria-checked]="chartStore.displayOptions().showGridLines"
         (click)="chartStore.toggleOption('showGridLines')"
       >
-        <span class="app-menu-item-row">
+        <span class="menu-item-row">
           <span i18n>Grid lines</span>
           @if (chartStore.displayOptions().showGridLines) {
-            <mat-icon class="app-menu-check" aria-hidden="true">check</mat-icon>
+            <mat-icon class="menu-item-check" aria-hidden="true">check</mat-icon>
           }
         </span>
       </button>
@@ -128,12 +142,29 @@ import { ChartCanvasStore } from './chart-canvas.store';
       <mat-divider />
 
       <button mat-menu-item [matMenuTriggerFor]="legendPosMenu">
-        <span i18n>Legend position</span>
+        <span class="menu-item-row">
+          <span i18n>Legend position</span>
+          <mat-icon class="submenu-chevron" aria-hidden="true">chevron_right</mat-icon>
+        </span>
       </button>
 
       <button mat-menu-item [matMenuTriggerFor]="paletteMenu">
-        <span i18n>Color palette</span>
+        <span class="menu-item-row">
+          <span i18n>Color palette</span>
+          <mat-icon class="submenu-chevron" aria-hidden="true">chevron_right</mat-icon>
+        </span>
       </button>
+
+      @if (exportHandler(); as handler) {
+        <mat-divider />
+
+        <button mat-menu-item [matMenuTriggerFor]="exportSubMenu">
+          <span class="menu-item-row">
+            <span i18n>Export</span>
+            <mat-icon class="submenu-chevron" aria-hidden="true">chevron_right</mat-icon>
+          </span>
+        </button>
+      }
 
       <mat-divider />
 
@@ -153,10 +184,10 @@ import { ChartCanvasStore } from './chart-canvas.store';
           [attr.aria-checked]="chartStore.displayOptions().legendPosition === pos.id"
           (click)="chartStore.setLegendPosition(pos.id)"
         >
-          <span class="app-menu-item-row">
+          <span class="menu-item-row">
             <span>{{ pos.label }}</span>
             @if (chartStore.displayOptions().legendPosition === pos.id) {
-              <mat-icon class="app-menu-check" aria-hidden="true">check</mat-icon>
+              <mat-icon class="menu-item-check" aria-hidden="true">check</mat-icon>
             }
           </span>
         </button>
@@ -174,14 +205,14 @@ import { ChartCanvasStore } from './chart-canvas.store';
           [attr.aria-checked]="chartStore.displayOptions().paletteId === palette.id"
           (click)="chartStore.setPalette(palette.id)"
         >
-          <span class="app-menu-item-row">
+          <span class="menu-item-row">
             <span>{{ palette.label }}</span>
             <span class="chart-canvas-palette-swatches">
               @for (swatch of palette.colors.slice(0, 4); track swatch) {
                 <span class="chart-canvas-palette-swatch" [style.background-color]="swatch"></span>
               }
               @if (chartStore.displayOptions().paletteId === palette.id) {
-                <mat-icon class="app-menu-check" aria-hidden="true">check</mat-icon>
+                <mat-icon class="menu-item-check" aria-hidden="true">check</mat-icon>
               }
             </span>
           </span>
@@ -209,11 +240,36 @@ import { ChartCanvasStore } from './chart-canvas.store';
         </label>
       </div>
     </mat-menu>
+
+    <mat-menu #exportSubMenu="matMenu" class="app-window-menu">
+      <div class="menu-header" i18n>Export</div>
+      <mat-divider />
+
+      <button mat-menu-item (click)="exportHandler()?.copyImage()">
+        <mat-icon aria-hidden="true">content_copy</mat-icon>
+        <span i18n>Copy image</span>
+      </button>
+
+      <button mat-menu-item (click)="exportHandler()?.exportFile()">
+        <mat-icon aria-hidden="true">save_as</mat-icon>
+        <span i18n>Save as...</span>
+      </button>
+
+      @if (exportHandler()?.exportDetailedFile) {
+        <button mat-menu-item (click)="exportHandler()?.exportDetailedFile?.()">
+          <mat-icon aria-hidden="true">splitscreen</mat-icon>
+          <span i18n>Save detailed as...</span>
+        </button>
+      }
+    </mat-menu>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChartCanvasMenuComponent {
   protected readonly chartStore = inject(ChartCanvasStore);
+
+  /** Optional visualization export handler exposed under the contextual `Export` submenu. */
+  readonly exportHandler = input<VisualizationExportHandler | null>(null);
 
   /** Root Material menu reference bound to the chart container context-menu trigger. */
   readonly menu = viewChild.required<MatMenu>('displayMenu');

@@ -12,6 +12,7 @@ import {
   inject,
   input,
   output,
+  signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { provideNativeDateAdapter } from '@angular/material/core';
@@ -19,7 +20,9 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MenuComponent } from '@shared/components/menu.component';
 import { TimeGrouping } from '../queries/time-axis';
 import { VisToolbarStore } from './vis-toolbar.store';
 
@@ -42,8 +45,8 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
 
 /**
  * Compact filter and configuration toolbar for the visual analysis view containing temporal
- * grouping chips, native date-range filter, and a subtly separated right-hand zone for
- * visualization-specific controls projected via {@link extraControls}.
+ * grouping chips, native date-range filter, and a right-hand zone for visualization-specific
+ * controls projected via {@link extraControls} alongside universal export and copy-image actions.
  */
 @Component({
   selector: 'app-vis-filterbar',
@@ -55,7 +58,9 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatMenuModule,
     MatTooltipModule,
+    MenuComponent,
   ],
   providers: [provideNativeDateAdapter()],
   host: {
@@ -96,13 +101,14 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
     .chart-controls-area {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 4px;
       margin-inline-start: auto;
     }
 
     .toolbar-vertical-divider {
       width: 1px;
       height: 20px;
+      margin-inline: 2px;
       flex-shrink: 0;
       background-color: color-mix(in srgb, var(--mat-sys-outline-variant) 75%, transparent);
     }
@@ -152,10 +158,67 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
         color: var(--mat-sys-on-surface);
       }
 
+      &:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+
       &.active {
         background-color: var(--app-selection-bg);
         border-color: color-mix(in srgb, var(--app-selection-accent) 45%, transparent);
         color: var(--app-selection-accent);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--app-selection-accent);
+        outline-offset: 1px;
+      }
+    }
+
+    .filterbar-action-btn {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: var(--app-radius-sm);
+      background-color: transparent;
+      color: var(--mat-sys-on-surface-variant);
+      cursor: pointer;
+      transition:
+        background-color 140ms ease,
+        border-color 140ms ease,
+        color 140ms ease,
+        opacity 140ms ease;
+
+      mat-icon {
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+        line-height: 16px;
+      }
+
+      &:hover:not(:disabled):not(:active):not(.is-pressed):not([aria-expanded='true']) {
+        background-color: var(--mat-sys-surface-container);
+        border-color: var(--mat-sys-outline-variant);
+        color: var(--mat-sys-on-surface);
+      }
+
+      &:active:not(:disabled),
+      &.is-pressed:not(:disabled),
+      &[aria-expanded='true']:not(:disabled) {
+        background-color: var(--app-workspace-surface);
+        border-color: var(--mat-sys-outline);
+        color: var(--mat-sys-on-surface);
+      }
+
+      &:disabled {
+        opacity: 0.45;
+        pointer-events: none;
+        cursor: default;
       }
 
       &:focus-visible {
@@ -385,8 +448,11 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
       <mat-date-range-picker #rangePicker />
     </mat-form-field>
 
-    @if (extraControls(); as controlsTpl) {
-      <div class="chart-controls-area">
+    @let exportHandler = toolbarStore.exportHandler();
+    @let exportDisabled = toolbarStore.disabled() || !exportHandler;
+
+    <div class="chart-controls-area">
+      @if (extraControls(); as controlsTpl) {
         <span class="toolbar-vertical-divider" aria-hidden="true"></span>
         <div
           class="extra-controls-group"
@@ -396,8 +462,53 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
         >
           <ng-container *ngTemplateOutlet="controlsTpl" />
         </div>
-      </div>
-    }
+      }
+
+      <span class="toolbar-vertical-divider" aria-hidden="true"></span>
+
+      <button
+        type="button"
+        class="filterbar-action-btn"
+        [disabled]="exportDisabled"
+        [matMenuTriggerFor]="exportMenu.menu()"
+        i18n-aria-label
+        aria-label="Export"
+        i18n-matTooltip
+        matTooltip="Export"
+        [matTooltipDisabled]="exportDisabled"
+      >
+        <mat-icon aria-hidden="true">download</mat-icon>
+      </button>
+
+      <button
+        type="button"
+        class="filterbar-action-btn"
+        [class.is-pressed]="copyFeedbackActive()"
+        [disabled]="exportDisabled"
+        i18n-aria-label
+        aria-label="Copy image"
+        i18n-matTooltip
+        matTooltip="Copy image"
+        [matTooltipDisabled]="exportDisabled"
+        (click)="onCopyImage()"
+      >
+        <mat-icon aria-hidden="true">content_copy</mat-icon>
+      </button>
+    </div>
+
+    <app-menu #exportMenu xPosition="before" i18n-title title="Export">
+      <button mat-menu-item (click)="onExportFile()">
+        <mat-icon aria-hidden="true">save_as</mat-icon>
+        <span i18n>Save as...</span>
+      </button>
+
+      @if (exportHandler?.exportDetailedFile) {
+        <button mat-menu-item (click)="onExportDetailedFile()">
+          <mat-icon aria-hidden="true">splitscreen</mat-icon>
+          <span i18n>Save detailed as...</span>
+        </button>
+      }
+    </app-menu>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -421,6 +532,9 @@ export class VisFilterbarComponent {
 
   protected readonly cyclicGroupingChips = CYCLIC_GROUPING_CHIPS;
   protected readonly calendarGroupingChips = CALENDAR_GROUPING_CHIPS;
+  protected readonly copyFeedbackActive = signal(false);
+
+  private copyFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Clears the custom date range in local state and notifies the host. */
   protected onClearDateRange(event: Event): void {
@@ -447,5 +561,29 @@ export class VisFilterbarComponent {
     if (next !== undefined) {
       this.timeGroupingChange.emit(next);
     }
+  }
+
+  /** Copies the active visualization image to the system clipboard. */
+  protected async onCopyImage(): Promise<void> {
+    if (this.copyFeedbackTimer) {
+      clearTimeout(this.copyFeedbackTimer);
+    }
+    this.copyFeedbackActive.set(true);
+    this.copyFeedbackTimer = setTimeout(() => {
+      this.copyFeedbackActive.set(false);
+      this.copyFeedbackTimer = null;
+    }, 180);
+
+    await this.toolbarStore.exportHandler()?.copyImage();
+  }
+
+  /** Triggers the unified save dialog (`CSV`, `JSON`, `PNG`, `JPEG`, `WebP`). */
+  protected onExportFile(): void {
+    void this.toolbarStore.exportHandler()?.exportFile();
+  }
+
+  /** Triggers the detailed structured data save dialog (`CSV`, `JSON`). */
+  protected onExportDetailedFile(): void {
+    void this.toolbarStore.exportHandler()?.exportDetailedFile?.();
   }
 }

@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { TabularExportData } from '@shared/utils/export.util';
 import * as echarts from 'echarts';
 import {
   ChartCanvasComponent,
@@ -90,9 +91,9 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
           [class.active]="isHorizontal()"
           [attr.aria-pressed]="isHorizontal()"
           i18n-aria-label
-          aria-label="Toggle horizontal bars"
+          aria-label="Horizontal"
           i18n-matTooltip
-          matTooltip="Toggle horizontal bars"
+          matTooltip="Horizontal"
           (click)="toggleOrientation()"
         >
           <mat-icon class="horizontal-bar-icon" aria-hidden="true">bar_chart</mat-icon>
@@ -114,7 +115,11 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
       </div>
     </ng-template>
 
-    <app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions" />
+    <app-chart-canvas
+      [option]="chartOption()"
+      [(displayOptions)]="displayOptions"
+      [exportData]="exportData()"
+    />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -151,6 +156,27 @@ export class BarChartComponent {
     this.orientation(),
   );
   protected readonly isHorizontal = computed(() => this.currentOrientation() === 'horizontal');
+
+  /** Structured tabular projection honoring current axis swapping for CSV/JSON export. */
+  protected readonly exportData = computed<TabularExportData>(() => {
+    const { seriesNames, source } = this.dataset();
+    if (!this.isSwapped()) {
+      return {
+        headers: [this.categoryAxisTitle(), ...seriesNames],
+        rows: source,
+      };
+    }
+
+    const categories = source.map((row) => String(row[0] ?? ''));
+    const rows = seriesNames.map((seriesName, sIdx) => [
+      seriesName,
+      ...source.map((row) => row[sIdx + 1] ?? 0),
+    ]);
+    return {
+      headers: [this.seriesAxisTitle(), ...categories],
+      rows,
+    };
+  });
 
   /** Reactive ECharts configuration derived from dataset, orientation, and display options. */
   protected readonly chartOption = computed<echarts.EChartsOption>(() => {

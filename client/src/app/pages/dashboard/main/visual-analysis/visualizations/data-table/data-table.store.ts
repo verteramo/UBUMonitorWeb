@@ -15,6 +15,7 @@ import {
   withState,
 } from '@ngrx/signals';
 import { formatTimestampMs, secondsToMs } from '@shared/utils/date.util';
+import { TabularExportData, expandDetailedTimestampColumns } from '@shared/utils/export.util';
 
 /*********************************************************************
  * Constants & Types
@@ -320,6 +321,7 @@ export const DataTableStore = signalStore(
       stickyColumnCount,
       displayedColumns,
       filterColumnIds,
+      sortedRows,
       totalFilteredCount,
       pagedRows,
       resolvedColumnWidths,
@@ -536,6 +538,66 @@ export const DataTableStore = signalStore(
      */
     formatCell(value: unknown, column: Pick<TabularColumn, 'type'> | undefined): string {
       return formatTableCell(value, column, locale);
+    },
+
+    /**
+     * Projects the currently filtered, sorted, and ordered rows into a {@link TabularExportData}
+     * structure suitable for CSV and JSON serialization.
+     *
+     * @returns Tabular export payload matching the active table view.
+     */
+    toTabularExportData(): TabularExportData {
+      const cols = store.orderedColumns();
+      const rows = store.sortedRows();
+
+      return {
+        headers: cols.map((c) => c.label),
+        keys: cols.map((c) => c.key),
+        rows: rows.map((row) =>
+          cols.map((col) => {
+            const raw = row[col.key];
+            if (raw === null || raw === undefined || raw === '') return '';
+            if (col.type === 'timestamp' && typeof raw === 'number') {
+              return formatTimestampMs(secondsToMs(raw), locale, 'datetime');
+            }
+            return raw;
+          }),
+        ),
+      };
+    },
+
+    /**
+     * Projects the active table rows into a detailed {@link TabularExportData} structure
+     * expanding any `'timestamp'` column into atomic calendar/time columns (`Year`, `Month`,
+     * `Day`, `Hour`, `Minute`, `Second`), or returns `null` when no timestamp column exists.
+     *
+     * @returns Detailed tabular export payload, or `null` if no timestamp column is present.
+     */
+    toDetailedTabularExportData(): TabularExportData | null {
+      const cols = store.orderedColumns();
+      const tsIndex = cols.findIndex((c) => c.type === 'timestamp');
+      if (tsIndex === -1) {
+        return null;
+      }
+
+      const rows = store.sortedRows();
+      const baseData: TabularExportData = {
+        headers: cols.map((c) => c.label),
+        keys: cols.map((c) => c.key),
+        rows: rows.map((row) =>
+          cols.map((col, idx) => {
+            const raw = row[col.key];
+            if (idx === tsIndex && typeof raw === 'number') {
+              return secondsToMs(raw);
+            }
+            return raw ?? '';
+          }),
+        ),
+      };
+
+      return expandDetailedTimestampColumns(baseData, tsIndex, (timestampMs) =>
+        formatTimestampMs(timestampMs, locale, 'datetime'),
+      );
     },
   })),
 );

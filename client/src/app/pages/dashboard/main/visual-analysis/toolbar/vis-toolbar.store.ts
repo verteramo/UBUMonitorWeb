@@ -8,6 +8,7 @@ import { computed, linkedSignal } from '@angular/core';
 import { MetricCategory } from '@core/models/log-record';
 import { withStorage } from '@core/stores/features/storage.feature';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
+import { VisualizationExportHandler } from '@shared/models/visualization-export.model';
 import { TimeGrouping } from '../queries/time-axis';
 import {
   resolveVisualizationCapabilities,
@@ -33,6 +34,7 @@ export type VisToolbarGroup = {
  * Self-contained reactive state managed by {@link VisToolbarStore}.
  */
 export type VisToolbarState = {
+  courseId: number | string | null;
   category: MetricCategory;
   selectedVisualizationId: string;
   timeGrouping: TimeGrouping;
@@ -43,6 +45,7 @@ export type VisToolbarState = {
   hasCustomDateRange: boolean;
   options: VisOptions;
   disabled: boolean;
+  exportHandler: VisualizationExportHandler | null;
 };
 
 const CALENDAR_GROUPINGS: ReadonlySet<TimeGrouping> = new Set(['day', 'week', 'month']);
@@ -58,11 +61,12 @@ const FALLBACK_CAPABILITIES: VisCapabilities = {
 };
 
 /**
- * Standalone SignalStore managing visualization selection, grouped toolbar navigation,
- * capability flags, and date/grouping filter state without external store dependencies.
+ * SignalStore managing visualization selection, grouped toolbar navigation,
+ * capability flags, active export handlers, and date/grouping filter state.
  */
 export const VisToolbarStore = signalStore(
   withState<VisToolbarState>(() => ({
+    courseId: null,
     category: 'components',
     selectedVisualizationId: VisualizationRegistry[0]?.id ?? 'table',
     timeGrouping: 'weekday',
@@ -73,6 +77,7 @@ export const VisToolbarStore = signalStore(
     hasCustomDateRange: false,
     options: { ...DEFAULT_VIS_OPTIONS },
     disabled: false,
+    exportHandler: null,
   })),
 
   withStorage<VisToolbarState>(sessionStorage, 'vis-toolbar', {
@@ -106,6 +111,12 @@ export const VisToolbarStore = signalStore(
     const activeDefinition = computed<VisDefinition | undefined>(() => {
       const id = selectedVisualization();
       return availableVisualizations().find((vis) => vis.id === id);
+    });
+
+    /** Lowercase visualization identifier inferred from the active visualization definition. */
+    const visualization = computed<string>(() => {
+      const id = activeDefinition()?.id ?? selectedVisualization();
+      return (id || 'export').toLowerCase();
     });
 
     /** Resolved toolbar capability flags for {@link activeDefinition} and current display options. */
@@ -164,14 +175,19 @@ export const VisToolbarStore = signalStore(
       return false;
     });
 
+    /** Whether an active visualization export handler is currently registered. */
+    const hasExportHandler = computed<boolean>(() => store.exportHandler() !== null);
+
     return {
       availableVisualizations,
       selectedVisualization,
       activeDefinition,
+      visualization,
       activeCapabilities,
       toolbarGroups,
       isTimeGroupingDisabled,
       isDateRangeDisabled,
+      hasExportHandler,
     };
   }),
 
@@ -183,6 +199,27 @@ export const VisToolbarStore = signalStore(
      */
     syncState(patch: Partial<VisToolbarState>): void {
       patchState(store, patch);
+    },
+
+    /**
+     * Registers the active visualization's export and clipboard handlers.
+     *
+     * @param handler Export handler descriptor, or `null` to clear.
+     */
+    setExportHandler(handler: VisualizationExportHandler | null): void {
+      patchState(store, { exportHandler: handler });
+    },
+
+    /**
+     * Clears the registered export handler only if it still matches {@link handler},
+     * preventing race conditions when switching rapidly between visualizations.
+     *
+     * @param handler Handler instance previously registered by the unmounting visualization.
+     */
+    clearExportHandler(handler: VisualizationExportHandler): void {
+      if (store.exportHandler() === handler) {
+        patchState(store, { exportHandler: null });
+      }
     },
 
     /**

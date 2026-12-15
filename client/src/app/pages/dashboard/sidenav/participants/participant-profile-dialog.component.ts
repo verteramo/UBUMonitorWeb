@@ -4,17 +4,8 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  effect,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -22,25 +13,34 @@ import { Participant } from '@core/models/participant';
 import { BadgeService } from '@core/services/badge.service';
 import { AvatarComponent } from '@shared/components/avatar.component';
 import { CounterBadgeComponent } from '@shared/components/counter-badge.component';
+import {
+  CarouselControlsComponent,
+  HorizontalCarouselComponent,
+} from '@shared/components/horizontal-carousel.component';
 import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import { PictureComponent } from '@shared/components/picture.component';
+import { SectionCardComponent } from '@shared/components/section-card.component';
 import { SecondsPipe } from '@shared/pipes/seconds.pipe';
+import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
 
 /**
  * Participant detail modal displaying platform activity, assigned roles/groups,
- * course enrollments, and awarded badges in a single-row horizontal carousel.
+ * course enrollments, and awarded badges in single-row horizontal carousels.
  */
 @Component({
   selector: 'app-participant-profile-dialog',
   imports: [
     ModalWindowComponent,
-    MatButtonModule,
+    SectionCardComponent,
+    CounterBadgeComponent,
+    HorizontalCarouselComponent,
+    CarouselControlsComponent,
     MatIconModule,
     MatTooltipModule,
     SecondsPipe,
     AvatarComponent,
-    CounterBadgeComponent,
     PictureComponent,
+    TitleCaseNamePipe,
   ],
   styles: `
     .header-activity {
@@ -78,18 +78,6 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--app-panel-gap, 6px);
-    }
-
-    .meta-body {
-      display: flex;
-      align-items: center;
-      min-height: 30px;
-      padding: 4px 8px;
-    }
-
-    .empty-text {
-      font-size: 12px;
-      color: var(--mat-sys-on-surface-variant);
     }
 
     .list-scroll {
@@ -130,15 +118,6 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
       }
     }
 
-    .list-empty {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      height: 100%;
-      font-size: 12px;
-      color: var(--mat-sys-on-surface-variant);
-    }
-
     @media (max-width: 680px) {
       .two-col-grid {
         grid-template-columns: 1fr;
@@ -152,7 +131,7 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 
         <div class="app-modal-profile-info">
           <div class="app-modal-title-group">
-            <span class="title">{{ participant.fullName }}</span>
+            <span class="title">{{ participant.fullName | titleCaseName}}</span>
           </div>
 
           <div class="app-modal-meta-row">
@@ -170,7 +149,10 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
           </div>
 
           <div class="header-activity">
-            <span class="activity-item" [matTooltip]="participant.firstAccessTs | seconds: 'relative'">
+            <span
+              class="activity-item"
+              [matTooltip]="participant.firstAccessTs | seconds: 'relative'"
+            >
               <mat-icon aria-hidden="true">event_available</mat-icon>
               <span class="activity-label" i18n>Joined:</span>
               <span class="activity-value">
@@ -199,65 +181,85 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 
       <div class="app-modal-islands">
         <section class="two-col-grid">
-          <div class="app-card app-modal-card">
-            <div class="app-card-header">
-              <span i18n>Roles</span>
+          <app-section-card
+            i18n-heading
+            heading="Roles"
+            [empty]="!participant.roles.length"
+            i18n-emptyMessage
+            emptyMessage="No roles assigned"
+            minBodyHeight="34px"
+          >
+            <ng-container cardActions>
+              <app-carousel-controls
+                [carousel]="rolesCarousel"
+                i18n-prevLabel
+                prevLabel="Previous roles"
+                i18n-nextLabel
+                nextLabel="Next roles"
+              />
               <app-counter-badge
                 [value]="participant.roles.length"
                 accent
                 [width]="30"
                 [fontSize]="11"
               />
-            </div>
+            </ng-container>
 
-            <div class="meta-body">
-              @if (participant.roles.length) {
-                <div class="app-chip-list">
-                  @for (role of participant.roles; track $index) {
-                    <span class="app-chip">{{ role }}</span>
-                  }
-                </div>
-              } @else {
-                <span class="empty-text" i18n>No roles assigned</span>
+            <app-horizontal-carousel #rolesCarousel [gap]="4" minHeight="34px">
+              @for (role of participant.roles; track $index) {
+                <span class="app-chip">{{ role }}</span>
               }
-            </div>
-          </div>
+            </app-horizontal-carousel>
+          </app-section-card>
 
-          <div class="app-card app-modal-card">
-            <div class="app-card-header">
-              <span i18n>Groups</span>
+          <app-section-card
+            i18n-heading
+            heading="Groups"
+            [empty]="!participant.groups.length"
+            i18n-emptyMessage
+            emptyMessage="No groups assigned"
+            minBodyHeight="34px"
+          >
+            <ng-container cardActions>
+              <app-carousel-controls
+                [carousel]="groupsCarousel"
+                i18n-prevLabel
+                prevLabel="Previous groups"
+                i18n-nextLabel
+                nextLabel="Next groups"
+              />
               <app-counter-badge
                 [value]="participant.groups.length"
                 accent
                 [width]="30"
                 [fontSize]="11"
               />
-            </div>
+            </ng-container>
 
-            <div class="meta-body">
-              @if (participant.groups.length) {
-                <div class="app-chip-list">
-                  @for (group of participant.groups; track $index) {
-                    <span class="app-chip">{{ group }}</span>
-                  }
-                </div>
-              } @else {
-                <span class="empty-text" i18n>No groups assigned</span>
+            <app-horizontal-carousel #groupsCarousel [gap]="4" minHeight="34px">
+              @for (group of participant.groups; track $index) {
+                <span class="app-chip">{{ group }}</span>
               }
-            </div>
-          </div>
+            </app-horizontal-carousel>
+          </app-section-card>
         </section>
 
-        <section class="app-card app-modal-card">
-          <div class="app-card-header">
-            <span i18n>Enrollments</span>
-            <app-counter-badge
-              [value]="participant.courses.length"
-              accent
-              [width]="30"
-              [fontSize]="11"
-            />
-          </div>
+        <app-section-card
+          i18n-heading
+          heading="Enrollments"
+          [empty]="!participant.courses.length"
+          i18n-emptyMessage
+          emptyMessage="No enrollments"
+          [centerEmpty]="true"
+          minBodyHeight="185px"
+        >
+          <app-counter-badge
+            cardActions
+            [value]="participant.courses.length"
+            accent
+            [width]="30"
+            [fontSize]="11"
+          />
 
           <div class="list-scroll">
             @for (course of participant.courses; track $index) {
@@ -265,72 +267,52 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
                 <mat-icon aria-hidden="true">book</mat-icon>
                 <span>{{ course }}</span>
               </div>
-            } @empty {
-              <div class="list-empty" i18n>No enrollments</div>
             }
           </div>
-        </section>
+        </app-section-card>
 
-        @if (badges().length) {
-          <section class="app-card app-modal-card app-badge-carousel-card">
-            <div class="app-card-header app-badge-carousel-header">
-              <div class="app-badge-carousel-title">
-                <span i18n>Badges</span>
-                <app-counter-badge [value]="badges().length" [fontSize]="11" />
-              </div>
+        <app-section-card
+          class="app-badge-carousel-card"
+          i18n-heading
+          heading="Badges"
+          [empty]="!badges().length"
+          i18n-emptyMessage
+          emptyMessage="No badges available"
+          minBodyHeight="46px"
+        >
+          <ng-container cardActions>
+            <app-carousel-controls
+              [carousel]="badgesCarousel"
+              i18n-prevLabel
+              prevLabel="Previous badges"
+              i18n-nextLabel
+              nextLabel="Next badges"
+            />
+            <app-counter-badge [value]="badges().length" accent [width]="30" [fontSize]="11" />
+          </ng-container>
 
-              @if (hasOverflow()) {
-                <div class="app-badge-carousel-controls">
-                  <button
-                    mat-icon-button
-                    type="button"
-                    class="app-badge-carousel-btn"
-                    [disabled]="!canScrollPrev()"
-                    (click)="scrollBadges(-1)"
-                    i18n-aria-label
-                    aria-label="Previous badges"
-                  >
-                    <mat-icon aria-hidden="true">chevron_left</mat-icon>
-                  </button>
-
-                  <button
-                    mat-icon-button
-                    type="button"
-                    class="app-badge-carousel-btn"
-                    [disabled]="!canScrollNext()"
-                    (click)="scrollBadges(1)"
-                    i18n-aria-label
-                    aria-label="Next badges"
-                  >
-                    <mat-icon aria-hidden="true">chevron_right</mat-icon>
-                  </button>
-                </div>
-              }
-            </div>
-
-            <div #badgesTrack class="app-badge-carousel-track" (scroll)="updateCarouselState()">
-              @for (badge of badges(); track badge.id) {
-                <a
-                  class="app-badge-tile"
-                  [href]="badge.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  [attr.aria-label]="badge.name"
-                >
-                  <app-picture
-                    [src]="badge.picture"
-                    [width]="32"
-                    [height]="32"
-                    [padding]="2"
-                    fit="contain"
-                    [tooltip]="badge.name"
-                    icon="military_tech"
-                  />
-                </a>
-              }
-            </div>
-          </section>
-        }
+          <app-horizontal-carousel #badgesCarousel [gap]="6" padding="6px 8px" minHeight="46px">
+            @for (badge of badges(); track badge.id) {
+              <a
+                class="app-badge-tile"
+                [href]="badge.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                [attr.aria-label]="badge.name"
+              >
+                <app-picture
+                  [src]="badge.picture"
+                  [width]="32"
+                  [height]="32"
+                  [padding]="2"
+                  fit="contain"
+                  [tooltip]="badge.name"
+                  icon="military_tech"
+                />
+              </a>
+            }
+          </app-horizontal-carousel>
+        </app-section-card>
       </div>
     </app-modal-window>
   `,
@@ -338,7 +320,6 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 })
 export class ParticipantProfileDialogComponent {
   private readonly badgeService = inject(BadgeService);
-  private readonly badgesTrack = viewChild<ElementRef<HTMLElement>>('badgesTrack');
 
   /** Participant data injected from the Material dialog trigger. */
   readonly participant = inject<Participant>(MAT_DIALOG_DATA);
@@ -347,52 +328,4 @@ export class ParticipantProfileDialogComponent {
   readonly badges = toSignal(this.badgeService.getUserBadges(this.participant.id), {
     initialValue: [],
   });
-
-  /** Whether the horizontal badge strip exceeds the available card width. */
-  protected readonly hasOverflow = signal(false);
-
-  /** Whether the badge carousel can scroll backward. */
-  protected readonly canScrollPrev = signal(false);
-
-  /** Whether the badge carousel can scroll forward. */
-  protected readonly canScrollNext = signal(false);
-
-  constructor() {
-    effect((onCleanup) => {
-      const track = this.badgesTrack()?.nativeElement;
-      if (!track) return;
-
-      this.updateCarouselState();
-
-      const observer = new ResizeObserver(() => this.updateCarouselState());
-      observer.observe(track);
-      onCleanup(() => observer.disconnect());
-    });
-  }
-
-  /**
-   * Scrolls the horizontal badge strip by approximately three quarters of its visible width.
-   *
-   * @param direction Scroll direction (`-1` for previous, `1` for next).
-   */
-  protected scrollBadges(direction: -1 | 1): void {
-    const track = this.badgesTrack()?.nativeElement;
-    if (!track) return;
-
-    const step = Math.max(track.clientWidth * 0.75, 120);
-    track.scrollBy({ left: direction * step, behavior: 'smooth' });
-  }
-
-  /**
-   * Synchronizes overflow and directional button states with the current scroll offset.
-   */
-  protected updateCarouselState(): void {
-    const track = this.badgesTrack()?.nativeElement;
-    if (!track) return;
-
-    const maxScroll = track.scrollWidth - track.clientWidth;
-    this.hasOverflow.set(maxScroll > 1);
-    this.canScrollPrev.set(track.scrollLeft > 1);
-    this.canScrollNext.set(track.scrollLeft < maxScroll - 1);
-  }
 }

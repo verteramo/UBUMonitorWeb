@@ -22,6 +22,7 @@ import {
 import { MetricsStore } from '@pages/dashboard/sidenav/metrics/metrics.store';
 import { WorkspaceLayoutComponent } from '@shared/components/workspace-layout.component';
 import { VisToolbarComponent } from './toolbar/vis-toolbar.component';
+import { VisToolbarStore } from './toolbar/vis-toolbar.store';
 import { EmptyVisComponent, VisDefinition, VisualizationRegistry } from './vis.config';
 import { VisualAnalysisStore } from './vis.store';
 
@@ -52,6 +53,7 @@ type VisualizationWithControls = {
   selector: 'app-visual-analysis',
   standalone: true,
   imports: [NgComponentOutlet, WorkspaceLayoutComponent, VisToolbarComponent],
+  providers: [VisToolbarStore],
   styles: `
     :host {
       display: flex;
@@ -69,6 +71,7 @@ type VisualizationWithControls = {
       <app-vis-toolbar
         workspaceToolbar
         [(selectedVisualization)]="selectedVisualizationId"
+        [courseId]="visualAnalysisStore.courseId()"
         [category]="metricsStore.category()"
         [timeGrouping]="visualAnalysisStore.timeGrouping()"
         [startDate]="visualAnalysisStore.startDate()"

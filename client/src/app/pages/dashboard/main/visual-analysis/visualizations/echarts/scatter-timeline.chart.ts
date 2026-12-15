@@ -13,6 +13,8 @@ import {
   input,
   model,
 } from '@angular/core';
+import { formatTimestampMs } from '@shared/utils/date.util';
+import { TabularExportData, expandDetailedTimestampColumns } from '@shared/utils/export.util';
 import * as echarts from 'echarts';
 import { ScatterDataset } from '../../queries/series.query';
 import { ChartCanvasComponent } from '../chart-canvas/chart-canvas.component';
@@ -46,7 +48,14 @@ import { ChartCanvasTooltipRenderer } from '../chart-canvas/chart-canvas.tooltip
       min-height: 0;
     }
   `,
-  template: ` <app-chart-canvas [option]="chartOption()" [(displayOptions)]="displayOptions" /> `,
+  template: `
+    <app-chart-canvas
+      [option]="chartOption()"
+      [(displayOptions)]="displayOptions"
+      [exportData]="exportData()"
+      [detailedExportData]="detailedExportData()"
+    />
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ScatterTimelineChartComponent {
@@ -64,6 +73,48 @@ export class ScatterTimelineChartComponent {
 
   /** Shared chart visual display options. */
   readonly displayOptions = model<ChartDisplayOptions>({ ...DEFAULT_CHART_DISPLAY_OPTIONS });
+
+  /** Chronologically sorted scatter access events for structured CSV/JSON export. */
+  protected readonly exportData = computed<TabularExportData>(() => {
+    const events = this.flattenedEvents();
+    return {
+      headers: [$localize`Participant`, $localize`Element`, $localize`Time`],
+      keys: ['participant', 'element', 'timestamp'],
+      rows: events.map((ev) => [
+        ev.userName,
+        ev.metricName,
+        formatTimestampMs(ev.timestampMs, this.locale, 'datetime'),
+      ]),
+    };
+  });
+
+  /** Temporally expanded scatter access events (`Year`, `Month`, `Day`, `Hour`, `Minute`, `Second`). */
+  protected readonly detailedExportData = computed<TabularExportData>(() => {
+    const events = this.flattenedEvents();
+    const baseData: TabularExportData = {
+      headers: [$localize`Participant`, $localize`Element`, $localize`Time`],
+      keys: ['participant', 'element', 'timestamp'],
+      rows: events.map((ev) => [ev.userName, ev.metricName, ev.timestampMs]),
+    };
+    return expandDetailedTimestampColumns(baseData, 2, (tsMs) =>
+      formatTimestampMs(tsMs, this.locale, 'datetime'),
+    );
+  });
+
+  private readonly flattenedEvents = computed(() => {
+    const all: { userName: string; metricName: string; timestampMs: number }[] = [];
+    for (const entry of this.dataset().series) {
+      for (const pt of entry.points) {
+        all.push({
+          userName: pt.userName,
+          metricName: pt.metricName,
+          timestampMs: pt.timestampMs,
+        });
+      }
+    }
+    all.sort((a, b) => a.timestampMs - b.timestampMs);
+    return all;
+  });
 
   /** Reactive ECharts option for the timeline scatter chart. */
   protected readonly chartOption = computed<echarts.EChartsOption>(() => {

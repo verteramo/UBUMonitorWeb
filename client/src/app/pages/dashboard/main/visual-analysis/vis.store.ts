@@ -146,6 +146,9 @@ export const VisualAnalysisStore = signalStore(
     const logRecords = datasetStore.logRecords;
     const category = metricsStore.category;
 
+    /** Active Moodle course identifier, or `null` when no course is loaded. */
+    const courseId = computed<number | null>(() => sessionStore.course()?.id ?? null);
+
     /** Effective selected participant identifiers accounting for sidebar intersection scope. */
     const effectiveParticipantIds = computed(() => participantsStore.effectiveIdsSet());
 
@@ -370,6 +373,7 @@ export const VisualAnalysisStore = signalStore(
     }));
 
     return {
+      courseId,
       effectiveParticipantIds,
       filteredParticipantIds,
       comparisonCohorts,

@@ -19,6 +19,41 @@ import { SessionStore } from '@core/stores/session.store';
 import { Observable, distinctUntilChanged, filter } from 'rxjs';
 
 /**
+ * File format descriptor used by native platform save/open dialogs.
+ */
+export type PlatformFileFilter = {
+  /** Human-readable format label displayed in the native file picker (e.g. `'CSV'`, `'PNG'`). */
+  readonly label: string;
+  /** File extension without leading dot (e.g. `'csv'`, `'json'`, `'png'`, `'jpg'`, `'webp'`). */
+  readonly extension: string;
+  /** Associated MIME type (e.g. `'text/csv'`, `'application/json'`, `'image/png'`). */
+  readonly mimeType: `${string}/${string}`;
+};
+
+/**
+ * Options passed to {@link PlatformService.saveFile}.
+ */
+export type PlatformSaveFileOptions = {
+  /** Base filename without extension (e.g. `'72_20261214171700_TABLE_LOG'`). */
+  readonly suggestedName: string;
+  /** Ordered list of selectable file formats; the first entry acts as the default fallback. */
+  readonly filters: readonly [PlatformFileFilter, ...PlatformFileFilter[]];
+  /**
+   * Lazy payload factory invoked once the user confirms the target file format/extension
+   * in the native save dialog.
+   */
+  readonly createContent: (selectedExtension: string) => Promise<Blob | string> | Blob | string;
+};
+
+/**
+ * Options passed to {@link PlatformService.openTextFile}.
+ */
+export type PlatformOpenFileOptions = {
+  /** Allowed file format filters for the open dialog. */
+  readonly filters?: readonly PlatformFileFilter[];
+};
+
+/**
  * Platform runtime abstraction decoupling application domain logic from the
  * underlying host environment (PWA browser vs. Tauri desktop shell).
  */
@@ -106,6 +141,32 @@ export abstract class PlatformService {
   abstract openExternalUrl(url: string): Promise<void>;
 
   /**
+   * Prompts the user to save a file with selectable format filters and writes the generated
+   * payload to the chosen destination. Silently resolves if the user cancels the dialog.
+   *
+   * @param options Save dialog configuration and lazy payload generator.
+   */
+  abstract saveFile(options: PlatformSaveFileOptions): Promise<void>;
+
+  /**
+   * Prompts the user to select a single local file and reads its UTF-8 text contents.
+   * Returns `null` if the user cancels the dialog.
+   *
+   * @param options Optional file format filters.
+   * @returns File UTF-8 text contents, or `null` if cancelled.
+   */
+  abstract openTextFile(options?: PlatformOpenFileOptions): Promise<string | null>;
+
+  /**
+   * Copies an image {@link Blob} to the system clipboard.
+   *
+   * @param blob Image payload to copy (defaults to `image/png`).
+   */
+  async copyImageToClipboard(blob: Blob): Promise<void> {
+    await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
+  }
+
+  /**
    * Emits raw deep-link callback URIs captured by the active platform mechanism.
    *
    * @returns Observable stream of raw callback URIs.
@@ -123,4 +184,20 @@ export abstract class PlatformService {
       distinctUntilChanged(),
     );
   }
+}
+
+/**
+ * Extracts the lowercase file extension (without dot) from a filename or path,
+ * falling back to {@link fallbackExtension} when none is present.
+ *
+ * @param filename Target filename or path.
+ * @param fallbackExtension Default extension without dot.
+ * @returns Normalized lowercase file extension.
+ */
+export function resolveFileExtension(filename: string, fallbackExtension: string): string {
+  const dotIndex = filename.lastIndexOf('.');
+  if (dotIndex <= 0 || dotIndex === filename.length - 1) {
+    return fallbackExtension.toLowerCase();
+  }
+  return filename.slice(dotIndex + 1).toLowerCase();
 }

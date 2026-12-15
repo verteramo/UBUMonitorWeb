@@ -1,5 +1,5 @@
 package.name = 'ubumonitorweb'
-package.version = '0.0.5'
+package.version = '0.0.6'
 package.description = 'UBUMonitorWeb desktop client for Moodle log and course analytics'
 package.authors = ['Marcelo Verteramo Pérsico']
 package.license = 'MIT'
@@ -24,5 +24,6 @@ dependencies.tauri-plugin-shell = '2'
 dependencies.tauri-plugin-deep-link = '2'
 dependencies.tauri-plugin-dialog = '2'
 dependencies.tauri-plugin-process = '2'
+dependencies.tauri-plugin-fs = '2.7.1'
 target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies.tauri-plugin-single-instance.version = '2'
 target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies.tauri-plugin-single-instance.features = ['deep-link']

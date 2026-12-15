@@ -17,20 +17,17 @@ import { SessionStore } from '@core/stores/session.store';
 import { environment as env } from '@env/environment';
 import { invoke } from '@tauri-apps/api/core';
 import { UnlistenFn, listen } from '@tauri-apps/api/event';
-import { message } from '@tauri-apps/plugin-dialog';
+import { message, open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
+import { readTextFile, writeFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { exit } from '@tauri-apps/plugin-process';
 import { open } from '@tauri-apps/plugin-shell';
+import { EMPTY, Observable, catchError, filter, from, merge, switchMap, throwError } from 'rxjs';
 import {
-  EMPTY,
-  Observable,
-  catchError,
-  filter,
-  from,
-  merge,
-  switchMap,
-  throwError,
-} from 'rxjs';
-import { PlatformService } from './platform.service';
+  PlatformOpenFileOptions,
+  PlatformSaveFileOptions,
+  PlatformService,
+  resolveFileExtension,
+} from './platform.service';
 
 /**
  * Tauri IPC event channel name delivering incoming OS deep-link callback URLs.
@@ -56,7 +53,8 @@ const ERR_SIDECAR_UNREACHABLE = $localize`The internal backend service stopped r
  * Tauri desktop runtime implementation.
  *
  * Encapsulates native IPC commands, backend sidecar port discovery, HTTP origin rewriting,
- * sidecar crash handling, external browser delegation, and OS deep-link event handling.
+ * sidecar crash handling, external browser delegation, native file dialogs/filesystem plugins,
+ * and OS deep-link event handling.
  */
 export class TauriPlatformService extends PlatformService {
   /**
@@ -138,6 +136,61 @@ export class TauriPlatformService extends PlatformService {
    */
   async openExternalUrl(url: string): Promise<void> {
     await open(url);
+  }
+
+  /**
+   * Opens a native OS save dialog with selectable format filters and writes the resulting
+   * payload to disk via `@tauri-apps/plugin-fs`.
+   *
+   * @param options Save dialog options and lazy content factory.
+   */
+  async saveFile(options: PlatformSaveFileOptions): Promise<void> {
+    const defaultFilter = options.filters[0];
+    const targetPath = await saveDialog({
+      defaultPath: `${options.suggestedName}.${defaultFilter.extension}`,
+      filters: options.filters.map((f) => ({
+        name: f.label,
+        extensions: [f.extension],
+      })),
+    });
+
+    if (!targetPath) return;
+
+    const selectedExt = resolveFileExtension(targetPath, defaultFilter.extension);
+    const payload = await options.createContent(selectedExt);
+
+    if (payload instanceof Blob) {
+      await writeFile(targetPath, new Uint8Array(await payload.arrayBuffer()));
+    } else {
+      await writeTextFile(targetPath, payload);
+    }
+  }
+
+  /**
+   * Opens a native OS file picker and reads the selected file's UTF-8 text contents via
+   * `@tauri-apps/plugin-fs`.
+   *
+   * @param options Optional format filters.
+   * @returns File UTF-8 text contents, or `null` if cancelled.
+   */
+  async openTextFile(options?: PlatformOpenFileOptions): Promise<string | null> {
+    const selected = await openDialog({
+      multiple: false,
+      ...(options?.filters?.length
+        ? {
+            filters: options.filters.map((f) => ({
+              name: f.label,
+              extensions: [f.extension],
+            })),
+          }
+        : {}),
+    });
+
+    if (typeof selected !== 'string' || !selected) {
+      return null;
+    }
+
+    return readTextFile(selected);
   }
 
   /**
