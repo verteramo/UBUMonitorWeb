@@ -75,6 +75,11 @@ class NativeProxyHintsRegistrar : RuntimeHintsRegistrar {
         MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS,
       )
 
+      it.registerType(
+        TypeReference.of("org.hibernate.dialect.H2Dialect"),
+        MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS,
+      )
+
       /*
        * Register Caffeine dynamically generated cache and node implementations with their static FACTORY field.
        */
