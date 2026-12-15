@@ -1,4 +1,4 @@
-<img alt="UBUMonitorWeb" height="128" src="app/public/logo.png" />
+<img alt="UBUMonitorWeb" height="128" src="client/public/assets/img/logo.png" />
 
 ## Web application for learning analytics on Moodle logs
 

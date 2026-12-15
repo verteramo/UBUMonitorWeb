@@ -36,7 +36,7 @@ jobs:
         env:
           NATIVE_IMAGE_OPTIONS: ${{ inputs.native-image-options }}
         run: |
-          ./gradlew buildApp --no-configuration-cache
+          ./gradlew npm_run_build buildApp --no-configuration-cache
 
       - name: Package ${{ inputs.os }} artifact
         env:
@@ -44,10 +44,13 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob extglob
-          dir="${{ steps.setup.outputs.tauri-dir }}/target/release"
+          dir="tauri/target/release"
           main_bin='${{ steps.setup.outputs.name }}'
-          sidecar_bin='${{ steps.setup.outputs.sidecar-name }}'
-          files=("$dir"/@("$main_bin"|"$sidecar_bin")?(.exe))
+          files=("$dir"/@("$main_bin"|service)?(.exe))
+          if [ ${#files[@]} -lt 2 ]; then
+            echo "Error: missing expected binaries in $dir (found: ${files[*]})" >&2
+            exit 1
+          fi
           tar -czf "$PACKAGE" -C "$dir" "${files[@]#"$dir"/}"
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
 

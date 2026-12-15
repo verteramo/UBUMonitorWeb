@@ -15,21 +15,9 @@ outputs:
   name:
     description: Project package name from project.json
     value: ${{ steps.metadata.outputs.name }}
-  sidecar-name:
-    description: Project sidecar name derived from project.json
-    value: ${{ steps.metadata.outputs.sidecar-name }}
   version:
     description: Resolved release tag version or fallback version from project.json
     value: ${{ steps.tag-version.outputs.value || steps.metadata.outputs.version }}
-  client-dir:
-    description: Client directory from project.json
-    value: ${{ steps.metadata.outputs.client-dir }}
-  service-dir:
-    description: Service directory from project.json
-    value: ${{ steps.metadata.outputs.service-dir }}
-  tauri-dir:
-    description: Tauri directory from project.json
-    value: ${{ steps.metadata.outputs.tauri-dir }}
 
 runs:
   using: composite
@@ -40,11 +28,7 @@ runs:
       run: |
         {
           echo "name=$(jq -r '.name' project.json)"
-          echo "sidecar-name=$(jq -r '"\(.name)-\(.serviceDir)"' project.json)"
           echo "version=$(jq -r '.version' project.json)"
-          echo "client-dir=$(jq -r '.clientDir' project.json)"
-          echo "service-dir=$(jq -r '.serviceDir' project.json)"
-          echo "tauri-dir=$(jq -r '.tauriDir' project.json)"
         } >> "$GITHUB_OUTPUT"
 
     - name: Tag version
@@ -71,9 +55,9 @@ runs:
       if: ${{ inputs.install-node == 'true' }}
       uses: actions/setup-node@v7
       with:
-        node-version-file: ${{ steps.metadata.outputs.client-dir }}/package.json
+        node-version-file: client/package.json
         cache: npm
-        cache-dependency-path: ${{ steps.metadata.outputs.client-dir }}/package-lock.json
+        cache-dependency-path: client/package-lock.json
 
     - name: Set up Rust
       if: ${{ inputs.install-tauri == 'true' }}
@@ -96,6 +80,7 @@ runs:
           curl \
           wget \
           file \
+          xdg-utils \
           libxdo-dev \
           libssl-dev \
           libayatana-appindicator3-dev \

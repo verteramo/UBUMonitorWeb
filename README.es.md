@@ -1,4 +1,4 @@
-<img alt="UBUMonitorWeb" height="128" src="app/public/logo.png" />
+<img alt="UBUMonitorWeb" height="128" src="client/public/assets/img/logo.png" />
 
 ## Aplicación web para analítica del aprendizaje sobre registros de Moodle
 
