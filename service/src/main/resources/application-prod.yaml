@@ -7,22 +7,18 @@
 ################################################################################
 # Serialization (Jackson)
 ################################################################################
-
 spring:
   # Coerce null values to zero for primitive numeric fields in Moodle payloads
   jackson:
     deserialization:
       fail-on-null-for-primitives: false
-
 ################################################################################
 # Disabled endpoints (Monitoring, SpringDoc API Documentation)
 ################################################################################
-
 management:
   endpoints:
     access:
       default: none
-
 springdoc:
   api-docs:
     enabled: false

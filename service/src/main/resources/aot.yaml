@@ -1,0 +1,70 @@
+#
+# This file is part of UBUMonitorWeb.
+#
+# @author Marcelo Verteramo Pérsico
+#
+
+################################################################################
+# Classpath Resources
+################################################################################
+resources:
+  - project.json
+  - log-templates.yaml
+################################################################################
+# JDK Dynamic Proxies
+################################################################################
+# Each entry is a group of interfaces forming a single composite JDK dynamic proxy
+proxied-interfaces:
+  - - jakarta.servlet.http.HttpServletRequest
+  - - org.springframework.security.authentication.AuthenticationManager
+    - org.springframework.context.MessageSourceAware
+    - org.springframework.beans.factory.InitializingBean
+    - org.springframework.aop.SpringProxy
+    - org.springframework.aop.framework.Advised
+    - org.springframework.core.DecoratingProxy
+################################################################################
+# Reflection Types
+################################################################################
+reflection-types:
+  kotlin.collections.EmptyMap:
+    members:
+      - INVOKE_DECLARED_CONSTRUCTORS
+      - INVOKE_PUBLIC_CONSTRUCTORS
+  kotlin.collections.EmptyList:
+    members:
+      - INVOKE_DECLARED_CONSTRUCTORS
+      - INVOKE_PUBLIC_CONSTRUCTORS
+  # Springdoc CGLIB proxy:
+  # https://github.com/springdoc/springdoc-openapi/issues/3155
+  # https://github.com/springdoc/springdoc-openapi/issues/3205
+  org.springdoc.core.providers.SpringWebProvider$$SpringCGLIB$$0:
+    fields:
+      - CGLIB$FACTORY_DATA
+      - CGLIB$CALLBACK_FILTER
+    members:
+      - INVOKE_DECLARED_METHODS
+################################################################################
+# Reflection Packages
+################################################################################
+# Package-level reflection rules (useful for libraries that dynamically generate classes, such as Caffeine)
+reflection-packages:
+  com.github.benmanes.caffeine.cache:
+    filter:
+      fields:
+        - FACTORY
+    fields:
+      - FACTORY
+    members:
+      - INVOKE_DECLARED_CONSTRUCTORS
+      - INVOKE_PUBLIC_CONSTRUCTORS
+################################################################################
+# Binding Packages
+################################################################################
+# Full binding reflection metadata (Jackson/YAML/CSV DTOs, domain models, and payloads)
+binding-packages:
+  - es.ubu.lsi.ubumonitorweb.core.security
+  - es.ubu.lsi.ubumonitorweb.core.client
+  - es.ubu.lsi.ubumonitorweb.moodle.dto
+  - es.ubu.lsi.ubumonitorweb.domain
+  - es.ubu.lsi.ubumonitorweb.feature.report
+  - es.ubu.lsi.ubumonitorweb.persistence
