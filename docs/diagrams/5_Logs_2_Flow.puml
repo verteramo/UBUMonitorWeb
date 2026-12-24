@@ -1,0 +1,30 @@
+@startuml 5_Logs_2_Flow
+
+!include style.iuml
+
+start
+:Petición GET /course/{id}/logs;
+:LogRecordClient obtiene el CSV de Moodle;
+:LogRecordService elimina el BOM UTF-8\ny deserializa de forma perezosa en MoodleLogRecord;
+:LogTemplateRegistry carga y compila\nlas plantillas internas y externas;
+
+while (¿Más filas en MoodleLogRecord?) is (Sí)
+  :Normalizar descripción (reemplazos);
+  :Evaluar plantillas en LogRecordMapper;
+  if (¿Es MappingResult Mapped?) then (Sí)
+    :Convertir atributos\nBoolean > Int > Double > String;
+    :Construir Mapped(attributes);
+  else (No)
+    :Construir Unmapped (description, templates);
+    :Incrementar contador en\nestadísticas de no mapeados;
+  endif
+endwhile (No)
+
+:Verificar orden cronológico descendente\n(ordenar solo si está desordenado);
+if (¿Hay eventos Unmapped?) then (Sí)
+  :Emitir informe WARN agrupado por frecuencia;
+endif
+:Devolver colección de LogRecord;
+stop
+
+@enduml

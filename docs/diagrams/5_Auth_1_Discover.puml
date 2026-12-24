@@ -1,0 +1,39 @@
+'
+' This file is part of UBUMonitorWeb.
+'
+' @author Marcelo Verteramo Pérsico
+'
+
+@startuml 5_Auth_1_Discover
+
+!include style.iuml
+
+actor User
+participant Frontend
+participant "Backend\nSiteService" as SiteService
+database PassportCache
+participant Moodle
+
+User -> Frontend : Enter site URL
+Frontend -> SiteService : Discover site configuration\n(GET /service/auth/discover)
+SiteService -> Moodle : Request public config\n(tool_mobile_get_public_config)
+
+alt Success
+  Moodle --> SiteService : Site public configuration
+  SiteService -> SiteService : Determine site status\n(disabled, maintenance, credentials, SSO, or all)
+
+  opt Site supports SSO and has a launch URL
+    SiteService -> SiteService : Generate SSO passport
+    SiteService -> PassportCache : Store passport by signature
+    SiteService -> SiteService : Build SSO login URL with passport
+  end
+
+  SiteService --> Frontend : Site details (status, login URL, etc.)
+  Frontend --> User : Show login options
+else Error
+  Moodle --> SiteService : Error or invalid response
+  SiteService --> Frontend : 404 Not Found
+  Frontend --> User : Show invalid site error
+end
+
+@enduml

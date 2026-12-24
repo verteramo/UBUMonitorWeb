@@ -1,0 +1,57 @@
+'
+' This file is part of UBUMonitorWeb.
+'
+' @author Marcelo Verteramo Pérsico
+'
+
+@startuml 5_Auth_3_Session
+
+!include style.iuml
+
+participant "Backend\nAuthService" as AuthService
+participant "Backend\nUserService" as UserService
+participant "Backend\nCookieService" as CookieService
+database UserRepository
+participant Moodle
+
+AuthService -> Moodle : Request site info\n(core_webservice_get_site_info)
+Moodle --> AuthService : Site info
+
+AuthService -> Moodle : Request user profile\n(core_user_get_users_by_field)
+Moodle --> AuthService : User profile (email, timezone)
+
+AuthService -> AuthService : Compute UID (SHA-256 of email\nor fallback siteUrl + userId)
+
+AuthService -> UserService : Retrieve encrypted vault
+UserService -> UserRepository : Find user record by UID
+UserRepository --> UserService : User entity (optional vault)
+
+alt Vault exists and decrypts
+  UserService -> UserService : Decrypt vault with SHA-256(token)
+  UserService --> AuthService : Decrypted vault (cookie, privateToken)
+else Missing vault or decryption failure
+  UserService --> AuthService : No vault available
+end
+
+alt Valid cached session (reused)
+  AuthService -> CookieService : Inject cached MoodleSession
+  AuthService -> Moodle : GET /user/edit.php
+  Moodle --> AuthService : Profile HTML (active session)
+else Missing cookie, expired, or decryption failure
+  AuthService -> CookieService : Clear cookie store
+  AuthService -> Moodle : Request autologin key\n(tool_mobile_get_autologin_key)
+  Moodle --> AuthService : Autologin URL + key
+  AuthService -> Moodle : GET autologin URL
+  Moodle --> AuthService : Sets new MoodleSession
+  AuthService -> Moodle : GET /user/edit.php
+  Moodle --> AuthService : Profile HTML (active session)
+end
+
+AuthService -> AuthService : Extract sesskey and site timezone
+AuthService -> CookieService : Get active MoodleSession
+AuthService -> UserService : Encrypt and save vault
+UserService -> UserRepository : Persist user entity
+
+AuthService -> AuthService : Return authenticated User and Keyring
+
+@enduml

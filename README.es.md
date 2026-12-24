@@ -2,11 +2,12 @@
 
 ## Aplicación web para analítica del aprendizaje sobre registros de Moodle
 
-[English](README.md) | **Español**
+[EN](README.md) | **ES**
 
 [![GitHub release](https://img.shields.io/github/v/release/verteramo/UBUMonitorWeb.svg)](https://github.com/verteramo/UBUMonitorWeb/releases/)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=verteramo_UBUMonitorWeb&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=verteramo_UBUMonitorWeb)
 [![Lines of code](https://sonarcloud.io/api/project_badges/measure?project=verteramo_UBUMonitorWeb&metric=ncloc)](https://sonarcloud.io/summary/new_code?id=verteramo_UBUMonitorWeb)
+[![License: MIT](https://img.shields.io/github/license/verteramo/UBUMonitorWeb)](https://github.com/verteramo/UBUMonitorWeb/blob/main/LICENSE)
 
 ## UBUGrades/UBUMonitor
 La versión de escritorio de UBUMonitor (inicialmente UBUGrades) ha contado con los siguientes colaboradores desde noviembre de 2017 hasta la actualidad:

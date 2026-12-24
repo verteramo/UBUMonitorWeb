@@ -1,0 +1,38 @@
+'
+' This file is part of UBUMonitorWeb.
+'
+' @author Marcelo Verteramo Pérsico
+'
+
+@startuml 5_Auth_2_Authentication
+
+!include style.iuml
+
+actor User
+participant Frontend
+participant "Backend\nAuthService" as AuthService
+database PassportCache
+participant Moodle
+
+alt Credentials
+  User -> Frontend : Enter site URL, username and password
+  Frontend -> AuthService : Submit credentials\n(POST /service/auth/login)
+  AuthService -> Moodle : Request authentication token\n(POST /login/token.php)
+  Moodle --> AuthService : Moodle tokens (token, privateToken)
+else Single Sign-On
+  User -> Moodle : Complete login via SSO URL
+  Moodle --> Frontend : Deep link callback\n(Base64 payload with signature & tokens)
+  Frontend -> AuthService : Forward SSO payload\n(POST /service/auth/login-sso)
+  AuthService -> AuthService : Decode and unpack payload
+  AuthService -> PassportCache : Look up and consume passport by signature
+  alt Passport found
+    PassportCache --> AuthService : Valid passport (removed atomically)
+  else Passport not found
+    PassportCache --> AuthService : Not found
+    AuthService --> Frontend : 400 Bad Request (unrecognized passport)
+  end
+end
+
+AuthService -> AuthService : Proceed to establish session
+
+@enduml

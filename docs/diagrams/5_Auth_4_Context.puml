@@ -1,0 +1,36 @@
+'
+' This file is part of UBUMonitorWeb.
+'
+' @author Marcelo Verteramo Pérsico
+'
+
+@startuml 5_Auth_4_Context
+
+!include style.iuml
+
+participant "Frontend" as Frontend
+participant "Backend\nAuthController" as AuthController
+participant "Backend\nAuthService" as AuthService
+participant "Backend\nSecurityContextService" as SecurityContextService
+participant "Spring Security\n(Holder / Repository / Logout)" as SpringSecurity
+participant "Backend\nCookieService" as CookieService
+
+== Establish context ==
+
+AuthService --> AuthController : Authenticated User and Keyring
+AuthController -> SecurityContextService : Save security context
+SecurityContextService -> SecurityContextService : Build Authentication\n(principal: User, credentials: Keyring)
+SecurityContextService -> SpringSecurity : Set in SecurityContextHolder
+SecurityContextService -> SpringSecurity : Persist in HTTP session\n(SecurityContextRepository)
+AuthController --> Frontend : 200 OK (User)
+
+== Sign out ==
+
+Frontend -> AuthController : Logout request
+AuthController -> SecurityContextService : Invalidate session
+SecurityContextService -> SpringSecurity : Clear security context and session\n(SecurityContextLogoutHandler)
+AuthController -> AuthService : Perform logout
+AuthService -> CookieService : Clear cookie store\n(without revoking remote Moodle session)
+AuthController --> Frontend : 200 OK
+
+@enduml

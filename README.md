@@ -2,7 +2,7 @@
 
 ## Web application for learning analytics on Moodle logs
 
-**English** | [Español](README.es.md)
+**EN** | [ES](README.es.md)
 
 [![GitHub release](https://img.shields.io/github/v/release/verteramo/UBUMonitorWeb.svg)](https://github.com/verteramo/UBUMonitorWeb/releases/)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=verteramo_UBUMonitorWeb&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=verteramo_UBUMonitorWeb)

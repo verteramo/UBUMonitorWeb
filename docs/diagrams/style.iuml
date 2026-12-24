@@ -1,0 +1,178 @@
+'
+' This file is part of UBUMonitorWeb.
+'
+' @author Marcelo Verteramo Pérsico
+'
+
+hide footbox
+hide stereotype
+skinparam dpi 300
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign left
+
+<style>
+root {
+  BackgroundColor transparent
+  FontName SansSerif
+  FontSize 18
+  Shadowing 0
+  RoundCorner 5
+  LineColor #475569
+  FontColor #0F172A
+}
+
+arrow {
+  LineColor #1E293B
+  LineThickness 1.4
+  FontSize 17
+  FontColor #0F172A
+}
+
+note {
+  BackgroundColor #FCF3CF
+  LineColor #CA8A04
+  FontSize 16
+  Padding 5
+}
+
+component, database, folder, cloud, usecase, activity {
+  BackgroundColor #FFFFFF
+  LineColor #334155
+  LineThickness 1.3
+  Padding 5
+}
+
+actor {
+  BackgroundColor #F1F5F9
+  LineColor #0F172A
+  LineThickness 1.8
+  FontSize 18
+}
+
+participant {
+  BackgroundColor #F8FAFC
+  LineColor #475569
+  LineThickness 1.3
+  FontSize 19
+  FontStyle bold
+  Padding 5
+  Margin 2
+}
+
+rectangle {
+  BackgroundColor #F8FAFC
+  LineColor #94A3B8
+}
+
+.Client {
+  BackgroundColor #E0F2FE
+  LineColor #0284C7
+}
+.Presentation {
+  BackgroundColor #FFBCB8
+  LineColor #E11D48
+}
+.Business {
+  BackgroundColor #D5F5E3
+  LineColor #16A34A
+}
+.Data {
+  BackgroundColor #FCF3CF
+  LineColor #CA8A04
+}
+.Moodle {
+  BackgroundColor #FDEBD0
+  LineColor #EA580C
+}
+.External {
+  BackgroundColor #F5EEF8
+  LineColor #9333EA
+}
+
+componentDiagram {
+  rectangle {
+    BackgroundColor transparent
+    LineColor #CBD5E1
+    LineThickness 3.5
+    LineStyle 8-5
+  }
+}
+
+activityDiagram {
+  activity {
+    FontSize 17
+    Padding 6
+  }
+  start, stop, end {
+    BackgroundColor #0F172A
+    LineColor #0F172A
+  }
+  diamond {
+    BackgroundColor #F8FAFC
+    LineColor #475569
+    LineThickness 1.3
+    FontSize 16
+  }
+  partition {
+    BackgroundColor #F8FAFC
+    LineColor #94A3B8
+    LineThickness 1.2
+  }
+  swimlane {
+    BorderColor #94A3B8
+    BackgroundColor #F8FAFC
+    FontColor #0F172A
+    FontSize 17
+  }
+}
+
+sequenceDiagram {
+  database {
+    BackgroundColor #F8FAFC
+    LineColor #475569
+    FontSize 19
+    FontStyle bold
+    Padding 5
+  }
+  lifeLine {
+    LineColor #475569
+    LineThickness 1.3
+    BackgroundColor #FFFFFF
+  }
+  arrow {
+    LineThickness 1.4
+    FontSize 17
+    FontColor #0F172A
+    Margin 2
+  }
+  separator {
+    BackgroundColor #E2E8F0
+    LineColor #64748B
+    LineThickness 1.5
+    FontColor #0F172A
+    FontSize 17
+    FontStyle bold
+    Padding 3
+  }
+  group {
+    BackgroundColor #F8FAFC
+    LineColor #475569
+    FontSize 17
+  }
+  groupHeader {
+    FontColor #0F172A
+    FontSize 17
+    FontStyle bold
+  }
+  box {
+    Padding 3
+  }
+}
+
+usecaseDiagram {
+  usecase {
+    FontSize 17
+    Padding 6
+  }
+}
+</style>

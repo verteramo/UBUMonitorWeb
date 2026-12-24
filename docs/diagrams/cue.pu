@@ -1,26 +1,26 @@
-@startuml UseCases
-title Casos de uso esenciales
+@startuml EssentialUseCases
+!include style.iuml
+title Essential use cases
 left to right direction
-skinparam packageStyle rectangle
 
-actor "Docente" as User
+actor "Teacher" as User
 actor "Moodle" as Moodle
 
 rectangle "UBUMonitorWeb" {
-  usecase "CUE-1 Autenticarse en el sistema" as CUE1
-  usecase "CUE-2 Extraer datos del curso" as CUE2
-  usecase "CUE-3 Analizar visualmente" as CUE3
-  usecase "CUE-4 Gestionar persistencia" as CUE4
-  usecase "CUE-5 Gestionar preferencias" as CUE5
+  usecase "EUC-1 Authenticate in the system" as EUC1
+  usecase "EUC-2 Extract course data" as EUC2
+  usecase "EUC-3 Analyze visually" as EUC3
+  usecase "EUC-4 Manage persistence" as EUC4
+  usecase "EUC-5 Manage preferences" as EUC5
 }
 
-User --> CUE1
-User --> CUE2
-User --> CUE3
-User --> CUE4
-User --> CUE5
+User --> EUC1
+User --> EUC2
+User --> EUC3
+User --> EUC4
+User --> EUC5
 
-CUE1 --> Moodle : Consulta modelo\nValida identidad\n(Credenciales o SSO)
-CUE2 --> Moodle : Descarga datos\nAPI/Web scraping
+EUC1 --> Moodle : Query model\nValidate identity\n(Credentials or SSO)
+EUC2 --> Moodle : Download data\nAPI/Web scraping
 
 @enduml

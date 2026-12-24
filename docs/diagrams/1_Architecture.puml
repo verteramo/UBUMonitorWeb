@@ -1,0 +1,63 @@
+@startuml 1_Architecture
+!include style.iuml
+
+hide stereotype
+skinparam linetype polyline
+
+package "Client Layer" as ClientLayer <<Client>> {
+  actor "User" as User
+  component "<b>WebView\nBrowser\nTauri/Electron" as WebView
+
+  WebView <-right-> User: Interaction
+}
+
+rectangle "Application" as ApplicationLayer {
+
+  package "Presentation Layer: Angular" as PresentationLayer <<Presentation>> {
+    component "<b>Components\nUI Views" as PresentationViews
+    component "<b>Stores\nLogic & State" as PresentationLogic
+    component "<b>Services\nHTTP Clients" as PresentationClients
+
+    PresentationViews <-right-> PresentationLogic
+    PresentationLogic <-right-> PresentationClients
+  }
+
+  package "Business Layer: Spring Boot" as BusinessLayer <<Business>> {
+    component "<b>Controllers\nEndpoints" as BusinessControllers
+    component "<b>Services\nLogic" as BusinessServices
+    component "<b>Repositories" as BusinessRepositories
+    component "<b>REST Clients" as BusinessClients
+    component "<b>Scrapers" as BusinessScrapers
+
+    BusinessServices <-right-> BusinessControllers
+    BusinessServices <-down-> BusinessRepositories
+    BusinessServices <-down-> BusinessClients
+    BusinessServices <-down-> BusinessScrapers
+
+    BusinessRepositories -[hidden]right-> BusinessClients
+    BusinessClients -[hidden]right-> BusinessScrapers
+  }
+
+  package "Data Layer: Persistence" as DataLayer <<Data>> {
+    database "<b>H2 Database" as Database
+    folder "<b>File System" as FileSystem
+  }
+}
+
+package "External Services" as ExternalServicesLayer <<External>> {
+  cloud "Moodle" as Moodle <<Moodle>> {
+    component "<b>Frontend" as MoodleFE
+    component "<b>WebService" as MoodleWS
+
+    MoodleFE -[hidden]down-> MoodleWS
+  }
+}
+
+WebView <.down.> PresentationViews
+PresentationClients <.down.> BusinessControllers : JSON
+BusinessRepositories <.down.> FileSystem : IO
+BusinessRepositories <.down.> Database : JDBC
+BusinessClients <.right.> MoodleWS : JSON/XML\nPNG/JPG
+BusinessScrapers <.right.> MoodleFE : HTML/CSV
+
+@enduml

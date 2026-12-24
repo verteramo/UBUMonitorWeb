@@ -1,0 +1,53 @@
+@startuml 5_Logs_1_Components
+!include style.iuml
+
+hide stereotype
+skinparam linetype polyline
+
+package "Client Layer" as ClientLayer <<Client>> {
+  actor "User" as User
+  component "<b>WebView\nBrowser\nTauri/Electron" as WebView
+
+  WebView <-right-> User: Interaction
+}
+
+package "Business Layer" as Backend <<Business>> {
+  component "<b>CourseController" as Controller
+  package "core.logs" as LogsPackage {
+    component "<b>LogRecordService" as Service
+    component "<b>LogRecordClient" as Client
+    component "<b>LogRecordMapper" as Mapper
+    component "<b>LogTemplateRegistry" as Registry
+    component "<b>LogRecordProperties" as Props
+
+    Registry <.down. Props : internalTemplateResources\ntemplateFiles
+    Mapper <.right. Props : replacements\nbooleanPrefixes
+  }
+}
+
+package "Resources" as Resources <<Data>> {
+  file "<b>log-templates.yaml" as APIResources
+}
+
+package "External files" as Files <<Data>> {
+  file "<b>log-templates.yaml" as UserResources
+}
+
+package "External Services" as ExternalLayer <<External>> {
+  cloud "Moodle" as Moodle <<Moodle>> {
+    component "<b>Frontend\n/report/log/index.php" as MoodleFE
+  }
+}
+
+WebView <-down-> Controller : /course/{id}/logs
+Controller <-down-> Service : getLogEntries(id, timezone, since)
+Service <-down-> Client : getLogEntries(id, date = since)
+Service -right-> Mapper : (component, event, description)
+Service <-right- Mapper : LogRecord
+Registry -down-> Mapper : Compiled patterns\nIndexed by\n(component, event)
+
+Client <-down-> MoodleFE : GET (lang=en, download=csv)
+APIResources -down-> Registry : internal load
+UserResources -down-> Registry : optional override
+
+@enduml
