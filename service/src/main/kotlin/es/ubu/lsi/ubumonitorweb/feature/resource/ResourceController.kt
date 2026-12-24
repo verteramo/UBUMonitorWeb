@@ -6,7 +6,7 @@
 
 package es.ubu.lsi.ubumonitorweb.feature.resource
 
-import es.ubu.lsi.ubumonitorweb.core.system.HttpProperties
+import es.ubu.lsi.ubumonitorweb.core.system.SystemProperties
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -18,27 +18,27 @@ import java.net.URI
 /**
  * REST controller for serving binary media and static resources proxied from Moodle.
  *
- * Applies browser/WebView caching directives configured via [HttpProperties.cache]
+ * Applies browser/WebView caching directives configured via [SystemProperties.httpCache]
  * while preserving the upstream resource media type.
  *
  * @property resourceService service for retrieving binary resources and resolving content types.
- * @property httpProperties HTTP configuration properties providing client cache directives.
+ * @property systemProperties system configuration properties providing client cache directives.
  *
  * @see ResourceService
- * @see HttpProperties
+ * @see SystemProperties
  */
 @RestController
 @RequestMapping("/resources")
 class ResourceController(
   private val resourceService: ResourceService,
-  private val httpProperties: HttpProperties,
+  private val systemProperties: SystemProperties,
 ) {
   private val Pair<MediaType, ByteArray>.response: ResponseEntity<ByteArray>
     get() =
       ResponseEntity
         .ok()
         .contentType(first)
-        .cacheControl(httpProperties.cache.toCacheControl())
+        .cacheControl(systemProperties.httpCache.toCacheControl())
         .body(second)
 
   /**
@@ -48,7 +48,7 @@ class ResourceController(
    * @return [ResponseEntity] containing resource bytes, resolved content type, and cache headers,
    * or `404 Not Found` when the resource is unavailable.
    */
-  @GetMapping
+  @GetMapping("/private")
   fun getPrivateResource(
     @RequestParam path: String,
   ): ResponseEntity<ByteArray> = resourceService.getPrivateResource(path)?.response ?: ResponseEntity.notFound().build()

@@ -13,7 +13,7 @@ import es.ubu.lsi.ubumonitorweb.core.logging.Loggable
 import es.ubu.lsi.ubumonitorweb.domain.Badge
 import es.ubu.lsi.ubumonitorweb.feature.badge.BadgeMappingExtensions.toBadge
 import es.ubu.lsi.ubumonitorweb.feature.resource.ResourceResolver
-import es.ubu.lsi.ubumonitorweb.moodle.client.CoreBadgesClient
+import es.ubu.lsi.ubumonitorweb.moodle.client.webservice.CoreBadgesClient
 import org.springframework.stereotype.Service
 import org.springframework.web.service.registry.ImportHttpServices
 
