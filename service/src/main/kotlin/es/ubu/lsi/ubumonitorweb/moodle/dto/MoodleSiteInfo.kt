@@ -20,8 +20,10 @@ package es.ubu.lsi.ubumonitorweb.moodle.dto
  * @property siteurl base URL of the Moodle site.
  * @property userpictureurl raw URL of the user profile picture returned by Moodle, or `null` if unavailable.
  * @property userissiteadmin whether the user holds site administrator privileges, or `null` if unavailable.
+ * @property usercanmanageownfiles whether the user is allowed to manage their own private files, or `null` if unavailable.
  * @property version numeric version string of the Moodle instance, or `null` if unavailable.
  * @property release human-readable release string of the Moodle instance, or `null` if unavailable.
+ * @property functions list of web service functions enabled for the authenticated token, or `null` if unavailable.
  */
 data class MoodleSiteInfo(
   val sitename: String,
@@ -34,6 +36,8 @@ data class MoodleSiteInfo(
   val siteurl: String,
   val userpictureurl: String?,
   val userissiteadmin: Boolean?,
+  val usercanmanageownfiles: Boolean?,
   val version: String?,
   val release: String?,
+  val functions: List<MoodleFunction>?,
 )

@@ -4,16 +4,17 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-package es.ubu.lsi.ubumonitorweb.moodle.client
+package es.ubu.lsi.ubumonitorweb.moodle.client.webservice
 
 import es.ubu.lsi.ubumonitorweb.core.client.ClientProfile
-import es.ubu.lsi.ubumonitorweb.core.resolver.PhpMap
+import es.ubu.lsi.ubumonitorweb.core.client.resolver.PhpMap
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleCategory
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleSection
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.service.annotation.PostExchange
 
 /**
- * HTTP client for querying Moodle course categories and contents.
+ * HTTP client for querying Moodle course categories, contents, and favourite states.
  */
 @ClientProfile("webservice-client")
 interface CoreCourseClient {
@@ -23,7 +24,7 @@ interface CoreCourseClient {
    * @param criteria key-value filter pairs (empty to retrieve all).
    * @return list of matching course categories.
    */
-  @ClientProfile
+  @PostExchange
   fun getCategories(
     @PhpMap criteria: List<Pair<String, Any>> = emptyList(),
   ): List<MoodleCategory>
@@ -34,8 +35,19 @@ interface CoreCourseClient {
    * @param courseid Moodle course identifier.
    * @return list of course sections.
    */
-  @ClientProfile
+  @PostExchange
   fun getContents(
     @RequestParam courseid: Int,
   ): List<MoodleSection>
+
+  /**
+   * Updates the favourite status for the specified courses.
+   *
+   * @param courses map of Moodle course identifiers to favourite flags (`1` for favourite, `0` otherwise).
+   * @return raw Moodle web service response payload.
+   */
+  @PostExchange
+  fun setFavouriteCourses(
+    @PhpMap(keyName = "id", valueName = "favourite") courses: Map<Int, Int>,
+  ): Any
 }

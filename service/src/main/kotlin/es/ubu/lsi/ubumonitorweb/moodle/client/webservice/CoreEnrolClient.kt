@@ -4,13 +4,14 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-package es.ubu.lsi.ubumonitorweb.moodle.client
+package es.ubu.lsi.ubumonitorweb.moodle.client.webservice
 
 import es.ubu.lsi.ubumonitorweb.core.client.ClientProfile
-import es.ubu.lsi.ubumonitorweb.core.resolver.PhpMap
+import es.ubu.lsi.ubumonitorweb.core.client.resolver.PhpMap
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleCourse
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleUser
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.service.annotation.PostExchange
 
 /**
  * HTTP client for querying Moodle user enrollments and course participants.
@@ -24,7 +25,7 @@ interface CoreEnrolClient {
    * @param returnusercount whether to include enrolled user counts (`1` to include, `0` to omit).
    * @return list of enrolled courses.
    */
-  @ClientProfile
+  @PostExchange
   fun getUsersCourses(
     @RequestParam userid: Int,
     @RequestParam returnusercount: Int = 0,
@@ -37,7 +38,7 @@ interface CoreEnrolClient {
    * @param options optional key-value pairs for filtering results.
    * @return list of enrolled users.
    */
-  @ClientProfile
+  @PostExchange
   fun getEnrolledUsers(
     @RequestParam courseid: Int,
     @PhpMap(keyName = "name") options: List<Pair<String, Any>> = emptyList(),

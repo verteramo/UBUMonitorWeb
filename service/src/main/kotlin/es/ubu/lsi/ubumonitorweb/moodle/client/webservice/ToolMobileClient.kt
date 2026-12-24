@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-package es.ubu.lsi.ubumonitorweb.moodle.client
+package es.ubu.lsi.ubumonitorweb.moodle.client.webservice
 
 import es.ubu.lsi.ubumonitorweb.core.client.ClientProfile
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleAjaxResponse
@@ -13,6 +13,7 @@ import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodlePublicConfig
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.service.annotation.GetExchange
+import org.springframework.web.service.annotation.PostExchange
 import java.net.URI
 
 /**
@@ -24,6 +25,7 @@ interface ToolMobileClient {
    *
    * @return AJAX response list containing the public site metadata.
    */
+  @PostExchange
   @ClientProfile("ajax-client")
   fun getPublicConfig(): List<MoodleAjaxResponse<MoodlePublicConfig>>
 
@@ -34,7 +36,8 @@ interface ToolMobileClient {
    * @param privatetoken Moodle private token.
    * @return autologin key and target endpoint URL.
    */
-  @ClientProfile("autologin-client")
+  @PostExchange
+  @ClientProfile("bootstrap-client")
   fun getAutologinKey(
     @RequestParam wstoken: String,
     @RequestParam privatetoken: String,

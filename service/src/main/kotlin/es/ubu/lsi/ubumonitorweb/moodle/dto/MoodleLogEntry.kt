@@ -18,7 +18,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property origin request origin source from the CSV `Origin` column.
  * @property ipaddress client IP address from the CSV `IP address` column.
  */
-data class MoodleLogRecord(
+data class MoodleLogEntry(
   @JsonProperty("Time") val time: String,
   @JsonProperty("Component") val component: String,
   @JsonProperty("Event name") val eventname: String,

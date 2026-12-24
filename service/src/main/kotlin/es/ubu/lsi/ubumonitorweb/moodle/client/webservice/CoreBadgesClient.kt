@@ -4,10 +4,10 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-package es.ubu.lsi.ubumonitorweb.moodle.client
+package es.ubu.lsi.ubumonitorweb.moodle.client.webservice
 
 import es.ubu.lsi.ubumonitorweb.core.client.ClientProfile
-import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleBadge
+import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleBadgesResponse
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.service.annotation.PostExchange
 
@@ -17,15 +17,6 @@ import org.springframework.web.service.annotation.PostExchange
 @ClientProfile("webservice-client")
 interface CoreBadgesClient {
   /**
-   * Wrapper payload containing the user's awarded badges.
-   *
-   * @property badges list of awarded badges.
-   */
-  data class UserBadgesResponse(
-    val badges: List<MoodleBadge> = emptyList(),
-  )
-
-  /**
    * Retrieves the badges awarded to the specified user.
    *
    * @param userid Moodle user identifier.
@@ -34,5 +25,5 @@ interface CoreBadgesClient {
   @PostExchange
   fun getUserBadges(
     @RequestParam userid: Int,
-  ): UserBadgesResponse
+  ): MoodleBadgesResponse
 }

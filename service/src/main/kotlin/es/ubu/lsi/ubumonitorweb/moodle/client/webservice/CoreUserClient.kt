@@ -4,15 +4,16 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-package es.ubu.lsi.ubumonitorweb.moodle.client
+package es.ubu.lsi.ubumonitorweb.moodle.client.webservice
 
 import es.ubu.lsi.ubumonitorweb.core.client.ClientProfile
-import es.ubu.lsi.ubumonitorweb.core.resolver.PhpCollection
+import es.ubu.lsi.ubumonitorweb.core.client.resolver.PhpCollection
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleUser
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.service.annotation.PostExchange
 
 /**
- * HTTP client for querying Moodle user profiles during authentication bootstrap.
+ * HTTP client for querying Moodle user profiles and managing user private files.
  */
 @ClientProfile("bootstrap-client")
 interface CoreUserClient {
@@ -24,10 +25,22 @@ interface CoreUserClient {
    * @param values collection of field values to match.
    * @return list of matching user profiles.
    */
-  @ClientProfile
+  @PostExchange
   fun getUsersByField(
     @RequestParam wstoken: String,
     @RequestParam field: String,
     @PhpCollection values: Collection<Any>,
   ): List<MoodleUser>
+
+  /**
+   * Moves uploaded draft files into the authenticated user's private files area.
+   *
+   * @param wstoken Moodle web service token.
+   * @param draftid draft item identifier returned by Moodle's `/webservice/upload.php` endpoint.
+   */
+  @PostExchange
+  fun addUserPrivateFiles(
+    @RequestParam wstoken: String,
+    @RequestParam draftid: Int,
+  )
 }

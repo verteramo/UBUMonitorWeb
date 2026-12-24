@@ -24,9 +24,9 @@ data class MoodleBadge(
   val name: String,
   val description: String,
   val issuername: String,
-  val courseid: Int? = null,
+  val courseid: Int?,
   val uniquehash: String,
   val dateissued: Long,
-  val dateexpire: Long? = null,
+  val dateexpire: Long?,
   val badgeurl: String,
 )
