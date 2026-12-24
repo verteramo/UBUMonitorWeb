@@ -112,7 +112,8 @@ import {
           i18n-aria-label
           aria-label="Horizontal
           i18n-matTooltip
-          matTooltip="Horizontal
+          matTooltip="
+          Horizontal
           (click)="toggleOrientation()"
         >
           <mat-icon class="horizontal-bar-icon" aria-hidden="true">bar_chart</mat-icon>
@@ -177,7 +178,7 @@ export class ViolinChartComponent {
   readonly categoryAxisTitle = input<string>($localize`Category`);
 
   /** Label for the numeric value axis. */
-  readonly valueAxisTitle = input<string>($localize`Records`);
+  readonly valueAxisTitle = input<string>($localize`Entries`);
 
   /** Shared chart visual display options. */
   readonly displayOptions = model<ChartDisplayOptions>({ ...DEFAULT_CHART_DISPLAY_OPTIONS });
