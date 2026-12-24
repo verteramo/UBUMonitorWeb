@@ -1,3 +1,9 @@
+#
+# This file is part of UBUMonitorWeb.
+#
+# @author Marcelo Verteramo Pérsico
+#
+
 ################################################################################
 [versions]
 ################################################################################
@@ -18,6 +24,9 @@ nodeGradle = "7.1.0"
 # Logging
 kotlinLogging = "7.0.3"
 
+# Persistence
+nitrite = "5.4.2"
+
 # Parsing
 jsoup = "1.23.2"
 commonmark = "0.33.0"
@@ -35,7 +44,6 @@ springmockk = "4.0.2"
 
 # Language
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
-kotlin-jpa = { id = "org.jetbrains.kotlin.plugin.jpa", version.ref = "kotlin" }
 kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }
 
@@ -60,7 +68,6 @@ spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-st
 spring-boot-starter-security = { module = "org.springframework.boot:spring-boot-starter-security" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
 spring-boot-starter-aspectj = { module = "org.springframework.boot:spring-boot-starter-aspectj" }
-spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
 spring-boot-starter-cache = { module = "org.springframework.boot:spring-boot-starter-cache" }
 spring-boot-starter-tomcat-runtime = { module = "org.springframework.boot:spring-boot-starter-tomcat-runtime" }
 
@@ -68,7 +75,10 @@ spring-boot-starter-tomcat-runtime = { module = "org.springframework.boot:spring
 kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlinLogging" }
 
 # Persistence
-h2 = { module = "com.h2database:h2" }
+nitrite-bom = { module = "org.dizitart:nitrite-bom", version.ref = "nitrite" }
+nitrite = { module = "org.dizitart:nitrite" }
+nitrite-mvstore-adapter = { module = "org.dizitart:nitrite-mvstore-adapter" }
+nitrite-jackson-mapper = { module = "org.dizitart:nitrite-jackson-mapper" }
 
 # Caching
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine" }
