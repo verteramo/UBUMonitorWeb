@@ -290,8 +290,9 @@ main {
 
     .col-favourite {
       width: 36px;
-      padding: 0 4px !important;
+      padding: 0 2px !important;
       text-align: center;
+      overflow: visible !important;
 
       .header-star-icon {
         display: inline-flex;
@@ -300,6 +301,37 @@ main {
         width: 18px;
         height: 18px;
         color: var(--mat-sys-on-surface);
+      }
+    }
+
+    .favourite-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      color: var(--mat-sys-on-surface-variant);
+
+      mat-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+        line-height: 18px;
+        transition: color 140ms ease;
+
+        &.star-favourite {
+          color: #ffb300;
+        }
+      }
+
+      &:hover mat-icon:not(.star-favourite) {
+        color: var(--mat-sys-on-surface);
+      }
+
+      ::ng-deep .mat-mdc-button-touch-target {
+        width: 28px;
+        height: 28px;
       }
     }
 
@@ -521,17 +553,8 @@ main {
 }
 
 /*********************************************************************
- * Course cells and temporal badges
+ * Course cells and temporal / snapshot badges
  ********************************************************************/
-
-.star-favourite {
-  display: inline-flex;
-  vertical-align: middle;
-  color: #ffb300;
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
-}
 
 .course-name-cell {
   display: flex;
@@ -548,10 +571,43 @@ main {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  .course-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+}
+
+.snapshot-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.65rem;
+  line-height: 1.2;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 500;
+  white-space: nowrap;
+  background-color: color-mix(
+    in srgb,
+    var(--mat-sys-outline-variant) 28%,
+    var(--app-workspace-surface)
+  );
+  border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 65%, transparent);
+  color: var(--mat-sys-on-surface-variant);
+
+  mat-icon {
+    font-size: 12px;
+    width: 12px;
+    height: 12px;
+    line-height: 12px;
+  }
 }
 
 .status-badge {
-  margin-left: auto;
   flex-shrink: 0;
   font-size: 0.65rem;
   line-height: 1.2;
@@ -578,82 +634,5 @@ main {
     background-color: color-mix(in srgb, #3b82f6 14%, var(--app-workspace-surface));
     border: 1px solid color-mix(in srgb, #3b82f6 38%, transparent);
     color: color-mix(in srgb, #2563eb 72%, var(--mat-sys-on-surface));
-  }
-}
-
-/*********************************************************************
- * Footer, selected course summary, and right-aligned actions
- ********************************************************************/
-
-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  height: 64px;
-  min-height: 64px;
-  max-height: 64px;
-  padding: 0 16px;
-  border-top: 1px solid var(--mat-sys-outline-variant);
-  flex-shrink: 0;
-  box-sizing: border-box;
-  background-color: var(--app-subbar-surface);
-
-  .selected-summary {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 12px;
-    flex: 1;
-    height: 100%;
-    min-width: 0;
-
-    .selected-content {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 2px;
-      max-width: 460px;
-      min-width: 0;
-      text-align: left;
-    }
-
-    .summary-line {
-      font-size: 11.5px;
-      line-height: 1.25;
-      color: var(--mat-sys-on-surface-variant);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-
-      &.strong {
-        font-size: 12px;
-        font-weight: 500;
-        color: var(--mat-sys-on-surface);
-      }
-    }
-
-    .footer-divider {
-      flex-shrink: 0;
-      width: 1px;
-      height: 36px;
-      margin-left: auto;
-      background-color: var(--mat-sys-outline-variant);
-    }
-  }
-
-  .footer-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
-  }
-
-  .snapshot-field {
-    width: 240px;
-
-    ::ng-deep .mat-mdc-text-field-wrapper {
-      background-color: var(--app-workspace-surface);
-    }
   }
 }

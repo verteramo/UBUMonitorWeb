@@ -178,12 +178,16 @@ const LAST_UPDATE_TICK_MS = 1_000;
     </div>
 
     <div class="status-right">
-      <span i18n>Last update: {{ elapsedMs() | date: 'HH:mm:ss' : 'UTC' }}</span>
+      @if (activeSnapshot()) {
+        <span i18n>Snapshot: {{ lastUpdate() | date: 'dd/MM/yy HH:mm' }}</span>
+      } @else {
+        <span i18n>Last update: {{ elapsedMs() | date: 'HH:mm:ss' : 'UTC' }}</span>
+      }
 
       <button
         matIconButton
         type="button"
-        [disabled]="isRefreshing()"
+        [disabled]="isRefreshing() || activeSnapshot() !== null"
         (click)="onRefresh()"
         i18n-matTooltip
         matTooltip="Refresh"
@@ -236,6 +240,9 @@ export class StatusbarComponent {
   /** Last dataset synchronization timestamp in milliseconds (`Date.now()`). */
   readonly lastUpdate = input.required<number>();
 
+  /** Active snapshot label, or `null` when viewing live Moodle data. */
+  readonly activeSnapshot = input<string | null>(null);
+
   /** Whether a dataset reload is currently in progress. */
   readonly isRefreshing = input<boolean>(false);
 
@@ -276,7 +283,7 @@ export class StatusbarComponent {
   protected onOpenAbout(): void {
     this.dialog.open(AboutDialogComponent, {
       width: '90vw',
-      maxWidth: '520px',
+      maxWidth: '600px',
     });
   }
 }

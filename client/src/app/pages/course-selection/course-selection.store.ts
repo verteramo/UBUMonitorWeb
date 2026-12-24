@@ -70,7 +70,6 @@ export type CourseSelectionPersistedState = {
   temporalFilter: CourseStatus | null;
   courseId: number | null;
   expandedCourseId: number | null;
-  snapshotId: string | null;
 };
 
 /**
@@ -100,7 +99,6 @@ const initialPersistedState: CourseSelectionPersistedState = {
   temporalFilter: null,
   courseId: null,
   expandedCourseId: null,
-  snapshotId: null,
 };
 
 const initialState: CourseSelectionState = {
@@ -116,7 +114,6 @@ const PERSISTED_KEYS: readonly (keyof CourseSelectionState)[] = [
   'temporalFilter',
   'courseId',
   'expandedCourseId',
-  'snapshotId',
 ];
 
 /*********************************************************************
@@ -423,12 +420,12 @@ export const CourseSelectionStore = signalStore(
     },
 
     /**
-     * Sets the selected course identifier and resets any previously selected snapshot.
+     * Sets the selected course identifier.
      *
      * @param courseId Target course identifier, or `null` to clear.
      */
     setCourseId(courseId: number | null): void {
-      patchState(store, { courseId, snapshotId: null });
+      patchState(store, { courseId });
     },
 
     /**
@@ -440,15 +437,6 @@ export const CourseSelectionStore = signalStore(
       patchState(store, {
         expandedCourseId: store.expandedCourseId() === courseId ? null : courseId,
       });
-    },
-
-    /**
-     * Sets the active snapshot identifier for the selected course.
-     *
-     * @param snapshotId Snapshot identifier, or `null` for live Moodle state.
-     */
-    setSnapshotId(snapshotId: string | null): void {
-      patchState(store, { snapshotId });
     },
 
     /**
@@ -479,6 +467,32 @@ export const CourseSelectionStore = signalStore(
 
       store.clearStorage();
       store.sessionStore.setCourse(course);
+    },
+
+    /**
+     * Optimistically toggles the favourite flag for a course and persists the change in Moodle.
+     * Reverts the local state if the backend request fails.
+     *
+     * @param course Course entity to toggle.
+     */
+    toggleFavourite(course: Course): void {
+      const nextFavourite = !course.isFavourite;
+
+      store.courses.update((courses) =>
+        courses.map((item) =>
+          item.id === course.id ? { ...item, isFavourite: nextFavourite } : item,
+        ),
+      );
+
+      store.courseService.setFavourite(course.id, nextFavourite).subscribe({
+        error: () => {
+          store.courses.update((courses) =>
+            courses.map((item) =>
+              item.id === course.id ? { ...item, isFavourite: !nextFavourite } : item,
+            ),
+          );
+        },
+      });
     },
   })),
 

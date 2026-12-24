@@ -114,19 +114,31 @@
             </td>
           </ng-container>
 
-          <!-- Favourites star indicator column -->
+          <!-- Favourites star toggle column -->
           <ng-container matColumnDef="favourite">
             <th mat-header-cell *matHeaderCellDef class="col-favourite">
               <mat-icon class="header-star-icon" aria-hidden="true">star</mat-icon>
             </th>
             <td mat-cell *matCellDef="let course" class="col-favourite">
-              @if (course.isFavourite) {
-                <mat-icon class="star-favourite" aria-hidden="true">star</mat-icon>
-              }
+              <button
+                matIconButton
+                type="button"
+                class="favourite-toggle-btn"
+                [attr.aria-pressed]="course.isFavourite"
+                [attr.aria-label]="
+                  course.isFavourite ? removeFromFavouritesLabel : addToFavouritesLabel
+                "
+                [matTooltip]="course.isFavourite ? removeFromFavouritesLabel : addToFavouritesLabel"
+                (click)="onToggleFavourite(course); $event.stopPropagation()"
+              >
+                <mat-icon [class.star-favourite]="course.isFavourite" aria-hidden="true">
+                  {{ course.isFavourite ? 'star' : 'star_outline' }}
+                </mat-icon>
+              </button>
             </td>
           </ng-container>
 
-          <!-- Course title and temporal status badge -->
+          <!-- Course title, snapshot count, and temporal status badge -->
           <ng-container matColumnDef="name">
             <th
               mat-header-cell
@@ -149,8 +161,24 @@
                 >
                   {{ course.name }}
                 </span>
-                @let status = getStatus(course);
-                <span class="status-badge" [class]="status">{{ status }}</span>
+
+                <div class="course-badges">
+                  @if (course.snapshots.length > 0) {
+                    <span
+                      class="snapshot-badge"
+                      [matTooltip]="course.snapshots.join(', ')"
+                      matTooltipPosition="above"
+                      [matTooltipShowDelay]="300"
+                      i18n-aria-label
+                      aria-label="Available snapshots"
+                    >
+                      <mat-icon aria-hidden="true">history</mat-icon>
+                      <span>{{ course.snapshots.length }}</span>
+                    </span>
+                  }
+                  @let status = getStatus(course);
+                  <span class="status-badge" [class]="status">{{ status }}</span>
+                </div>
               </div>
             </td>
           </ng-container>
@@ -343,7 +371,7 @@
       </div>
     </main>
 
-    <!-- Bottom summary bar with selected course info, saved state selector, and submit CTA -->
+    <!-- Bottom summary bar with selected course info and submit CTA -->
     <app-course-footer />
   </form>
 </div>

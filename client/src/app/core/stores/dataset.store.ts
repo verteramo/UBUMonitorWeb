@@ -6,7 +6,7 @@
 
 import { computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { IndexedLogRecord } from '@core/models/log-record';
+import { IndexedLogEntry } from '@core/models/log-entry';
 import { Module } from '@core/models/module';
 import { Participant } from '@core/models/participant';
 import { Section } from '@core/models/section';
@@ -39,7 +39,7 @@ export type LogEvent = {
 const initialState: CourseDataset = {
   participants: [],
   sections: [],
-  logRecords: [],
+  logEntries: [],
   fetchedAt: Date.now(),
 };
 
@@ -108,52 +108,52 @@ export const DatasetStore = signalStore(
 
     /**
      * Single-pass derivation of unique components, component-event pairs, and
-     * enriched log records indexed by deterministic 32-bit FNV-1a IDs.
+     * enriched log entries indexed by deterministic 32-bit FNV-1a IDs.
      */
     const activityIndex = computed<{
-      logRecords: readonly IndexedLogRecord[];
+      logEntries: readonly IndexedLogEntry[];
       componentMap: ReadonlyMap<number, LogComponent>;
       eventMap: ReadonlyMap<number, LogEvent>;
     }>(() => {
-      const rawRecords = data.value().logRecords;
-      const logRecords = new Array<IndexedLogRecord>(rawRecords.length);
+      const rawEntries = data.value().logEntries;
+      const logEntries = new Array<IndexedLogEntry>(rawEntries.length);
       const componentMap = new Map<number, LogComponent>();
       const componentIdByName = new Map<string, number>();
       const eventMap = new Map<number, LogEvent>();
       const eventIdsByComponent = new Map<string, Map<string, number>>();
 
-      for (let i = 0; i < rawRecords.length; i++) {
-        const record = rawRecords[i];
+      for (let i = 0; i < rawEntries.length; i++) {
+        const entry = rawEntries[i];
 
-        let componentId = componentIdByName.get(record.component);
+        let componentId = componentIdByName.get(entry.component);
         let component: LogComponent;
 
         if (componentId === undefined) {
-          componentId = fnv1aHash(record.component);
-          component = { id: componentId, name: record.component };
+          componentId = fnv1aHash(entry.component);
+          component = { id: componentId, name: entry.component };
           componentMap.set(componentId, component);
-          componentIdByName.set(record.component, componentId);
+          componentIdByName.set(entry.component, componentId);
         } else {
           component = componentMap.get(componentId)!;
         }
 
-        let componentEventMap = eventIdsByComponent.get(record.component);
+        let componentEventMap = eventIdsByComponent.get(entry.component);
         if (!componentEventMap) {
           componentEventMap = new Map<string, number>();
-          eventIdsByComponent.set(record.component, componentEventMap);
+          eventIdsByComponent.set(entry.component, componentEventMap);
         }
 
-        let eventId = componentEventMap.get(record.event);
+        let eventId = componentEventMap.get(entry.event);
         if (eventId === undefined) {
-          eventId = fnv1aHash(`${record.component}\0${record.event}`);
-          eventMap.set(eventId, { id: eventId, component, name: record.event });
-          componentEventMap.set(record.event, eventId);
+          eventId = fnv1aHash(`${entry.component}\0${entry.event}`);
+          eventMap.set(eventId, { id: eventId, component, name: entry.event });
+          componentEventMap.set(entry.event, eventId);
         }
 
-        logRecords[i] = { ...record, componentId, eventId };
+        logEntries[i] = { ...entry, componentId, eventId };
       }
 
-      return { logRecords, componentMap, eventMap };
+      return { logEntries, componentMap, eventMap };
     });
 
     /** Single-pass indexing of sections, course modules, and unique module types. */
@@ -180,15 +180,15 @@ export const DatasetStore = signalStore(
     return {
       isLoading,
       lastUpdatedAt,
-      /** Activity log records enriched with deterministic component and event IDs. */
-      logRecords: computed(() => activityIndex().logRecords),
+      /** Activity log entries enriched with deterministic component and event IDs. */
+      logEntries: computed(() => activityIndex().logEntries),
 
       // Primary O(1) entity maps ordered by metric domains + participants
       /** Course participants indexed by participant ID. */
       participantMap: computed(() => participantIndex().participantMap),
-      /** Unique log components derived from `logRecords`, indexed by FNV-1a ID. */
+      /** Unique log components derived from `logEntries`, indexed by FNV-1a ID. */
       componentMap: computed(() => activityIndex().componentMap),
-      /** Unique component-event pairs derived from `logRecords`, indexed by FNV-1a ID. */
+      /** Unique component-event pairs derived from `logEntries`, indexed by FNV-1a ID. */
       eventMap: computed(() => activityIndex().eventMap),
       /** Course sections indexed by section ID. */
       sectionMap: computed(() => structureIndex().sectionMap),

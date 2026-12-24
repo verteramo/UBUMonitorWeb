@@ -179,6 +179,12 @@ input[type='number']::-webkit-outer-spin-button {
   }
 }
 
+/* High-contrast locale badge inside primary-container headers across light and dark modes */
+.primary-container-surface app-appearance-toggle {
+  --app-locale-badge-bg: var(--mat-sys-on-primary-container);
+  --app-locale-badge-color: var(--mat-sys-primary-container);
+}
+
 /* High-contrast counter badges inside primary-container headers across light and dark modes */
 .primary-container-surface app-counter-badge {
   --app-badge-bg: color-mix(
@@ -505,6 +511,7 @@ input[type='number']::-webkit-outer-spin-button {
     font-size: 18px;
     width: 18px;
     height: 18px;
+    margin-right: 0 !important;
   }
 
   &.is-loading {

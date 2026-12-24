@@ -22,10 +22,10 @@ export const environment = {
     },
     session: {
       user: `${serviceBaseUrl}/session/user`,
-      storage: `${serviceBaseUrl}/session/storage`,
     },
-    system: {
-      settings: `${serviceBaseUrl}/system/settings`,
+    storage: {
+      public: `${serviceBaseUrl}/storage/public`,
+      private: `${serviceBaseUrl}/storage/private`,
     },
     courses: `${serviceBaseUrl}/courses`,
     badges: `${serviceBaseUrl}/badges`,

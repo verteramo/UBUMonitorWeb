@@ -6,7 +6,7 @@
 
 import { computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { Course } from '@core/models/course';
+import { Course, Snapshot } from '@core/models/course';
 import { User } from '@core/models/user';
 import { AuthService } from '@core/services/auth.service';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
@@ -82,6 +82,53 @@ export const SessionStore = signalStore(
       patchState(store, { course });
       store.persistStorage();
       void router.navigate(['/dashboard']);
+    },
+
+    /**
+     * Adds or replaces a snapshot in the active course, keeps the list ordered by
+     * descending timestamp, and flushes storage synchronously.
+     *
+     * @param snapshot Saved snapshot metadata.
+     */
+    addSnapshot(snapshot: Snapshot): void {
+      const course = store.course();
+      if (!course) {
+        return;
+      }
+
+      const snapshots = [
+        snapshot,
+        ...course.snapshots.filter((item) => item.name !== snapshot.name),
+      ].sort((a, b) => b.timestamp - a.timestamp);
+
+      patchState(store, {
+        course: {
+          ...course,
+          snapshots,
+        },
+      });
+      store.persistStorage();
+    },
+
+    /**
+     * Removes a snapshot by name from the active course if present,
+     * updating the reference immutably and flushing storage synchronously.
+     *
+     * @param name Snapshot name to remove.
+     */
+    removeSnapshot(name: string): void {
+      const course = store.course();
+      if (!course || !course.snapshots.some((item) => item.name === name)) {
+        return;
+      }
+
+      patchState(store, {
+        course: {
+          ...course,
+          snapshots: course.snapshots.filter((item) => item.name !== name),
+        },
+      });
+      store.persistStorage();
     },
 
     /**

@@ -254,6 +254,12 @@ mat-toolbar.app-compact-toolbar {
   }
 }
 
+.mat-mdc-menu-panel.snapshot-menu-panel {
+  width: 260px !important;
+  min-width: 260px !important;
+  max-width: 260px !important;
+}
+
 /*******************************************************************************
  * Angular Material Select Panels (.mat-mdc-select-panel)
  ******************************************************************************/

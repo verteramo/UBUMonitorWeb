@@ -6,9 +6,7 @@
 
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSelectModule } from '@angular/material/select';
 import { CourseSelectionStore } from './course-selection.store';
 
 /*********************************************************************
@@ -20,7 +18,7 @@ import { CourseSelectionStore } from './course-selection.store';
  */
 @Component({
   selector: 'app-course-footer',
-  imports: [MatButtonModule, MatFormFieldModule, MatProgressSpinnerModule, MatSelectModule],
+  imports: [MatButtonModule, MatProgressSpinnerModule],
   styles: `
     :host {
       display: block;
@@ -85,14 +83,6 @@ import { CourseSelectionStore } from './course-selection.store';
       flex-shrink: 0;
     }
 
-    .snapshot-field {
-      width: 175px;
-
-      ::ng-deep .mat-mdc-text-field-wrapper {
-        background-color: var(--app-workspace-surface);
-      }
-    }
-
     button[type='submit'] {
       min-width: 108px;
       height: 36px;
@@ -134,23 +124,6 @@ import { CourseSelectionStore } from './course-selection.store';
       </div>
 
       <div class="footer-actions">
-        @if (selected) {
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="app-compact-field snapshot-field"
-          >
-            <mat-label i18n>Saved state</mat-label>
-            <mat-select
-              [value]="store.snapshotId()"
-              (valueChange)="store.setSnapshotId($event)"
-              disabled
-            >
-              <mat-option [value]="null" i18n>Live (Moodle)</mat-option>
-            </mat-select>
-          </mat-form-field>
-        }
-
         <button
           mat-flat-button
           color="primary"

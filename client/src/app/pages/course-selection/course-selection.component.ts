@@ -84,6 +84,12 @@ export class CourseSelectionComponent {
   /** Identity function enabling DOM node reuse in `mat-table[recycleRows]`. */
   protected readonly trackByCourseId = (_index: number, course: Course): number => course.id;
 
+  /** Localized accessible label for adding a course to favourites. */
+  protected readonly addToFavouritesLabel = $localize`Add to favourites`;
+
+  /** Localized accessible label for removing a course from favourites. */
+  protected readonly removeFromFavouritesLabel = $localize`Remove from favourites`;
+
   /** Configures table sorting accessor and synchronizes sort and filtered courses with the data source. */
   constructor() {
     this.dataSource.sortingDataAccessor = (course: Course, column: string): string | number => {
@@ -174,5 +180,10 @@ export class CourseSelectionComponent {
   protected onSubmit(event: Event): void {
     event.preventDefault();
     this.store.confirmSelection();
+  }
+
+  /** Toggles the favourite status of the given course. */
+  protected onToggleFavourite(course: Course): void {
+    this.store.toggleFavourite(course);
   }
 }
