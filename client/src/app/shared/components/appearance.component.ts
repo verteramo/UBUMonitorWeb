@@ -34,6 +34,44 @@ import { SettingsStore } from '@core/settings/settings.store';
       gap: 4px;
     }
 
+    .language-trigger {
+      position: relative;
+    }
+
+    .language-badge {
+      position: absolute;
+      right: 1px;
+      bottom: 1px;
+      z-index: 1;
+      min-width: 15px;
+      padding: 0 2px;
+      border-radius: 3px;
+      border: 1.5px solid var(--app-locale-badge-color, var(--mat-sys-surface));
+      background-color: var(--app-locale-badge-bg, var(--mat-sys-on-surface-variant));
+      color: var(--app-locale-badge-color, var(--mat-sys-surface));
+      font-family: monospace;
+      font-size: 0.56rem;
+      font-weight: 700;
+      line-height: 1.2;
+      text-align: center;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    .locale-code {
+      min-width: 22px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 25%, transparent);
+      font-family: monospace;
+      font-size: 0.7rem;
+      font-weight: 600;
+      line-height: 1.3;
+      text-align: center;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
     .palette-swatch {
       width: 12px;
       height: 12px;
@@ -51,6 +89,7 @@ import { SettingsStore } from '@core/settings/settings.store';
     <!-- Language selector -->
     <button
       #languageTrigger="matMenuTrigger"
+      class="language-trigger"
       mat-icon-button
       type="button"
       [matMenuTriggerFor]="languageMenu"
@@ -61,6 +100,7 @@ import { SettingsStore } from '@core/settings/settings.store';
       aria-label="Language"
     >
       <mat-icon aria-hidden="true">language</mat-icon>
+      <span class="language-badge" aria-hidden="true">{{ settings.locale() }}</span>
     </button>
 
     <mat-menu #languageMenu="matMenu" class="app-window-menu" [overlapTrigger]="false">
@@ -77,6 +117,7 @@ import { SettingsStore } from '@core/settings/settings.store';
         >
           <span class="app-menu-item-row">
             <span class="app-menu-item-left">
+              <span class="locale-code" aria-hidden="true">{{ option.id }}</span>
               <span class="palette-label">{{ option.label }}</span>
             </span>
             @if (settings.locale() === option.id) {

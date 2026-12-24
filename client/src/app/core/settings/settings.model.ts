@@ -21,7 +21,7 @@ export const SETTINGS_SYSTEM_STORAGE_KEY = 'settings-system';
  ********************************************************************/
 
 /** Supported application UI locale identifiers. */
-export const APP_LOCALES = ['en', 'es'] as const;
+export const APP_LOCALES = ['en', 'es', 'it', 'fr', 'pt', 'de', 'ca', 'eu', 'gl'] as const;
 
 /** Supported application UI locales. */
 export type AppLocale = (typeof APP_LOCALES)[number];
@@ -37,6 +37,13 @@ export function getLocaleOptions(): readonly LocaleOption[] {
   return [
     { id: 'en', label: $localize`English` },
     { id: 'es', label: $localize`Spanish` },
+    { id: 'it', label: $localize`Italian` },
+    { id: 'fr', label: $localize`French` },
+    { id: 'pt', label: $localize`Portuguese` },
+    { id: 'de', label: $localize`German` },
+    { id: 'ca', label: $localize`Catalan` },
+    { id: 'eu', label: $localize`Basque` },
+    { id: 'gl', label: $localize`Galician` },
   ];
 }
 
@@ -139,7 +146,7 @@ export type SettingsFacade = {
   /** Whether initial hydration of the active settings store is still in progress. */
   readonly isLoading: Signal<boolean>;
 
-  /** Active UI locale identifier (`'en'` or `'es'`). */
+  /** Active UI locale identifier (`'en'`, `'es'`, `'it'`, `'fr'`, `'pt'`, `'de'`, `'ca'`, `'eu'`, or `'gl'`). */
   readonly locale: Signal<AppLocale>;
 
   /** Active theme mode (`'system'`, `'light'`, or `'dark'`). */

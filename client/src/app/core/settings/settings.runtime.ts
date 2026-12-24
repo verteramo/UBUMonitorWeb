@@ -7,7 +7,14 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { EnvironmentProviders, LOCALE_ID, inject, makeEnvironmentProviders } from '@angular/core';
 import { clearTranslations, loadTranslations } from '@angular/localize';
+import caMessages from '@locale/messages.ca.json';
+import deMessages from '@locale/messages.de.json';
 import esMessages from '@locale/messages.es.json';
+import euMessages from '@locale/messages.eu.json';
+import frMessages from '@locale/messages.fr.json';
+import glMessages from '@locale/messages.gl.json';
+import itMessages from '@locale/messages.it.json';
+import ptMessages from '@locale/messages.pt.json';
 import {
   AppLocale,
   AppearanceState,
@@ -21,11 +28,23 @@ import {
   isTheme,
 } from './settings.model';
 
+/** Runtime `@angular/localize` translation tables indexed by non-default {@link AppLocale}. */
+const TRANSLATIONS_BY_LOCALE: Partial<Record<AppLocale, Record<string, string>>> = {
+  es: esMessages.translations,
+  it: itMessages.translations,
+  fr: frMessages.translations,
+  pt: ptMessages.translations,
+  de: deMessages.translations,
+  ca: caMessages.translations,
+  eu: euMessages.translations,
+  gl: glMessages.translations,
+};
+
 /**
  * Normalizes an arbitrary locale candidate to a supported {@link AppLocale}.
  *
  * @param candidate Raw locale identifier or browser language tag.
- * @returns Supported {@link AppLocale} (`'en'` or `'es'`).
+ * @returns Supported {@link AppLocale}, falling back to {@link appearanceInitialState.locale}.
  */
 export function normalizeLocale(candidate: string | null | undefined): AppLocale {
   if (candidate) {
@@ -71,10 +90,11 @@ export function applyDocumentAppearance(theme: Theme, palette: Palette): void {
  * @param locale Target UI locale.
  */
 export function applyRuntimeTranslations(locale: AppLocale): void {
-  if (locale === 'es') {
-    loadTranslations(esMessages.translations);
-  } else {
-    clearTranslations();
+  const translations = TRANSLATIONS_BY_LOCALE[locale];
+  clearTranslations();
+
+  if (translations) {
+    loadTranslations(translations);
   }
 
   document.documentElement.lang = locale;
