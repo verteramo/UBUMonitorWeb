@@ -138,9 +138,6 @@ class ClientProcessor(
         // Map method parameters to their runtime arguments.
         val paramsMap = parameters.zip(arguments).toMap()
 
-        // Set the HTTP method (defaulting to GET).
-        requestValues.setHttpMethod(profile.method ?: HttpMethod.GET)
-
         /*
          * Site URL resolution and configuration:
          * 1. Retrieve the site URL provider bean.

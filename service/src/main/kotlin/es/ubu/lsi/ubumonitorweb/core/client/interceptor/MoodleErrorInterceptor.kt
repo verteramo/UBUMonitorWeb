@@ -4,10 +4,11 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-package es.ubu.lsi.ubumonitorweb.core.client
+package es.ubu.lsi.ubumonitorweb.core.client.interceptor
 
-import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.hasMoodleKeyword
-import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.select
+import es.ubu.lsi.ubumonitorweb.core.client.ClientProperties
+import es.ubu.lsi.ubumonitorweb.core.text.ScrapingExtensions.hasMoodleKeyword
+import es.ubu.lsi.ubumonitorweb.core.text.ScrapingExtensions.select
 import org.springframework.aot.hint.MemberCategory
 import org.springframework.aot.hint.annotation.RegisterReflection
 import org.springframework.core.annotation.Order
@@ -71,13 +72,13 @@ class MoodleErrorInterceptor(
     requestExecution.execute(request, requestBody).apply {
       when {
         MediaType.TEXT_HTML.isCompatibleWith(headers.contentType) -> {
-        /*
-         * Scraping error handling:
-         * 1. Verify the response is a 4xx Moodle HTML page.
-         * 2. Resolve the HTTP status code from the response.
-         * 3. Look up a configured scraping error mapping for that status.
-         * 4. Extract the error detail via CSS selector and throw an ErrorResponseException.
-         */
+          /*
+           * Scraping error handling:
+           * 1. Verify the response is a 4xx Moodle HTML page.
+           * 2. Resolve the HTTP status code from the response.
+           * 3. Look up a configured scraping error mapping for that status.
+           * 4. Extract the error detail via CSS selector and throw an ErrorResponseException.
+           */
           takeIf { body.hasMoodleKeyword && statusCode.is4xxClientError }
             ?.let { HttpStatus.resolve(statusCode.value()) }
             ?.let { properties.errors.scraping[it] }
@@ -89,7 +90,6 @@ class MoodleErrorInterceptor(
         }
 
         else -> {
-          headers.contentType.mapper?.let { mapper ->
           /*
            * Web service error handling:
            * 1. Select a matching XML or JSON mapper for the response content type.
@@ -100,6 +100,7 @@ class MoodleErrorInterceptor(
            * 6. Verify that it represents a valid Moodle error.
            * 7. Throw an ErrorResponseException with the mapped HTTP status code (defaulting to 500).
            */
+          headers.contentType.mapper?.let { mapper ->
             runCatching { mapper.readTree(body) }
               .getOrNull()
               ?.let { if (it.isArray) it.firstOrNull() else it }

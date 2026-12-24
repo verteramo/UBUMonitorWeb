@@ -7,20 +7,42 @@
 package es.ubu.lsi.ubumonitorweb.core.system
 
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.http.CacheControl
 import java.io.File
+import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 /**
- * System configuration properties bound under `umw.system` prefix.
+ * System configuration properties bound under the `umw.core.system` prefix.
  *
- * @property baseDirectory base directory used by application to store local data.
- * @property settingsFile file path for persisted application settings.
+ * @property baseDirectory base directory used by the application to store local data.
+ * @property settingsFileName file name for persisted application settings relative to [baseDirectory].
+ * @property httpCache client/WebView HTTP caching directives (`Cache-Control`).
  */
-@ConfigurationProperties("umw.system")
+@ConfigurationProperties("umw.core.system")
 data class SystemProperties(
-  val baseDirectory: File = File(System.getProperty("user.home"), ".umw"),
-  val settingsFile: File = baseDirectory.resolve("settings.yaml"),
+  val baseDirectory: File,
+  val settingsFileName: String,
+  val httpCache: HttpCacheProperties,
 ) {
-  /** Resolved settings file anchored to [baseDirectory] when relative. */
-  val resolvedSettingsFile: File
-    get() = if (settingsFile.isAbsolute) settingsFile else baseDirectory.resolve(settingsFile)
+  /**
+   * Configuration properties for client/WebView HTTP caching directives (`Cache-Control`).
+   *
+   * @property maxAge maximum duration a response is considered fresh by the client cache.
+   * @property private whether the response is intended for a single user (`private`) rather than shared caches (`public`).
+   */
+  data class HttpCacheProperties(
+    val maxAge: Duration,
+    val private: Boolean,
+  ) {
+    /**
+     * Builds a Spring [CacheControl] header value configured according to these properties.
+     *
+     * @return configured [CacheControl] instance.
+     */
+    fun toCacheControl(): CacheControl =
+      CacheControl.maxAge(maxAge.toSeconds(), TimeUnit.SECONDS).let { control ->
+        if (private) control.cachePrivate() else control.cachePublic()
+      }
+  }
 }

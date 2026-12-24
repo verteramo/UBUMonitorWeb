@@ -15,11 +15,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties
  * @property redactedHeaders HTTP header names whose entire values are redacted (case-insensitive).
  * @property mask literal replacement token used to obscure sensitive values.
  */
-@ConfigurationProperties("umw.logging")
+@ConfigurationProperties("umw.core.logging")
 data class LoggingProperties(
   val redactedParams: Set<String> = emptySet(),
   val redactedHeaders: Set<String> = emptySet(),
-  val mask: String = "<redacted>",
+  val mask: String,
 ) {
   /** Lowercase normalized set of [redactedParams] for case-insensitive lookups. */
   val lcRedactedParams: Set<String> = redactedParams.mapTo(HashSet()) { it.lowercase() }

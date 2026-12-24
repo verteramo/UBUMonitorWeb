@@ -15,8 +15,8 @@ import java.time.Duration
  * @property maxSize maximum number of entries per cache region.
  * @property ttl time-to-live after last access before an entry expires.
  */
-@ConfigurationProperties("umw.cache")
+@ConfigurationProperties("umw.core.cache")
 data class CacheProperties(
-  val maxSize: Long = 500,
-  val ttl: Duration = Duration.ofMinutes(30),
+  val maxSize: Long,
+  val ttl: Duration,
 )

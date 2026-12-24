@@ -14,14 +14,14 @@ import org.springframework.http.ProblemDetail
 import org.springframework.security.core.AuthenticationException
 import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.stereotype.Component
-import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.json.JsonMapper
 import java.net.URI
 
 /**
  * Authentication entry point for intercepting security failures and rendering structured
  * [RFC 9457](https://www.rfc-editor.org/info/rfc9457/) [ProblemDetail] responses.
  *
- * @param jsonMapper Jackson object mapper used to serialize the [ProblemDetail] response body.
+ * @param mapper Jackson object mapper used to serialize the [ProblemDetail] response body.
  *
  * @see AuthenticationEntryPoint
  * @see ProblemDetail
@@ -29,7 +29,7 @@ import java.net.URI
  */
 @Component
 class ProblemDetailAuthEntryPoint(
-  private val jsonMapper: ObjectMapper,
+  private val mapper: JsonMapper,
 ) : AuthenticationEntryPoint {
   /**
    * Writes an HTTP `401 Unauthorized` [ProblemDetail] payload to the [response].
@@ -53,7 +53,7 @@ class ProblemDetailAuthEntryPoint(
           instance = URI.create(request.requestURI)
         }
 
-      jsonMapper.writeValue(response.writer, problemDetail)
+      mapper.writeValue(response.writer, problemDetail)
     }
   }
 }

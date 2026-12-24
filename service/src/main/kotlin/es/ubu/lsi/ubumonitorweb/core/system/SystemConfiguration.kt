@@ -11,7 +11,6 @@ import es.ubu.lsi.ubumonitorweb.domain.ProjectMetadata
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.context.annotation.ImportRuntimeHints
 import org.springframework.core.io.ClassPathResource
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.config.annotation.PathMatchConfigurer
@@ -24,18 +23,13 @@ import tools.jackson.module.kotlin.readValue
 
 /**
  * Configuration for registering system-wide infrastructure beans, MVC path prefixes,
- * native runtime hints, and enabling [SystemProperties].
+ * and enabling [SystemProperties].
  *
  * @see SystemProperties
  * @see ProjectMetadata
- * @see NativeProxyHintsRegistrar
  */
 @Configuration
-@EnableConfigurationProperties(
-  SystemProperties::class,
-  HttpProperties::class,
-)
-@ImportRuntimeHints(NativeProxyHintsRegistrar::class)
+@EnableConfigurationProperties(SystemProperties::class)
 class SystemConfiguration {
   /**
    * Bean for providing centralized [ProjectMetadata] loaded from `classpath:project.json`.

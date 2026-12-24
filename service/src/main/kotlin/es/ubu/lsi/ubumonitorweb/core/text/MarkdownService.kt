@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-package es.ubu.lsi.ubumonitorweb.core.system
+package es.ubu.lsi.ubumonitorweb.core.text
 
 import org.commonmark.Extension
 import org.commonmark.ext.autolink.AutolinkExtension

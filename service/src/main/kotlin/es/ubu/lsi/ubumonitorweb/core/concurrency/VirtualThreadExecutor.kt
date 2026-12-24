@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-package es.ubu.lsi.ubumonitorweb.core.system
+package es.ubu.lsi.ubumonitorweb.core.concurrency
 
 import org.springframework.security.core.context.SecurityContext
 import org.springframework.security.core.context.SecurityContextHolder
@@ -70,28 +70,6 @@ class VirtualThreadExecutor {
     val securityContext = SecurityContextHolder.getContext()
     return Executors.newVirtualThreadPerTaskExecutor().use { executor ->
       Scope(executor, requestAttributes, securityContext).block()
-    }
-  }
-
-  /**
-   * Transforms every element in [items] concurrently on virtual threads using [transform],
-   * preserving the original iteration order and propagating caller contexts to each task.
-   *
-   * @param T input element type.
-   * @param R transformed element type.
-   * @param items collection of elements to process in parallel.
-   * @param transform mapping function applied to each element.
-   * @return list of transformed results in the same order as [items].
-   */
-  fun <T, R> mapParallel(
-    items: Iterable<T>,
-    transform: (T) -> R,
-  ): List<R> {
-    val list = items.toList()
-    if (list.isEmpty()) return emptyList()
-
-    return run {
-      list.map { item -> submit { transform(item) } }.map { it.get() }
     }
   }
 }

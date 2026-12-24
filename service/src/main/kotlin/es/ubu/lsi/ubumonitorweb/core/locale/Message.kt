@@ -17,11 +17,6 @@ enum class Message(
   val code: String,
 ) {
   /**
-   * Error message when a required HTTP header is missing from the request.
-   */
-  ERROR_HTTP_HEADER_MISSING("error.http.header-missing"),
-
-  /**
    * Error message when the Moodle session key (`sesskey`) is missing.
    */
   ERROR_AUTH_SESSKEY_MISSING("error.auth.sesskey-missing"),

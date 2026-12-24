@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-package es.ubu.lsi.ubumonitorweb.core.client
+package es.ubu.lsi.ubumonitorweb.core.client.interceptor
 
 import com.fasterxml.jackson.annotation.JsonAlias
 import tools.jackson.databind.JsonNode

@@ -16,14 +16,14 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Strategy for encrypting and decrypting data using the AES algorithm in GCM mode.
  *
- * Enabled by default or when the `security.cipher-strategy` property is set to `aes-gcm`.
+ * Enabled by default or when the `umw.core.crypto.cipher-strategy` property is set to `aes-gcm`.
  * Prepends a random 12-byte initialization vector to the resulting ciphertext and authentication tag.
  *
  * @see CipherStrategy
  */
 @Component
 @ConditionalOnProperty(
-  name = ["security.cipher-strategy"],
+  name = ["umw.core.crypto.cipher-strategy"],
   havingValue = "aes-gcm",
   matchIfMissing = true,
 )

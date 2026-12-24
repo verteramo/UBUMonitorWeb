@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-package es.ubu.lsi.ubumonitorweb.core.client
+package es.ubu.lsi.ubumonitorweb.core.client.interceptor
 
 import es.ubu.lsi.ubumonitorweb.core.locale.I18nService
 import es.ubu.lsi.ubumonitorweb.core.locale.Message

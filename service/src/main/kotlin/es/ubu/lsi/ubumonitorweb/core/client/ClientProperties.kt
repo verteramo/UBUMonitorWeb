@@ -7,7 +7,6 @@
 package es.ubu.lsi.ubumonitorweb.core.client
 
 import org.springframework.boot.context.properties.ConfigurationProperties
-import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.web.ErrorResponseException
 import java.time.Duration
@@ -20,17 +19,16 @@ import java.time.Duration
  * @property errors upstream Moodle error mappings for web service and scraping responses.
  * @property profiles named client profiles keyed by profile identifier.
  */
-@ConfigurationProperties("umw.client")
+@ConfigurationProperties("umw.core.client")
 data class ClientProperties(
-  val factory: FactoryProperties = FactoryProperties(),
-  val errors: ErrorsProperties = ErrorsProperties(),
+  val factory: FactoryProperties,
+  val errors: ErrorsProperties,
   val profiles: Map<String, Profile> = emptyMap(),
 ) {
   /**
    * Configuration properties for a declarative HTTP client profile.
    *
    * @property inherit name of another profile from which properties are inherited.
-   * @property method HTTP method for the request.
    * @property endpoint service path appended to the resolved site URL.
    * @property multiple whether a JSON request body should be wrapped in a singleton array (`[{...}]`).
    * @property siteUrlProvider [PropertyProvider] bean class that resolves the base site URL.
@@ -42,7 +40,6 @@ data class ClientProperties(
    */
   data class Profile(
     val inherit: String = "",
-    val method: HttpMethod? = null,
     val endpoint: String = "",
     val multiple: Boolean? = null,
     val siteUrlProvider: Class<out PropertyProvider<*>>? = null,
@@ -92,7 +89,6 @@ data class ClientProperties(
     infix fun merge(parent: Profile) =
       Profile(
         inherit = inherit,
-        method = method ?: parent.method ?: HttpMethod.GET,
         endpoint = endpoint.ifBlank { parent.endpoint },
         multiple = multiple ?: parent.multiple ?: false,
         siteUrlProvider = siteUrlProvider ?: parent.siteUrlProvider,
@@ -113,10 +109,10 @@ data class ClientProperties(
    * @property sslTrustStrategy SSL/TLS certificate and hostname verification strategy.
    */
   data class FactoryProperties(
-    val chunkSize: Int = 4096,
-    val readTimeout: Duration = Duration.ofSeconds(60),
-    val connectionTimeout: Duration = Duration.ofSeconds(5),
-    val sslTrustStrategy: SslTrustStrategy = SslTrustStrategy.STRICT,
+    val chunkSize: Int,
+    val readTimeout: Duration,
+    val connectionTimeout: Duration,
+    val sslTrustStrategy: SslTrustStrategy,
   ) {
     /**
      * SSL/TLS certificate and hostname verification strategies.

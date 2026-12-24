@@ -6,7 +6,7 @@
 
 package es.ubu.lsi.ubumonitorweb
 
-import es.ubu.lsi.ubumonitorweb.core.system.NativeProxyHintsRegistrar
+import es.ubu.lsi.ubumonitorweb.core.aot.AotRegistrar
 import es.ubu.lsi.ubumonitorweb.core.system.SystemFailure
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
@@ -16,7 +16,7 @@ import org.springframework.context.annotation.ImportRuntimeHints
  * Main Spring Boot application entry point for UBUMonitorWeb.
  */
 @SpringBootApplication(proxyBeanMethods = false)
-@ImportRuntimeHints(NativeProxyHintsRegistrar::class)
+@ImportRuntimeHints(AotRegistrar::class)
 class Application
 
 /**
@@ -25,7 +25,5 @@ class Application
  * @param args command-line arguments passed to the application.
  */
 fun main(args: Array<String>) {
-  runApplication<Application>(*args) {
-    addListeners(SystemFailure)
-  }
+  runApplication<Application>(*args) { addListeners(SystemFailure) }
 }

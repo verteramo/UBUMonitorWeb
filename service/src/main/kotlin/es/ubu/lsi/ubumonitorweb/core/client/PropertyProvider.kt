@@ -23,11 +23,11 @@ import java.lang.reflect.Method
  *
  * @see ClientProperties
  * @see ClientProcessor
- * @see es.ubu.lsi.ubumonitorweb.core.provider.ArgsProvider
- * @see es.ubu.lsi.ubumonitorweb.core.provider.FunctionProvider
- * @see es.ubu.lsi.ubumonitorweb.core.provider.PublicSiteUrlProvider
- * @see es.ubu.lsi.ubumonitorweb.core.provider.PrivateSiteUrlProvider
- * @see es.ubu.lsi.ubumonitorweb.core.provider.TokenProvider
+ * @see es.ubu.lsi.ubumonitorweb.core.client.provider.ArgsProvider
+ * @see es.ubu.lsi.ubumonitorweb.core.client.provider.FunctionProvider
+ * @see es.ubu.lsi.ubumonitorweb.core.client.provider.PublicSiteUrlProvider
+ * @see es.ubu.lsi.ubumonitorweb.core.client.provider.PrivateSiteUrlProvider
+ * @see es.ubu.lsi.ubumonitorweb.core.client.provider.TokenProvider
  */
 fun interface PropertyProvider<out T> {
   /**

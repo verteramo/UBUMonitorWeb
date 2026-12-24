@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-package es.ubu.lsi.ubumonitorweb.core.system
+package es.ubu.lsi.ubumonitorweb.core.text
 
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -13,7 +13,7 @@ import java.time.ZoneOffset
  * Utility object for normalizing and converting raw external values into domain-compatible types.
  *
  * @see es.ubu.lsi.ubumonitorweb.feature.resource.ResourceController
- * @see es.ubu.lsi.ubumonitorweb.moodle.client.ResourceClient
+ * @see es.ubu.lsi.ubumonitorweb.moodle.client.PluginfileClient
  */
 object ConversionExtensions {
   /**
