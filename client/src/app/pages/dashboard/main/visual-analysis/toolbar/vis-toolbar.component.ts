@@ -14,7 +14,7 @@ import {
   model,
   output,
 } from '@angular/core';
-import { MetricCategory } from '@core/models/log-record';
+import { MetricCategory } from '@core/models/log-entry';
 import { TimeGrouping } from '../queries/time-axis';
 import { DEFAULT_VIS_OPTIONS, VisOptions } from '../vis.store';
 import { VisButtonbarComponent } from './vis-buttonbar.component';

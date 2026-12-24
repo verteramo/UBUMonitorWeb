@@ -5,7 +5,7 @@
  */
 
 import { computed, linkedSignal } from '@angular/core';
-import { MetricCategory } from '@core/models/log-record';
+import { MetricCategory } from '@core/models/log-entry';
 import { withStorage } from '@core/stores/features/storage.feature';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 import { VisualizationExportHandler } from '@shared/models/visualization-export.model';
@@ -47,8 +47,6 @@ export type VisToolbarState = {
   disabled: boolean;
   exportHandler: VisualizationExportHandler | null;
 };
-
-const CALENDAR_GROUPINGS: ReadonlySet<TimeGrouping> = new Set(['day', 'week', 'month']);
 
 const FALLBACK_CAPABILITIES: VisCapabilities = {
   dateRange: true,
@@ -162,18 +160,9 @@ export const VisToolbarStore = signalStore(
     );
 
     /** Whether the date-range picker input is disabled. */
-    const isDateRangeDisabled = computed<boolean>(() => {
-      if (store.disabled()) return true;
-
-      const caps = activeCapabilities();
-      if (!caps.dateRange) return true;
-
-      if (caps.timeGrouping && !CALENDAR_GROUPINGS.has(store.timeGrouping())) {
-        return true;
-      }
-
-      return false;
-    });
+    const isDateRangeDisabled = computed<boolean>(
+      () => store.disabled() || !activeCapabilities().dateRange,
+    );
 
     /** Whether an active visualization export handler is currently registered. */
     const hasExportHandler = computed<boolean>(() => store.exportHandler() !== null);

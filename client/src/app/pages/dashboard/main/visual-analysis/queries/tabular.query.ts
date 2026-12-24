@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { IndexedLogRecord, MetricCategory } from '@core/models/log-record';
+import { IndexedLogEntry, MetricCategory } from '@core/models/log-entry';
 import { Participant } from '@core/models/participant';
 import { TimestampRange } from '@shared/utils/date.util';
 import { queryFilteredLogs } from './log.query';
@@ -31,53 +31,53 @@ export type TabularDataset = {
 /** Maximum number of projected tabular dataset snapshots retained in the LRU cache. */
 const MAX_TABULAR_CACHE_ENTRIES = 8;
 
-let cachedRecordsRef: readonly IndexedLogRecord[] | null = null;
+let cachedEntriesRef: readonly IndexedLogEntry[] | null = null;
 const tabularDatasetCache = new Map<string, TabularDataset>();
 
 /**
- * Projects a single indexed log record into a tabular display row.
+ * Projects a single indexed log entry into a tabular display row.
  *
- * @param record Source indexed log record.
+ * @param entry Source indexed log entry.
  * @param participantMap Lookup map of enrolled participants keyed by user identifier.
  * @returns Formatted {@link LogTableRow} entry.
  */
 function projectLogToTableRow(
-  record: IndexedLogRecord,
+  entry: IndexedLogEntry,
   participantMap: ReadonlyMap<number, Participant>,
 ): LogTableRow {
-  const userId = record.attributes.userId;
+  const userId = entry.attributes.userId;
   const participant =
     userId !== undefined ? (participantMap.get(userId)?.fullName ?? `#${userId}`) : '-';
 
   return {
     participant,
-    timestamp: record.timestamp,
-    component: record.component,
-    event: record.event,
-    origin: record.origin,
-    ipAddress: record.ipAddress,
+    timestamp: entry.timestamp,
+    component: entry.component,
+    event: entry.event,
+    origin: entry.origin,
+    ipAddress: entry.ipAddress,
   };
 }
 
 /**
- * Wraps filtered log records in a lazy indexable proxy array so only accessed page slices
+ * Wraps filtered log entries in a lazy indexable proxy array so only accessed page slices
  * allocate {@link LogTableRow} objects while preserving full `readonly LogTableRow[]` compatibility.
  *
- * @param records Filtered log records matching the active query criteria.
+ * @param entries Filtered log entries matching the active query criteria.
  * @param participantMap Lookup map of enrolled participants keyed by user identifier.
  * @returns Lazy-projected {@link LogTableRow} array view.
  */
 function createLazyTableRows(
-  records: readonly IndexedLogRecord[],
+  entries: readonly IndexedLogEntry[],
   participantMap: ReadonlyMap<number, Participant>,
 ): readonly LogTableRow[] {
-  const cache = new Array<LogTableRow | undefined>(records.length);
+  const cache = new Array<LogTableRow | undefined>(entries.length);
 
   return new Proxy(cache as LogTableRow[], {
     has(target, prop) {
       if (typeof prop === 'string') {
         const index = Number(prop);
-        if (Number.isInteger(index) && index >= 0 && index < records.length) {
+        if (Number.isInteger(index) && index >= 0 && index < entries.length) {
           return true;
         }
       }
@@ -86,10 +86,10 @@ function createLazyTableRows(
     get(target, prop, receiver) {
       if (typeof prop === 'string') {
         const index = Number(prop);
-        if (Number.isInteger(index) && index >= 0 && index < records.length) {
+        if (Number.isInteger(index) && index >= 0 && index < entries.length) {
           let row = target[index];
           if (row === undefined) {
-            row = projectLogToTableRow(records[index], participantMap);
+            row = projectLogToTableRow(entries[index], participantMap);
             target[index] = row;
           }
           return row;
@@ -123,14 +123,14 @@ function buildTabularCacheKey(
 }
 
 /**
- * Projects matching log records into an LRU-memoized {@link TabularDataset} for the data-table view.
+ * Projects matching log entries into an LRU-memoized {@link TabularDataset} for the data-table view.
  *
- * @param records Descending-sorted course log records.
+ * @param entries Descending-sorted course log entries.
  * @param params Query parameters specifying participants, participant lookup map, metrics, and millisecond time range.
  * @returns Memoized {@link TabularDataset} containing lazily projected {@link LogTableRow} items.
  */
 export function queryTabularDataset(
-  records: readonly IndexedLogRecord[],
+  entries: readonly IndexedLogEntry[],
   params: {
     selectedParticipantIds: ReadonlySet<number>;
     participantMap: ReadonlyMap<number, Participant>;
@@ -139,8 +139,8 @@ export function queryTabularDataset(
     timestampRange: TimestampRange;
   },
 ): TabularDataset {
-  if (records !== cachedRecordsRef) {
-    cachedRecordsRef = records;
+  if (entries !== cachedEntriesRef) {
+    cachedEntriesRef = entries;
     tabularDatasetCache.clear();
   }
 
@@ -162,7 +162,7 @@ export function queryTabularDataset(
     return hit;
   }
 
-  const filtered = queryFilteredLogs(records, {
+  const filtered = queryFilteredLogs(entries, {
     participantIds: selectedParticipantIds,
     metricCategory,
     metricIds,

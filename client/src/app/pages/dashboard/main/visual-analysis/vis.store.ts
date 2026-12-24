@@ -5,7 +5,7 @@
  */
 
 import { computed, inject, LOCALE_ID } from '@angular/core';
-import { IndexedLogRecord, MetricCategory, resolveLogMetricId } from '@core/models/log-record';
+import { IndexedLogEntry, MetricCategory, resolveLogMetricId } from '@core/models/log-entry';
 import { Module } from '@core/models/module';
 import { Participant } from '@core/models/participant';
 import { Section } from '@core/models/section';
@@ -38,6 +38,9 @@ import {
  * Types & Constants
  ********************************************************************/
 
+/* Intermediate or complete user-selected timestamp range allowing open ends during picking. */
+export type PartialTimestampRange = readonly [start: number | null, end: number | null];
+
 /* View-specific display options extending base ECharts visual options. */
 export type VisOptions = ChartDisplayOptions & {
   distributionAxis: 'element' | 'time';
@@ -49,7 +52,7 @@ export type VisOptions = ChartDisplayOptions & {
 
 /* Core reactive configuration state managed by VisualAnalysisStore. */
 export type VisualAnalysisState = {
-  dateRange: TimestampRange | null;
+  dateRange: PartialTimestampRange | null;
   timeGrouping: TimeGrouping;
   maxScale: number | null;
   sessionTimeoutMinutes: number;
@@ -59,7 +62,7 @@ export type VisualAnalysisState = {
 
 /* Read-only dataset slice exposed to visualization input builders. */
 export type VisDataset = {
-  records: readonly IndexedLogRecord[];
+  entries: readonly IndexedLogEntry[];
   participantMap: ReadonlyMap<number, Participant>;
   componentMap: ReadonlyMap<number, LogComponent>;
   eventMap: ReadonlyMap<number, LogEvent>;
@@ -143,7 +146,7 @@ export const VisualAnalysisStore = signalStore(
 
   withComputed((store) => {
     const { datasetStore, metricsStore, participantsStore, sessionStore } = store;
-    const logRecords = datasetStore.logRecords;
+    const logEntries = datasetStore.logEntries;
     const category = metricsStore.category;
 
     /** Active Moodle course identifier, or `null` when no course is loaded. */
@@ -185,25 +188,25 @@ export const VisualAnalysisStore = signalStore(
       () => universeParticipantIds().size > 0 && effectiveMetricIds().size > 0,
     );
 
-    /** `true` when `timeGrouping` aggregates cyclically (`'hour'` or `'weekday'`) without date clamping. */
+    /** `true` when `timeGrouping` aggregates cyclically (`'hour'` or `'weekday'`). */
     const isCyclicGrouping = computed<boolean>(() => {
       const grouping = store.timeGrouping();
       return grouping === 'hour' || grouping === 'weekday';
     });
 
-    /** Full dataset chronological bounds in Unix ms, or `null` when no records exist. */
+    /** Full dataset chronological bounds in Unix ms, or `null` when no entries exist. */
     const datasetTimeBounds = computed<TimestampRange | null>(() => {
-      const records = logRecords();
-      if (records.length === 0) return null;
+      const entries = logEntries();
+      if (entries.length === 0) return null;
 
-      const maxMs = secondsToMs(records[0].timestamp);
-      const minMs = secondsToMs(records[records.length - 1].timestamp);
+      const maxMs = secondsToMs(entries[0].timestamp);
+      const minMs = secondsToMs(entries[entries.length - 1].timestamp);
       return minMs <= maxMs ? [minMs, maxMs] : [maxMs, minMs];
     });
 
     /**
      * Default reference date range in Unix ms following UBUMonitor manual rules:
-     * - Start: course `startDateTs` configured in Moodle (falling back to earliest log record or today).
+     * - Start: course `startDateTs` configured in Moodle (falling back to earliest log entry or today).
      * - End: minimum of current timestamp and Moodle course `endDateTs` (when defined).
      */
     const defaultDateRange = computed<TimestampRange>(() => {
@@ -227,12 +230,12 @@ export const VisualAnalysisStore = signalStore(
     });
 
     /**
-     * Chronological bounds in Unix ms of records matching the active participant universe
+     * Chronological bounds in Unix ms of entries matching the active participant universe
      * and selected metrics, used to constrain picker bounds.
      */
-    const selectedRecordsTimeBounds = computed<TimestampRange | null>(() => {
-      const records = logRecords();
-      if (records.length === 0 || !hasActiveSelection()) return null;
+    const selectedEntriesTimeBounds = computed<TimestampRange | null>(() => {
+      const entries = logEntries();
+      if (entries.length === 0 || !hasActiveSelection()) return null;
 
       const participantIds = universeParticipantIds();
       const metricIds = effectiveMetricIds();
@@ -241,32 +244,32 @@ export const VisualAnalysisStore = signalStore(
       let maxMs = -Infinity;
       let minMs = Infinity;
 
-      for (let index = 0; index < records.length; index++) {
-        const record = records[index];
-        const participantId = record.attributes.userId;
+      for (let index = 0; index < entries.length; index++) {
+        const entry = entries[index];
+        const participantId = entry.attributes.userId;
         if (participantId === undefined || !participantIds.has(participantId)) {
           continue;
         }
 
-        const metricId = resolveLogMetricId(record, activeCategory);
+        const metricId = resolveLogMetricId(entry, activeCategory);
         if (metricId !== undefined && metricIds.has(metricId)) {
-          maxMs = secondsToMs(record.timestamp);
+          maxMs = secondsToMs(entry.timestamp);
           break;
         }
       }
 
       if (!Number.isFinite(maxMs)) return null;
 
-      for (let index = records.length - 1; index >= 0; index--) {
-        const record = records[index];
-        const participantId = record.attributes.userId;
+      for (let index = entries.length - 1; index >= 0; index--) {
+        const entry = entries[index];
+        const participantId = entry.attributes.userId;
         if (participantId === undefined || !participantIds.has(participantId)) {
           continue;
         }
 
-        const metricId = resolveLogMetricId(record, activeCategory);
+        const metricId = resolveLogMetricId(entry, activeCategory);
         if (metricId !== undefined && metricIds.has(metricId)) {
-          minMs = secondsToMs(record.timestamp);
+          minMs = secondsToMs(entry.timestamp);
           break;
         }
       }
@@ -274,28 +277,37 @@ export const VisualAnalysisStore = signalStore(
       return minMs <= maxMs ? [minMs, maxMs] : [maxMs, minMs];
     });
 
-    /** Whether any records match the active participant universe and metrics (ignoring date filter). */
-    const hasSelectionData = computed(() => selectedRecordsTimeBounds() !== null);
+    /** Whether any entries match the active participant universe and metrics (ignoring date filter). */
+    const hasSelectionData = computed(() => selectedEntriesTimeBounds() !== null);
 
-    /** Time bounds derived from matching records, falling back to dataset bounds or default range. */
+    /** Time bounds derived from matching entries, falling back to dataset bounds or default range. */
     const activeTimeBounds = computed<TimestampRange>(
-      () => selectedRecordsTimeBounds() ?? datasetTimeBounds() ?? defaultDateRange(),
+      () => selectedEntriesTimeBounds() ?? datasetTimeBounds() ?? defaultDateRange(),
     );
 
-    /** Explicit user date range, falling back to {@link defaultDateRange}. */
-    const activeDateRange = computed<TimestampRange>(() => store.dateRange() ?? defaultDateRange());
+    /** Explicit user date range resolved to complete bounds, falling back to {@link activeTimeBounds}. */
+    const activeDateRange = computed<TimestampRange>(() => {
+      const bounds = activeTimeBounds();
+      const explicit = store.dateRange();
+      if (!explicit) return bounds;
+
+      return [explicit[0] ?? bounds[0], explicit[1] ?? bounds[1]];
+    });
 
     /** Resolved timestamp range `[startMs, endMs]` clamped to {@link activeTimeBounds}. */
     const effectiveRange = computed<TimestampRange>(() => {
       const bounds = activeTimeBounds();
-      if (isCyclicGrouping()) {
+      const explicit = store.dateRange();
+
+      if (!explicit) {
         return bounds;
       }
 
-      const explicit = activeDateRange();
-      const startMs = Math.max(explicit[0], bounds[0]);
-      const endMs = Math.min(explicit[1], bounds[1]);
-      return startMs <= endMs ? [startMs, endMs] : explicit;
+      const resolvedStart = explicit[0] ?? bounds[0];
+      const resolvedEnd = explicit[1] ?? bounds[1];
+      const startMs = Math.max(resolvedStart, bounds[0]);
+      const endMs = Math.min(resolvedEnd, bounds[1]);
+      return startMs <= endMs ? [startMs, endMs] : [resolvedStart, resolvedEnd];
     });
 
     /** Earliest selectable `Date` bound for the date-range picker. */
@@ -314,15 +326,21 @@ export const VisualAnalysisStore = signalStore(
       return new Date(ms);
     });
 
-    /** Current start `Date` displayed in the date-range picker. */
-    const startDate = computed<Date>(() => new Date(activeDateRange()[0]));
+    /** Current start `Date` displayed in the date-range picker, or `null` when unset. */
+    const startDate = computed<Date | null>(() => {
+      const startMs = store.dateRange()?.[0];
+      return startMs !== null && startMs !== undefined ? new Date(startMs) : null;
+    });
 
-    /** Current end `Date` displayed in the date-range picker. */
-    const endDate = computed<Date>(() => new Date(activeDateRange()[1]));
+    /** Current end `Date` displayed in the date-range picker, or `null` when unset. */
+    const endDate = computed<Date | null>(() => {
+      const endMs = store.dateRange()?.[1];
+      return endMs !== null && endMs !== undefined ? new Date(endMs) : null;
+    });
 
-    /** Read-only snapshot of dataset maps and log records passed to visualization builders. */
+    /** Read-only snapshot of dataset maps and log entries passed to visualization builders. */
     const visualizationDataset = computed<VisDataset>(() => ({
-      records: logRecords(),
+      entries: logEntries(),
       participantMap: datasetStore.participantMap(),
       componentMap: datasetStore.componentMap(),
       eventMap: datasetStore.eventMap(),
@@ -333,11 +351,11 @@ export const VisualAnalysisStore = signalStore(
     /** Localized axis label for the active metric category. */
     const activeCategoryLabel = computed(() => CATEGORY_AXIS_LABELS[category()]);
 
-    /** `true` when at least one log record exists within `effectiveRange` for the active selection. */
+    /** `true` when at least one log entry exists within `effectiveRange` for the active selection. */
     const hasData = computed(() => {
       if (!hasActiveSelection()) return false;
 
-      return hasMatchingLogs(logRecords(), {
+      return hasMatchingLogs(logEntries(), {
         participantIds: universeParticipantIds(),
         metricCategory: category(),
         metricIds: effectiveMetricIds(),
@@ -386,7 +404,7 @@ export const VisualAnalysisStore = signalStore(
       isCyclicGrouping,
       datasetTimeBounds,
       defaultDateRange,
-      selectedRecordsTimeBounds,
+      selectedEntriesTimeBounds,
       hasSelectionData,
       activeTimeBounds,
       activeDateRange,
@@ -425,52 +443,40 @@ export const VisualAnalysisStore = signalStore(
     /**
      * Sets the explicit user-selected timestamp range (in Unix ms), or resets to defaults when `null`.
      *
-     * @param dateRange Complete timestamp bounds tuple `[startMs, endMs]`, or `null`.
+     * @param dateRange Complete or partial timestamp bounds tuple `[startMs, endMs]`, or `null`.
      */
-    setDateRange(dateRange: TimestampRange | null): void {
+    setDateRange(dateRange: PartialTimestampRange | null): void {
       patchState(store, { dateRange });
     },
 
     /**
      * Updates the start boundary of the active date range, snapping to start-of-day ms.
-     * When `date` is `null`, restores the default start boundary (or resets to defaults).
+     * Leaves the end boundary `null` while the user is still selecting a range.
      *
-     * @param date Selected start `Date`, or `null` to restore the default start boundary.
+     * @param date Selected start `Date`, or `null` to clear the range.
      */
     setStartDate(date: Date | null): void {
-      const defaults = store.defaultDateRange();
-      const endMs = store.activeDateRange()[1];
-
       if (!date) {
-        patchState(store, {
-          dateRange: endMs === defaults[1] ? null : [defaults[0], endMs],
-        });
+        patchState(store, { dateRange: null });
         return;
       }
 
       const startMs = dateToBoundaryMs(date, 'start');
-      const resolvedEndMs = endMs >= startMs ? endMs : dateToBoundaryMs(date, 'end');
-      patchState(store, { dateRange: [startMs, resolvedEndMs] });
+      patchState(store, { dateRange: [startMs, null] });
     },
 
     /**
      * Updates the end boundary of the active date range, snapping to end-of-day ms.
-     * When `date` is `null`, restores the default end boundary (or resets to defaults).
+     * Ignores `null` so intermediate picker events do not clear an in-progress start selection.
      *
-     * @param date Selected end `Date`, or `null` to restore the default end boundary.
+     * @param date Selected end `Date`, or `null`.
      */
     setEndDate(date: Date | null): void {
-      const defaults = store.defaultDateRange();
-      const startMs = store.activeDateRange()[0];
+      if (!date) return;
 
-      if (!date) {
-        patchState(store, {
-          dateRange: startMs === defaults[0] ? null : [startMs, defaults[1]],
-        });
-        return;
-      }
-
+      const current = store.dateRange();
       const endMs = dateToBoundaryMs(date, 'end');
+      const startMs = current?.[0] ?? store.activeTimeBounds()[0];
       const resolvedStartMs = startMs <= endMs ? startMs : dateToBoundaryMs(date, 'start');
       patchState(store, { dateRange: [resolvedStartMs, endMs] });
     },

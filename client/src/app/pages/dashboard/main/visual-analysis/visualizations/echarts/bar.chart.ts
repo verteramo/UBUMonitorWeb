@@ -124,7 +124,7 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BarChartComponent {
-  /** Tabular dataset containing series names and row records. */
+  /** Tabular dataset containing series names and row entries. */
   readonly dataset = input.required<EChartsTableDataset>();
 
   /** Initial flag swapping rows and columns across series and categories. */
@@ -137,7 +137,7 @@ export class BarChartComponent {
   readonly categoryAxisTitle = input<string>($localize`Category`);
 
   /** Label for the numeric value axis. */
-  readonly valueAxisTitle = input<string>($localize`Records`);
+  readonly valueAxisTitle = input<string>($localize`Entries`);
 
   /** Label for the series axis when categories and series are swapped. */
   readonly seriesAxisTitle = input<string>($localize`Cohort`);

@@ -7,7 +7,7 @@
 /**
  * Activity log entry recorded by Moodle for a user interaction within a course.
  */
-export type LogRecord = {
+export type LogEntry = {
   timestamp: number;
   component: string;
   event: string;
@@ -24,35 +24,35 @@ export type LogRecord = {
  * Activity log entry enriched with deterministic 32-bit FNV-1a identifiers
  * for component and component-event pairs.
  */
-export type IndexedLogRecord = LogRecord & {
+export type IndexedLogEntry = LogEntry & {
   componentId: number;
   eventId: number;
 };
 
 /**
- * Domain dimensions used to classify and aggregate course activity log records.
+ * Domain dimensions used to classify and aggregate course activity log entries.
  */
 export type MetricCategory = 'components' | 'events' | 'modules' | 'sections';
 
 /**
- * Extracts the domain metric identifier from an {@link IndexedLogRecord} for the active category.
+ * Extracts the domain metric identifier from an {@link IndexedLogEntry} for the active category.
  *
- * @param record Indexed log record to inspect.
+ * @param entry Indexed log entry to inspect.
  * @param category Active metric category determining which attribute to read.
  * @returns Metric identifier for the given category, or `undefined` when absent.
  */
 export function resolveLogMetricId(
-  record: IndexedLogRecord,
+  entry: IndexedLogEntry,
   category: MetricCategory,
 ): number | undefined {
   switch (category) {
     case 'components':
-      return record.componentId;
+      return entry.componentId;
     case 'events':
-      return record.eventId;
+      return entry.eventId;
     case 'modules':
-      return record.attributes.moduleId;
+      return entry.attributes.moduleId;
     case 'sections':
-      return record.attributes.sectionId;
+      return entry.attributes.sectionId;
   }
 }

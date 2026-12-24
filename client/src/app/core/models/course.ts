@@ -5,6 +5,14 @@
  */
 
 /**
+ * Metadata describing a persisted course dataset snapshot.
+ */
+export type Snapshot = {
+  name: string;
+  timestamp: number;
+};
+
+/**
  * Moodle course.
  */
 export type Course = {
@@ -24,4 +32,5 @@ export type Course = {
   endDateTs: number | null;
   lastAccessTs: number | null;
   url: string;
+  snapshots: Snapshot[];
 };

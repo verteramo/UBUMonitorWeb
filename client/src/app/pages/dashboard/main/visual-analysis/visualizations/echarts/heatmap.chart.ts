@@ -285,7 +285,7 @@ export class HeatmapChartComponent {
       },
       series: [
         {
-          name: $localize`Records`,
+          name: $localize`Entries`,
           type: 'heatmap',
           data: cells,
           label: {

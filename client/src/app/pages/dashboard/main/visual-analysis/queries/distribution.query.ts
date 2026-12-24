@@ -4,15 +4,15 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { IndexedLogRecord, MetricCategory } from '@core/models/log-record';
+import { IndexedLogEntry, MetricCategory } from '@core/models/log-entry';
 import { Participant } from '@core/models/participant';
 import { ParticipantCohort } from '@pages/dashboard/sidenav/participants/participants.store';
 import { TimestampRange } from '@shared/utils/date.util';
 import {
-  kernelDensityEstimation,
-  quantileSorted,
-  mean as sampleMean,
-  sampleStandardDeviation,
+    kernelDensityEstimation,
+    quantileSorted,
+    mean as sampleMean,
+    sampleStandardDeviation,
 } from 'simple-statistics';
 import { aggregateParticipantBucketCounts, queryParticipantMetricMatrix } from './log.query';
 import { TimeGrouping, createTimeAxisView } from './time-axis';
@@ -255,7 +255,7 @@ function buildCohortSeries(
  * @returns Structured {@link DistributionDataset} ready for Boxplot or Violin rendering.
  */
 export function queryDistributionDataset(
-  records: readonly IndexedLogRecord[],
+  records: readonly IndexedLogEntry[],
   params: {
     axis: 'element' | 'time';
     cohorts: readonly ParticipantCohort[];

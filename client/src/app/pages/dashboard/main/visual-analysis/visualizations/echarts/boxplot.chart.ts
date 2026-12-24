@@ -192,7 +192,7 @@ export class BoxplotChartComponent {
   readonly categoryAxisTitle = input<string>($localize`Category`);
 
   /** Label for the numeric value axis. */
-  readonly valueAxisTitle = input<string>($localize`Records`);
+  readonly valueAxisTitle = input<string>($localize`Entries`);
 
   /** Shared chart visual display options. */
   readonly displayOptions = model<ChartDisplayOptions>({ ...DEFAULT_CHART_DISPLAY_OPTIONS });

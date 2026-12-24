@@ -5,7 +5,7 @@
  */
 
 import { ChangeDetectionStrategy, Component, Type } from '@angular/core';
-import { MetricCategory } from '@core/models/log-record';
+import { MetricCategory } from '@core/models/log-entry';
 import { ParticipantCohort } from '@pages/dashboard/sidenav/participants/participants.store';
 import { queryDistributionDataset } from './queries/distribution.query';
 import { queryParticipantMetricMatrix } from './queries/log.query';
@@ -192,7 +192,7 @@ function buildDistributionInputs(ctx: VisQueryContext): Record<string, unknown> 
   const effectiveGrouping: TimeGrouping = ctx.timeGrouping === 'all' ? 'day' : ctx.timeGrouping;
 
   return {
-    dataset: queryDistributionDataset(ctx.dataset.records, {
+    dataset: queryDistributionDataset(ctx.dataset.entries, {
       axis,
       cohorts: resolveVisibleCohorts(ctx),
       universeParticipantIds: ctx.universeParticipantIds,
@@ -208,7 +208,7 @@ function buildDistributionInputs(ctx: VisQueryContext): Record<string, unknown> 
     maxScale: ctx.maxScale,
     categoryAxisTitle:
       axis === 'time' ? TIME_GROUPING_AXIS_LABELS[effectiveGrouping] : ctx.activeCategoryLabel,
-    valueAxisTitle: $localize`Records`,
+    valueAxisTitle: $localize`Entries`,
     displayOptions: ctx.options,
   };
 }
@@ -260,7 +260,7 @@ function buildCumulativeInputs(
   const effectiveGrouping: TimeGrouping = ctx.timeGrouping === 'all' ? 'day' : ctx.timeGrouping;
 
   return {
-    dataset: queryCumulativeLineDataset(ctx.dataset.records, {
+    dataset: queryCumulativeLineDataset(ctx.dataset.entries, {
       mode,
       selectedParticipantIds: ctx.effectiveParticipantIds,
       filteredParticipantIds: ctx.filteredParticipantIds,
@@ -274,7 +274,7 @@ function buildCumulativeInputs(
     mode,
     maxScale: ctx.maxScale,
     categoryAxisTitle: TIME_GROUPING_AXIS_LABELS[effectiveGrouping],
-    valueAxisTitle: $localize`Records`,
+    valueAxisTitle: $localize`Entries`,
     displayOptions: ctx.options,
   };
 }
@@ -291,7 +291,7 @@ function buildScatterInputs(
   mode: 'by-participant' | 'by-element',
 ): Record<string, unknown> {
   return {
-    dataset: queryScatterDataset(ctx.dataset.records, {
+    dataset: queryScatterDataset(ctx.dataset.entries, {
       mode,
       selectedParticipantIds: ctx.effectiveParticipantIds,
       participantMap: ctx.dataset.participantMap,
@@ -345,7 +345,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
     component: DataTableComponent,
     buildInputs: (ctx) => ({
       columns: TABLE_COLUMNS,
-      rows: queryTabularDataset(ctx.dataset.records, {
+      rows: queryTabularDataset(ctx.dataset.entries, {
         selectedParticipantIds: ctx.effectiveParticipantIds,
         participantMap: ctx.dataset.participantMap,
         metricCategory: ctx.category,
@@ -369,7 +369,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
     component: BarChartComponent,
     buildInputs: (ctx) => ({
       dataset: mapMatrixToCohortTable(
-        queryParticipantMetricMatrix(ctx.dataset.records, {
+        queryParticipantMetricMatrix(ctx.dataset.entries, {
           participantIds: ctx.universeParticipantIds,
           metricCategory: ctx.category,
           metricIds: ctx.effectiveMetricIds,
@@ -380,7 +380,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
         resolveVisibleCohorts(ctx),
       ),
       categoryAxisTitle: ctx.activeCategoryLabel,
-      valueAxisTitle: $localize`Records`,
+      valueAxisTitle: $localize`Entries`,
       seriesAxisTitle: $localize`Cohort`,
       displayOptions: ctx.options,
     }),
@@ -394,7 +394,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
     capabilities: { ...BASE_CAPS, timeGrouping: true, maxScale: true },
     component: StackedBarChartComponent,
     buildInputs: (ctx) => ({
-      dataset: queryStackedBarDataset(ctx.dataset.records, {
+      dataset: queryStackedBarDataset(ctx.dataset.entries, {
         selectedParticipantIds: ctx.effectiveParticipantIds,
         filteredParticipantIds: ctx.filteredParticipantIds,
         participantMap: ctx.dataset.participantMap,
@@ -408,7 +408,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
       metricCount: ctx.effectiveMetricIds.size,
       maxScale: ctx.maxScale,
       categoryAxisTitle: TIME_GROUPING_AXIS_LABELS[ctx.timeGrouping],
-      valueAxisTitle: $localize`Records`,
+      valueAxisTitle: $localize`Entries`,
       displayOptions: ctx.options,
     }),
   },
@@ -431,7 +431,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
       const effectiveGrouping: TimeGrouping = ctx.timeGrouping === 'all' ? 'day' : ctx.timeGrouping;
 
       return {
-        dataset: queryHeatmapDataset(ctx.dataset.records, {
+        dataset: queryHeatmapDataset(ctx.dataset.entries, {
           selectedParticipantIds: ctx.effectiveParticipantIds,
           participantMap: ctx.dataset.participantMap,
           metricCategory: ctx.category,
@@ -499,7 +499,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
       const sessionTimeoutMinutes = ctx.sessionTimeoutMinutes ?? 60;
 
       return {
-        dataset: querySessionDataset(ctx.dataset.records, {
+        dataset: querySessionDataset(ctx.dataset.entries, {
           selectedParticipantIds: ctx.effectiveParticipantIds,
           participantMap: ctx.dataset.participantMap,
           metricCategory: ctx.category,

@@ -4,7 +4,7 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { IndexedLogRecord, MetricCategory } from '@core/models/log-record';
+import { IndexedLogEntry, MetricCategory } from '@core/models/log-entry';
 import { Participant } from '@core/models/participant';
 import { TimestampRange } from '@shared/utils/date.util';
 import { buildParticipantLabels, queryBucketedTimestamps } from './log.query';
@@ -102,7 +102,7 @@ function computeBucketSessionStats(
  * @returns Configured {@link SessionDataset}.
  */
 export function querySessionDataset(
-  records: readonly IndexedLogRecord[],
+  records: readonly IndexedLogEntry[],
   params: {
     selectedParticipantIds: ReadonlySet<number>;
     participantMap: ReadonlyMap<number, Participant>;

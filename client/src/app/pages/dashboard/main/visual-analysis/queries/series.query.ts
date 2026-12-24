@@ -4,15 +4,15 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { IndexedLogRecord, MetricCategory } from '@core/models/log-record';
+import { IndexedLogEntry, MetricCategory } from '@core/models/log-entry';
 import { Participant } from '@core/models/participant';
 import { TimestampRange } from '@shared/utils/date.util';
 import {
-  ParticipantLabelEntry,
-  aggregateParticipantBucketCounts,
-  aggregateParticipantMetricBucketCube,
-  buildParticipantLabels,
-  queryScatterEvents,
+    ParticipantLabelEntry,
+    aggregateParticipantBucketCounts,
+    aggregateParticipantMetricBucketCube,
+    buildParticipantLabels,
+    queryScatterEvents,
 } from './log.query';
 import { TimeGrouping, createTimeAxisView } from './time-axis';
 
@@ -139,7 +139,7 @@ export type ScatterDataset = {
  * @returns Configured {@link HeatmapDataset}.
  */
 export function queryHeatmapDataset(
-  records: readonly IndexedLogRecord[],
+  records: readonly IndexedLogEntry[],
   params: {
     selectedParticipantIds: ReadonlySet<number>;
     participantMap: ReadonlyMap<number, Participant>;
@@ -202,7 +202,7 @@ export function queryHeatmapDataset(
  * @returns Configured {@link CumulativeLineDataset}.
  */
 export function queryCumulativeLineDataset(
-  records: readonly IndexedLogRecord[],
+  records: readonly IndexedLogEntry[],
   params: {
     mode: 'absolute' | 'relative';
     selectedParticipantIds: ReadonlySet<number>;
@@ -327,7 +327,7 @@ export function queryCumulativeLineDataset(
  * @returns Configured {@link StackedBarDataset}.
  */
 export function queryStackedBarDataset(
-  records: readonly IndexedLogRecord[],
+  records: readonly IndexedLogEntry[],
   params: {
     selectedParticipantIds: ReadonlySet<number>;
     filteredParticipantIds: ReadonlySet<number>;
@@ -428,7 +428,7 @@ export function queryStackedBarDataset(
  * @returns Configured {@link ScatterDataset}.
  */
 export function queryScatterDataset(
-  records: readonly IndexedLogRecord[],
+  records: readonly IndexedLogEntry[],
   params: {
     mode: 'by-participant' | 'by-element';
     selectedParticipantIds: ReadonlySet<number>;
