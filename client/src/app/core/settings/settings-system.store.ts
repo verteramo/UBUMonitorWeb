@@ -5,7 +5,7 @@
  */
 
 import { computed, inject, signal } from '@angular/core';
-import { SystemService } from '@core/services/system.service';
+import { StorageService } from '@core/services/storage.service';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 import { cleanUrl } from '@shared/utils/string.util';
 import { Observable, finalize, map, of, take, tap } from 'rxjs';
@@ -59,7 +59,7 @@ function writeSystemCache(state: SettingsSystemState): void {
 
 /**
  * Root NgRx SignalStore managing persistent application-wide system settings synchronized
- * with `localStorage` and the public sidecar endpoint ({@link SystemService}).
+ * with `localStorage` and the public sidecar endpoint ({@link StorageService}).
  *
  * Serves as the source of truth on the login view and as the inheritance baseline
  * for authenticated users whose remote profile has not yet defined custom preferences.
@@ -79,7 +79,7 @@ export const SettingsSystemStore = signalStore(
     username: computed(() => usernames()[0] ?? ''),
   })),
 
-  withMethods((store, systemService = inject(SystemService)) => {
+  withMethods((store, storageService = inject(StorageService)) => {
     const isLoading = signal(false);
     let isHydrated = false;
 
@@ -106,8 +106,8 @@ export const SettingsSystemStore = signalStore(
     const persist = (onSettled?: () => void): void => {
       const snapshot = toSnapshot();
       writeSystemCache(snapshot);
-      systemService
-        .setSettings(snapshot)
+      storageService
+        .setPublic(snapshot)
         .pipe(finalize(() => onSettled?.()))
         .subscribe();
     };
@@ -118,7 +118,7 @@ export const SettingsSystemStore = signalStore(
 
       /**
        * Hydrates system settings from `localStorage` if cached or fetches them once from
-       * {@link SystemService}. Subsequent calls resolve immediately unless `force` is `true`.
+       * {@link StorageService}. Subsequent calls resolve immediately unless `force` is `true`.
        *
        * @param force Forces re-reading from cache/backend even if already hydrated.
        * @returns Observable completing once system settings are ready.
@@ -137,7 +137,7 @@ export const SettingsSystemStore = signalStore(
         }
 
         isLoading.set(true);
-        return systemService.getSettings<Partial<SettingsSystemState>>().pipe(
+        return storageService.getPublic<Partial<SettingsSystemState>>().pipe(
           take(1),
           tap({
             next: (remote) => {

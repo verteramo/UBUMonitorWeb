@@ -5,7 +5,7 @@
  */
 
 import { inject, signal } from '@angular/core';
-import { SessionService } from '@core/services/session.service';
+import { StorageService } from '@core/services/storage.service';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import {
   DEFAULT_SHORTCUTS,
@@ -57,7 +57,7 @@ function writeUserCache(state: SettingsUserState): void {
 
 /**
  * Root NgRx SignalStore managing persistent user settings synchronized per authenticated
- * session via `sessionStorage` and {@link SessionService}.
+ * session via `sessionStorage` and {@link StorageService}.
  *
  * Inherits current {@link SettingsSystemStore} defaults when the backend returns an empty `{}`
  * object, and evicts `sessionStorage` upon logout.
@@ -72,7 +72,7 @@ export const SettingsUserStore = signalStore(
   withMethods(
     (
       store,
-      sessionService = inject(SessionService),
+      storageService = inject(StorageService),
       settingsSystem = inject(SettingsSystemStore),
     ) => {
       const isLoading = signal(false);
@@ -95,8 +95,8 @@ export const SettingsUserStore = signalStore(
       const persist = (onSettled?: () => void): void => {
         const snapshot = toSnapshot();
         writeUserCache(snapshot);
-        sessionService
-          .setStorage(snapshot)
+        storageService
+          .setPrivate(snapshot)
           .pipe(finalize(() => onSettled?.()))
           .subscribe();
       };
@@ -107,7 +107,7 @@ export const SettingsUserStore = signalStore(
 
         /**
          * Hydrates user settings from `sessionStorage` if cached or fetches them from
-         * {@link SessionService}. Inherits {@link SettingsSystemStore} appearance defaults
+         * {@link StorageService}. Inherits {@link SettingsSystemStore} appearance defaults
          * for any unset properties.
          *
          * @param force Forces re-reading from cache/backend even if already hydrated.
@@ -127,7 +127,7 @@ export const SettingsUserStore = signalStore(
           }
 
           isLoading.set(true);
-          return sessionService.getStorage<Partial<SettingsUserState>>().pipe(
+          return storageService.getPrivate<Partial<SettingsUserState>>().pipe(
             take(1),
             tap({
               next: (remote) => {
