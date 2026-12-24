@@ -1,3 +1,9 @@
+#
+# This file is part of UBUMonitorWeb.
+#
+# @author Marcelo Verteramo Pérsico
+#
+
 name: Setup environment
 description: Sets up GraalVM, Gradle, Node.js, Rust, Tauri CLI, extracts project metadata, and ensures gradlew permissions
 
