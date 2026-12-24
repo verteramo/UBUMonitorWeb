@@ -6,9 +6,9 @@
 
 package es.ubu.lsi.ubumonitorweb.feature.course
 
-import es.ubu.lsi.ubumonitorweb.core.system.MarkdownService
-import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.preformatted
-import es.ubu.lsi.ubumonitorweb.core.system.ScrapingExtensions.resolveRelativeUrls
+import es.ubu.lsi.ubumonitorweb.core.text.MarkdownService
+import es.ubu.lsi.ubumonitorweb.core.text.ScrapingExtensions.preformatted
+import es.ubu.lsi.ubumonitorweb.core.text.ScrapingExtensions.resolveRelativeUrls
 import es.ubu.lsi.ubumonitorweb.domain.Badge
 import es.ubu.lsi.ubumonitorweb.domain.Course
 import es.ubu.lsi.ubumonitorweb.domain.Module
@@ -79,6 +79,7 @@ object CourseMappingExtensions {
       endDateTs = enddate?.takeIf { it > 0 },
       lastAccessTs = lastaccess?.takeIf { it > 0 },
       url = "$siteUrl/course/view.php?id=$id",
+      snapshots = emptyList(),
     )
 
   /**
