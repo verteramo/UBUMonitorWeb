@@ -11,8 +11,10 @@ package es.ubu.lsi.ubumonitorweb.domain
  *
  * @property token web service access token (`wstoken`) used for API calls.
  * @property sesskey CSRF session token (`sesskey`) used for authenticated web requests.
+ * @property secret Base64-encoded secret loaded from Moodle Private files, or `null` when using [VaultMode.PASSPHRASE].
  */
 data class Keyring(
   val token: String,
   val sesskey: String,
+  val secret: String?,
 )

@@ -7,7 +7,7 @@
 package es.ubu.lsi.ubumonitorweb.domain
 
 /**
- * Domain model for representing a parsed Moodle activity log record.
+ * Domain model for representing a parsed Moodle activity log entry.
  *
  * @property timestamp Unix epoch timestamp in seconds of the logged event.
  * @property component Moodle component or plugin that emitted the log event.
@@ -16,7 +16,7 @@ package es.ubu.lsi.ubumonitorweb.domain
  * @property ipAddress client IP address from which the action originated.
  * @property attributes structured key-value attributes extracted from the log description.
  */
-data class LogRecord(
+data class LogEntry(
   val timestamp: Long,
   val component: String,
   val event: String,

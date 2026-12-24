@@ -8,7 +8,6 @@ package es.ubu.lsi.ubumonitorweb.domain
 
 import es.ubu.lsi.ubumonitorweb.core.crypto.CryptoExtensions.hexString
 import es.ubu.lsi.ubumonitorweb.core.crypto.CryptoExtensions.md5
-import java.util.UUID
 
 /**
  * Domain model representing an SSO login passport used to verify authentication requests.
@@ -21,18 +20,17 @@ import java.util.UUID
  * ```
  *
  * @property site target Moodle site URL associated with the authentication request.
- * @property uuid unique identifier appended to the URL before computing the signature.
+ * @property value opaque passport value appended to the URL before computing the signature.
  *
- * @see UUID
- * @see es.ubu.lsi.ubumonitorweb.core.security.SiteService
+ * @see es.ubu.lsi.ubumonitorweb.feature.auth.SiteService
  * @see es.ubu.lsi.ubumonitorweb.core.crypto.CryptoExtensions
  */
 data class Passport(
   val site: String,
-  val uuid: String = UUID.randomUUID().toString(),
+  val value: String,
 ) {
   /**
-   * Lowercase hexadecimal MD5 digest of the concatenated [site] and [uuid].
+   * Lowercase hexadecimal MD5 digest of the concatenated [site] and [value].
    */
-  val signature: String = (site + uuid).md5().hexString
+  val signature: String = (site + value).md5().hexString
 }

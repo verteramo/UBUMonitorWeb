@@ -27,6 +27,7 @@ import java.time.ZoneId
  * @property siteVersion numeric version string of the Moodle instance, or `null` if unavailable.
  * @property siteRelease human-readable release string of the Moodle instance, or `null` if unavailable.
  * @property siteTimezone resolved default [ZoneId] configured on the Moodle server.
+ * @property requiresPassphrase whether the user must provide a passphrase to manage snapshot encryption keys.
  */
 data class User(
   val uid: String,
@@ -45,4 +46,5 @@ data class User(
   val siteVersion: String?,
   val siteRelease: String?,
   val siteTimezone: ZoneId,
+  val requiresPassphrase: Boolean,
 )
