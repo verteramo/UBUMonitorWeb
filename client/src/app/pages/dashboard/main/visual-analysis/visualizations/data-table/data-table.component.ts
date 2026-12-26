@@ -7,42 +7,42 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  computed,
-  effect,
-  inject,
-  input,
-  viewChild,
-  viewChildren,
+    ChangeDetectionStrategy,
+    Component,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    computed,
+    effect,
+    inject,
+    input,
+    viewChild,
+    viewChildren,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTable, MatTableModule } from '@angular/material/table';
-import { useSnack } from '@core/composables/snack';
 import { PlatformService } from '@core/platform/platform.service';
+import { useSnack } from '@shared/composables/snack';
 import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
 import { VisualizationExportHandler } from '@shared/models/visualization-export.model';
 import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 import {
-  STRUCTURED_EXPORT_FILTERS,
-  UNIFIED_EXPORT_FILTERS,
-  buildExportFilename,
-  canvasToImageBlob,
-  isImageExtension,
-  serializeTabularData,
+    STRUCTURED_EXPORT_FILTERS,
+    UNIFIED_EXPORT_FILTERS,
+    buildExportFilename,
+    canvasToImageBlob,
+    isImageExtension,
+    serializeTabularData,
 } from '@shared/utils/export.util';
 import { VisToolbarStore } from '../../toolbar/vis-toolbar.store';
 import {
-  DataTableStore,
-  MAX_INITIAL_COLUMN_WIDTH,
-  MIN_COLUMN_WIDTH,
-  TableRow,
-  TabularColumn,
+    DataTableStore,
+    MAX_INITIAL_COLUMN_WIDTH,
+    MIN_COLUMN_WIDTH,
+    TableRow,
+    TabularColumn,
 } from './data-table.store';
 
 /**

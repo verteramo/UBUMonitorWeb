@@ -55,11 +55,16 @@ tasks.register('embedClient', Sync) {
 }
 
 /******************************************************************************
- * WAR
- */
+ * WAR*/
 
-project(':service').sourceSets.named('main') {
-  resources.srcDir(tasks.named('embedClient').map { it.destinationDir.parentFile })
+def shouldEmbedClient =
+  project.hasProperty('embedClient') || gradle.startParameter.taskNames.any { taskName -> taskName.endsWith('buildWar') || taskName.endsWith('bootWar') || taskName.endsWith('buildApp')
+  }
+
+if (shouldEmbedClient) {
+  project(':service').sourceSets.named('main') {
+    resources.srcDir(tasks.named('embedClient').map { it.destinationDir.parentFile })
+  }
 }
 
 tasks.register('buildWar') {
@@ -70,8 +75,7 @@ tasks.register('buildWar') {
 }
 
 /******************************************************************************
- * App
- */
+ * App*/
 
 tasks.register('embedService', Sync) {
   dependsOn(':service:nativeCompile')

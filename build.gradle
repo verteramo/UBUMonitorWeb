@@ -11,6 +11,7 @@ plugins {
 
 apply from: 'gradle/metadata.gradle'
 apply from: 'gradle/building.gradle'
+apply from: 'gradle/cleaning.gradle'
 
 repositories {
   mavenCentral()

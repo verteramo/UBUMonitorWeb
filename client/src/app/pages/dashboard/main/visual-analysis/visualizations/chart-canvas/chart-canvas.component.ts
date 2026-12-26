@@ -5,35 +5,35 @@
  */
 
 import {
-  AfterViewInit,
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  Directive,
-  ElementRef,
-  LOCALE_ID,
-  ViewEncapsulation,
-  computed,
-  effect,
-  inject,
-  input,
-  model,
-  output,
-  viewChild,
+    AfterViewInit,
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    Directive,
+    ElementRef,
+    LOCALE_ID,
+    ViewEncapsulation,
+    computed,
+    effect,
+    inject,
+    input,
+    model,
+    output,
+    viewChild,
 } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
-import { useSnack } from '@core/composables/snack';
 import { PlatformService } from '@core/platform/platform.service';
+import { useSnack } from '@shared/composables/snack';
 import { VisualizationExportHandler } from '@shared/models/visualization-export.model';
 import {
-  IMAGE_EXPORT_FILTERS,
-  STRUCTURED_EXPORT_FILTERS,
-  TabularExportData,
-  UNIFIED_EXPORT_FILTERS,
-  buildExportFilename,
-  dataUrlToImageBlob,
-  isImageExtension,
-  serializeTabularData,
+    IMAGE_EXPORT_FILTERS,
+    STRUCTURED_EXPORT_FILTERS,
+    TabularExportData,
+    UNIFIED_EXPORT_FILTERS,
+    buildExportFilename,
+    dataUrlToImageBlob,
+    isImageExtension,
+    serializeTabularData,
 } from '@shared/utils/export.util';
 import * as echarts from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';

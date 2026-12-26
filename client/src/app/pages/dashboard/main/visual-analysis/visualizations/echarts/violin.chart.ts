@@ -110,10 +110,9 @@ import {
           [class.active]="isHorizontal()"
           [attr.aria-pressed]="isHorizontal()"
           i18n-aria-label
-          aria-label="Horizontal
+          aria-label="Horizontal"
           i18n-matTooltip
-          matTooltip="
-          Horizontal
+          matTooltip="Horizontal"
           (click)="toggleOrientation()"
         >
           <mat-icon class="horizontal-bar-icon" aria-hidden="true">bar_chart</mat-icon>

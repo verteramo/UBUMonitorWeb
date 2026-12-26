@@ -20,20 +20,21 @@ import {
 import { FormField, form, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { useSnack } from '@core/composables/snack';
 import { AppError } from '@core/interceptors/app-error';
 import { Site } from '@core/models/site';
 import { PlatformService } from '@core/platform/platform.service';
 import { AppearanceComponent } from '@shared/components/appearance.component';
 import { ExternalContentComponent } from '@shared/components/external-content.component';
-import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import { PictureComponent } from '@shared/components/picture.component';
+import { useDialog } from '@shared/composables/dialog';
+import { useSnack } from '@shared/composables/snack';
+import { ModalWindowComponent } from '@shared/dialogs/modal-window.component';
 import { AutocompleteDirective } from '@shared/directives/autocomplete.directive';
 import { cleanUrl, getURIParam } from '@shared/utils/string.util';
 import { url } from '@shared/validators/url.validator';
@@ -74,7 +75,6 @@ type CardHeaderContext = {
     MatInputModule,
     MatButtonModule,
     MatCheckboxModule,
-    MatDialogModule,
     MatIconModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
@@ -91,7 +91,10 @@ type CardHeaderContext = {
 })
 export class LoginComponent {
   private readonly snack = useSnack();
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = useDialog({
+    maxWidth: '480px',
+    maxHeight: '82vh',
+  });
   private readonly platformService = inject(PlatformService);
   private readonly consumedTokens = new Set<string>();
 
@@ -330,12 +333,7 @@ export class LoginComponent {
    * @returns Reference to the opened Material dialog.
    */
   private openNoticeDialog(data: NoticeDialogContext): MatDialogRef<unknown> {
-    return this.dialog.open(this.externalNoticeDialog(), {
-      width: '90vw',
-      maxWidth: '480px',
-      maxHeight: '82vh',
-      data,
-    });
+    return this.dialog.open(this.externalNoticeDialog(), { data });
   }
 
   /**

@@ -6,17 +6,17 @@
 
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { useSnack } from '@core/composables/snack';
 import { AppError } from '@core/interceptors/app-error';
 import { SessionStore } from '@core/stores/session.store';
 import { environment as env } from '@env/environment';
+import { useSnack } from '@shared/composables/snack';
 import { EMPTY, Observable, catchError, filter, fromEvent, map, throwError } from 'rxjs';
 import {
-  PlatformFileFilter,
-  PlatformOpenFileOptions,
-  PlatformSaveFileOptions,
-  PlatformService,
-  resolveFileExtension,
+    PlatformFileFilter,
+    PlatformOpenFileOptions,
+    PlatformSaveFileOptions,
+    PlatformService,
+    resolveFileExtension,
 } from './platform.service';
 
 /**

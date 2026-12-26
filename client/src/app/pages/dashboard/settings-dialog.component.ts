@@ -19,7 +19,7 @@ import {
   getPaletteOptions,
   getThemeOptions,
 } from '@core/settings/settings.model';
-import { ModalWindowComponent } from '@shared/components/modal-window.component';
+import { ModalWindowComponent } from '@shared/dialogs/modal-window.component';
 import {
   DEFAULT_SHORTCUTS,
   ShortcutAction,

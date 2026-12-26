@@ -164,14 +164,7 @@
 
                 <div class="course-badges">
                   @if (course.snapshots.length > 0) {
-                    <span
-                      class="snapshot-badge"
-                      [matTooltip]="course.snapshots.join(', ')"
-                      matTooltipPosition="above"
-                      [matTooltipShowDelay]="300"
-                      i18n-aria-label
-                      aria-label="Available snapshots"
-                    >
+                    <span class="snapshot-badge" i18n-aria-label aria-label="Available snapshots">
                       <mat-icon aria-hidden="true">history</mat-icon>
                       <span>{{ course.snapshots.length }}</span>
                     </span>

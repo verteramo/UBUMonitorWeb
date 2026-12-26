@@ -16,9 +16,9 @@ import {
   CarouselControlsComponent,
   HorizontalCarouselComponent,
 } from '@shared/components/horizontal-carousel.component';
-import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import { PictureComponent } from '@shared/components/picture.component';
 import { SectionCardComponent } from '@shared/components/section-card.component';
+import { ModalWindowComponent } from '@shared/dialogs/modal-window.component';
 import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
 
 /**

@@ -8,7 +8,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { ModalWindowComponent } from '@shared/components/modal-window.component';
+import { ModalWindowComponent } from '@shared/dialogs/modal-window.component';
 
 /**
  * Configuration payload for {@link ConfirmDialogComponent}.

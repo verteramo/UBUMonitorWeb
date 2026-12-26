@@ -1,0 +1,33 @@
+/*
+ * This file is part of UBUMonitorWeb.
+ *
+ * @author Marcelo Verteramo Pérsico
+ */
+
+/******************************************************************************
+ * Targets
+ *****************************************************************************/
+
+def cleanTargets = [client : ['.angular', '.gradle', 'build', 'dist'],
+                    service: ['bin', 'build'],
+                    tauri  : ['binaries', 'gen', 'target'],]
+
+/******************************************************************************
+ * Tasks
+ *****************************************************************************/
+
+cleanTargets.each { module, dirs ->
+  tasks.register("clean${module.capitalize()}", Delete) {
+    group = 'clean'
+    description = "Deletes generated artifacts and binaries for ${module}."
+    delete(dirs.collect { "${module}/${it}" })
+  }
+}
+
+tasks.register('cleanAll', Delete) {
+  group = 'clean'
+  description = 'Deletes all build outputs and binaries across client, service, and tauri.'
+
+  dependsOn(cleanTargets.keySet().collect { "clean${it.capitalize()}" })
+  delete(layout.buildDirectory)
+}

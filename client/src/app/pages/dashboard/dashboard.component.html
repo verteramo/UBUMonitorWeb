@@ -8,16 +8,10 @@
     [user]="session.currentUser()"
     [course]="session.currentCourse()"
     [sidebarOpen]="store.isSidenavOpened()"
-    [isSaving]="isSaving()"
-    [activeSnapshot]="activeSnapshot()"
     (changeCourse)="onChangeCourse()"
     (logout)="onLogout()"
     (toggleSidebar)="onToggleSidebar()"
     (openSettings)="onOpenSettings()"
-    (save)="onSave()"
-    (selectSnapshot)="onSelectSnapshot($event)"
-    (renameSnapshot)="onRenameSnapshot($event)"
-    (deleteSnapshot)="onDeleteSnapshot($event)"
   />
 </header>
 
@@ -74,7 +68,7 @@
     [user]="session.currentUser()"
     [course]="session.currentCourse()"
     [lastUpdate]="dataset.lastUpdatedAt()"
-    [activeSnapshot]="activeSnapshot()"
+    [activeSnapshot]="snapshotStore.activeSnapshot()"
     [isRefreshing]="dataset.isLoading()"
     (refresh)="dataset.refresh()"
   />

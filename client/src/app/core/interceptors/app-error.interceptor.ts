@@ -6,9 +6,9 @@
 
 import { HttpErrorResponse, HttpInterceptorFn, HttpStatusCode } from '@angular/common/http';
 import { inject, isDevMode } from '@angular/core';
-import { useSnack } from '@core/composables/snack';
 import { AppError } from '@core/interceptors/app-error';
 import { SessionStore } from '@core/stores/session.store';
+import { useSnack } from '@shared/composables/snack';
 import { catchError, EMPTY, throwError } from 'rxjs';
 
 /**

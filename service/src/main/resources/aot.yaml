@@ -26,37 +26,33 @@ proxied-interfaces:
 # Reflection Types
 ################################################################################
 reflection-types:
-  kotlin.collections.EmptyMap:
-    members:
-      - INVOKE_DECLARED_CONSTRUCTORS
-      - INVOKE_PUBLIC_CONSTRUCTORS
-  kotlin.collections.EmptyList:
-    members:
-      - INVOKE_DECLARED_CONSTRUCTORS
-      - INVOKE_PUBLIC_CONSTRUCTORS
+  java.lang:
+    - types: [ Boolean, Byte, Short, Integer, Long, Float, Double, Character, Number ]
+      fields: [ serialVersionUID ]
+      serialization: true
+
+  kotlin.collections:
+    - types: [ EmptyMap, EmptyList ]
+      members: [ INVOKE_DECLARED_CONSTRUCTORS, INVOKE_PUBLIC_CONSTRUCTORS ]
+
+  com.github.benmanes.caffeine.cache:
+    - types: [
+      SSMS, SSMSA, SSMSW, SSMSAW, SSMW, SSA, SSW,
+      PS, PSA, PSW, PSAW, PSAMS, PSAMW, PSMS, PSMSA, PSMSW, PSMSAW, PSMW,
+    ]
+      fields: [ FACTORY ]
+      members: [ INVOKE_DECLARED_CONSTRUCTORS, INVOKE_PUBLIC_CONSTRUCTORS ]
+    - types: [ LocalCacheFactory, NodeFactory ]
+      fields: [ FACTORY ]
+      members: [ INVOKE_DECLARED_CONSTRUCTORS ]
+
   # Springdoc CGLIB proxy:
   # https://github.com/springdoc/springdoc-openapi/issues/3155
   # https://github.com/springdoc/springdoc-openapi/issues/3205
-  org.springdoc.core.providers.SpringWebProvider$$SpringCGLIB$$0:
-    fields:
-      - CGLIB$FACTORY_DATA
-      - CGLIB$CALLBACK_FILTER
-    members:
-      - INVOKE_DECLARED_METHODS
-################################################################################
-# Reflection Packages
-################################################################################
-# Package-level reflection rules (useful for libraries that dynamically generate classes, such as Caffeine)
-reflection-packages:
-  com.github.benmanes.caffeine.cache:
-    filter:
-      fields:
-        - FACTORY
-    fields:
-      - FACTORY
-    members:
-      - INVOKE_DECLARED_CONSTRUCTORS
-      - INVOKE_PUBLIC_CONSTRUCTORS
+  org.springdoc.core.providers:
+    - types: [ SpringWebProvider$$SpringCGLIB$$0 ]
+      fields: [ CGLIB$FACTORY_DATA, CGLIB$CALLBACK_FILTER ]
+      members: [ INVOKE_DECLARED_METHODS ]
 ################################################################################
 # Binding Packages
 ################################################################################

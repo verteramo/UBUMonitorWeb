@@ -11,7 +11,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { ModalWindowComponent } from '@shared/components/modal-window.component';
+import { ModalWindowComponent } from '@shared/dialogs/modal-window.component';
 
 /**
  * Configuration payload for {@link InputDialogComponent}.

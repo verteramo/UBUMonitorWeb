@@ -20,7 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Course } from '@core/models/course';
 import { User } from '@core/models/user';
-import { AboutDialogComponent } from '@shared/components/about-dialog.component';
+import { AboutDialogComponent } from '@shared/dialogs/about-dialog.component';
 
 /** Interval in milliseconds for refreshing the elapsed time counter. */
 const LAST_UPDATE_TICK_MS = 1_000;

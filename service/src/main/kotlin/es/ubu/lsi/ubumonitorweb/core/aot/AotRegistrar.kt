@@ -21,7 +21,7 @@ import java.util.regex.Pattern
 
 /**
  * Runtime hints registrar for registering JDK dynamic proxies, reflection metadata,
- * and classpath resources required by GraalVM native image compilation.
+ * serialization metadata, and classpath resources required by GraalVM native image compilation.
  *
  * @see RuntimeHintsRegistrar
  * @see AotProperties
@@ -59,7 +59,7 @@ class AotRegistrar : RuntimeHintsRegistrar {
   }
 
   /**
-   * Registers dynamic proxy definitions, reflection rules, and resources for runtime-generated classes.
+   * Registers dynamic proxy definitions, reflection rules, serialization rules, and resources for runtime-generated classes.
    *
    * @param hints central registry for AOT runtime hints.
    * @param classLoader application class loader, or `null` if using the default loader.
@@ -75,35 +75,21 @@ class AotRegistrar : RuntimeHintsRegistrar {
       hints.proxies().registerJdkProxy(*group.map { TypeReference.of(it) }.toTypedArray())
     }
 
-    // Explicit reflection types (including optional fields like CGLIB/Springdoc)
-    properties.reflectionTypes.forEach { (className, entry) ->
-      hints.reflection().registerType(TypeReference.of(className)) { typeHint ->
-        entry.fields.forEach { fieldName -> typeHint.withField(fieldName) }
-        if (entry.members.isNotEmpty()) {
-          typeHint.withMembers(*entry.members.toTypedArray())
+    // Reflection types grouped by package
+    properties.reflectionTypes.forEach { (pkg, groups) ->
+      groups.forEach { group ->
+        group.types.forEach { typeName ->
+          hints.reflection().registerType(TypeReference.of("$pkg.$typeName")) { typeHint ->
+            group.fields.forEach { fieldName -> typeHint.withField(fieldName) }
+
+            if (group.members.isNotEmpty()) {
+              typeHint.withMembers(*group.members.toTypedArray())
+            }
+
+            typeHint.withJavaSerialization(group.serialization)
+          }
         }
       }
-    }
-
-    // Generic reflection rules by package (e.g. Caffeine classes matching filter criteria)
-    properties.reflectionPackages.forEach { (pkg, rule) ->
-      scanner
-        .findCandidateComponents(pkg)
-        .mapNotNull { it.beanClassName }
-        .filter { className -> rule.filter.namePattern?.matches(className) ?: true }
-        .mapNotNull { runCatching { Class.forName(it, false, classLoader) }.getOrNull() }
-        .filter { type ->
-          rule.filter.fields.all { fieldName ->
-            runCatching { type.getDeclaredField(fieldName) }.isSuccess
-          }
-        }.forEach { type ->
-          hints.reflection().registerType(type) { typeHint ->
-            rule.fields.forEach { fieldName -> typeHint.withField(fieldName) }
-            if (rule.members.isNotEmpty()) {
-              typeHint.withMembers(*rule.members.toTypedArray())
-            }
-          }
-        }
     }
 
     // Binding reflection metadata (scanned packages)

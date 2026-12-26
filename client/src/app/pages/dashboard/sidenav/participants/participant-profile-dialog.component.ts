@@ -14,12 +14,12 @@ import { BadgeService } from '@core/services/badge.service';
 import { AvatarComponent } from '@shared/components/avatar.component';
 import { CounterBadgeComponent } from '@shared/components/counter-badge.component';
 import {
-  CarouselControlsComponent,
-  HorizontalCarouselComponent,
+    CarouselControlsComponent,
+    HorizontalCarouselComponent,
 } from '@shared/components/horizontal-carousel.component';
-import { ModalWindowComponent } from '@shared/components/modal-window.component';
 import { PictureComponent } from '@shared/components/picture.component';
 import { SectionCardComponent } from '@shared/components/section-card.component';
+import { ModalWindowComponent } from '@shared/dialogs/modal-window.component';
 import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
 

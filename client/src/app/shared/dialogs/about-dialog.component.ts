@@ -8,10 +8,10 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import projectMetadata from '@root/project.json';
 import articlesData from '@shared/data/articles.json';
-import { CounterBadgeComponent } from './counter-badge.component';
+import { CounterBadgeComponent } from '../components/counter-badge.component';
+import { PictureComponent } from '../components/picture.component';
+import { SectionCardComponent } from '../components/section-card.component';
 import { ModalWindowComponent } from './modal-window.component';
-import { PictureComponent } from './picture.component';
-import { SectionCardComponent } from './section-card.component';
 
 interface ArticleReference {
   readonly title: string;
