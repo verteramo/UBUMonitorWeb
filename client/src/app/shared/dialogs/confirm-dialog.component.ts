@@ -68,8 +68,8 @@ export class ConfirmDialogComponent {
   private readonly dialogRef = inject(MatDialogRef<ConfirmDialogComponent, boolean>);
   protected readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);
 
-  protected readonly defaultConfirmLabel = $localize`Confirm`;
-  protected readonly defaultCancelLabel = $localize`Cancel`;
+  protected readonly defaultConfirmLabel = $localize`:@@common.confirm:Confirm`;
+  protected readonly defaultCancelLabel = $localize`:@@common.cancel:Cancel`;
 
   /** Closes the dialog emitting `false`. */
   protected onCancel(): void {

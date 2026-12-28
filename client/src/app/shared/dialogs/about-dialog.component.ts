@@ -157,14 +157,14 @@ interface ArticleItem extends ArticleReference {
 
       <div class="app-modal-islands">
         <div class="app-modal-kv-grid single-kv-grid">
-          <app-section-card i18n-heading heading="Project" [subgrid]="true">
+          <app-section-card i18n-heading="@@shared.project" heading="Project" [subgrid]="true">
             <div class="app-kv-list app-modal-subgrid">
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
                     >deployed_code</mat-icon
                   >
-                  <span i18n>Identifier</span>
+                  <span i18n="@@shared.identifier">Identifier</span>
                 </span>
                 <span class="app-kv-value">{{ metadata.group }}.{{ metadata.name }}</span>
               </div>
@@ -172,7 +172,7 @@ interface ArticleItem extends ArticleReference {
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon aria-hidden="true">balance</mat-icon>
-                  <span i18n>License</span>
+                  <span i18n="@@shared.license">License</span>
                 </span>
                 <span class="app-kv-value">{{ metadata.license }}</span>
               </div>
@@ -180,7 +180,7 @@ interface ArticleItem extends ArticleReference {
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon aria-hidden="true">code</mat-icon>
-                  <span i18n>Repository</span>
+                  <span i18n="@@shared.repository">Repository</span>
                 </span>
                 <a
                   class="app-kv-value app-external-link"
@@ -196,7 +196,7 @@ interface ArticleItem extends ArticleReference {
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon aria-hidden="true">attribution</mat-icon>
-                  <span i18n>Authors</span>
+                  <span i18n="@@shared.authors">Authors</span>
                 </span>
                 <span class="app-kv-value">{{ authorsLabel }}</span>
               </div>
@@ -205,10 +205,10 @@ interface ArticleItem extends ArticleReference {
         </div>
 
         <app-section-card
-          i18n-heading
+          i18n-heading="@@shared.articles"
           heading="Articles"
           [empty]="!articles.length"
-          i18n-emptyMessage
+          i18n-emptyMessage="@@shared.noArticlesAvailable"
           emptyMessage="No articles available"
         >
           <app-counter-badge

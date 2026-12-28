@@ -24,7 +24,7 @@
       <button
         type="button"
         class="clear-btn"
-        i18n-aria-label
+        i18n-aria-label="@@common.clearSearch"
         aria-label="Clear search"
         (click)="onClearTerm()"
       >
@@ -47,7 +47,7 @@
         class="filter-menu-btn"
         [class.has-filters]="activeCount > 0"
         [matMenuTriggerFor]="filterMenu"
-        i18n-aria-label
+        i18n-aria-label="@@common.filters"
         aria-label="Filters"
       >
         <mat-icon aria-hidden="true">filter_alt</mat-icon>
@@ -62,7 +62,7 @@
         xPosition="before"
         [overlapTrigger]="false"
       >
-        <div class="menu-header" i18n>Filters</div>
+        <div class="menu-header" i18n="@@common.filters">Filters</div>
         <mat-divider />
         <div class="filters-menu-content" (click)="onMenuContentClick($event)">
           <ng-container *ngTemplateOutlet="filtersTpl" />

@@ -7,6 +7,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { platform } from '@core/platform';
 
 /**
  * Container for rendering pre-prepared external HTML content inside a panel
@@ -102,7 +103,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
       </button>
     </div>
 
-    <div class="content-body" [innerHTML]="content()"></div>
+    <div class="content-body" [innerHTML]="content()" (click)="onContentClick($event)"></div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -111,5 +112,20 @@ export class ExternalContentComponent {
   readonly content = input.required<string>();
 
   /** Localized warning text shown in the tooltip and accessible label. */
-  readonly label = input<string>($localize`External content`);
+  readonly label = input<string>($localize`:@@shared.externalContent:External content`);
+
+  /**
+   * Intercepts clicks on anchor elements so external links open safely via the
+   * active platform service instead of navigating the application window.
+   */
+  protected onContentClick(event: MouseEvent): void {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const anchor = target.closest('a[href]');
+    if (!(anchor instanceof HTMLAnchorElement) || !anchor.href) return;
+
+    event.preventDefault();
+    void platform.openExternalUrl(anchor.href);
+  }
 }

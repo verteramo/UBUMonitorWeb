@@ -90,6 +90,6 @@ export class PanelCountBadgeComponent {
   );
 
   protected readonly ariaLabel = computed(
-    () => $localize`Filtered: ${this.filteredCount()} · Effective: ${this.effectiveCount()}`,
+    () => $localize`:@@shared.filteredEffective:Filtered: ${this.filteredCount()} · Effective: ${this.effectiveCount()}`,
   );
 }

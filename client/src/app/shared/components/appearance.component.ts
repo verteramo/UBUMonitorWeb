@@ -93,10 +93,10 @@ import { SettingsStore } from '@core/settings/settings.store';
       mat-icon-button
       type="button"
       [matMenuTriggerFor]="languageMenu"
-      i18n-matTooltip
+      i18n-matTooltip="@@common.language"
       matTooltip="Language"
       [matTooltipDisabled]="languageTrigger.menuOpen"
-      i18n-aria-label
+      i18n-aria-label="@@common.language"
       aria-label="Language"
     >
       <mat-icon aria-hidden="true">language</mat-icon>
@@ -104,7 +104,7 @@ import { SettingsStore } from '@core/settings/settings.store';
     </button>
 
     <mat-menu #languageMenu="matMenu" class="app-window-menu" [overlapTrigger]="false">
-      <div class="menu-header" i18n>Language</div>
+      <div class="menu-header" i18n="@@common.language">Language</div>
       <mat-divider />
 
       @for (option of localeOptions(); track option.id) {
@@ -134,17 +134,17 @@ import { SettingsStore } from '@core/settings/settings.store';
       mat-icon-button
       type="button"
       [matMenuTriggerFor]="paletteMenu"
-      i18n-matTooltip
+      i18n-matTooltip="@@common.colorPalette"
       matTooltip="Color palette"
       [matTooltipDisabled]="paletteTrigger.menuOpen"
-      i18n-aria-label
+      i18n-aria-label="@@common.colorPalette"
       aria-label="Color palette"
     >
       <mat-icon aria-hidden="true">palette</mat-icon>
     </button>
 
     <mat-menu #paletteMenu="matMenu" class="app-window-menu" [overlapTrigger]="false">
-      <div class="menu-header" i18n>Color palette</div>
+      <div class="menu-header" i18n="@@common.colorPalette">Color palette</div>
       <mat-divider />
 
       @for (option of paletteOptions(); track option.id) {
@@ -214,11 +214,11 @@ export class AppearanceComponent {
   protected readonly nextThemeLabel = computed(() => {
     switch (this.settings.nextTheme()) {
       case 'light':
-        return $localize`Switch to light mode`;
+        return $localize`:@@shared.switchToLightMode:Switch to light mode`;
       case 'dark':
-        return $localize`Switch to dark mode`;
+        return $localize`:@@shared.switchToDarkMode:Switch to dark mode`;
       case 'system':
-        return $localize`Switch to system mode`;
+        return $localize`:@@shared.switchToSystemMode:Switch to system mode`;
     }
   });
 

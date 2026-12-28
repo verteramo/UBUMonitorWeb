@@ -6,6 +6,7 @@
 
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialogModule } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -15,6 +16,11 @@ import { Course } from '@core/models/course';
 import { SnapshotStore } from '@core/stores/snapshot.store';
 import { useDialog } from '@shared/composables/dialog';
 import { SecondsPipe } from '@shared/pipes/seconds.pipe';
+import {
+  SnapshotDialogComponent,
+  SnapshotDialogData,
+  SnapshotDialogResult,
+} from './snapshot-dialog.component';
 
 /**
  * Selector menu for switching between live Moodle data and persisted course snapshots,
@@ -25,6 +31,7 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
   imports: [
     SecondsPipe,
     MatButtonModule,
+    MatDialogModule,
     MatDividerModule,
     MatIconModule,
     MatMenuModule,
@@ -240,13 +247,13 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
       [overlapTrigger]="false"
       (closed)="onCancelRename()"
     >
-      <div class="menu-header" i18n>Source</div>
+      <div class="menu-header" i18n="@@shared.source">Source</div>
       <mat-divider />
 
       <button mat-menu-item (click)="snapshotStore.select(null)">
         <mat-icon aria-hidden="true">cloud_done</mat-icon>
         <span class="source-option-content">
-          <span class="source-option-text" i18n>Live (Moodle)</span>
+          <span class="source-option-text" i18n="@@common.liveMoodle">Live (Moodle)</span>
           @if (snapshotStore.activeSnapshot() === null) {
             <mat-icon class="source-check-icon" aria-hidden="true">check</mat-icon>
           }
@@ -268,7 +275,9 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
                   : snapshotStore.select(snapshot.name)
               "
             >
-              <mat-icon aria-hidden="true">history</mat-icon>
+              <mat-icon aria-hidden="true">
+                {{ snapshot.requiresPassphrase ? 'lock' : 'history' }}
+              </mat-icon>
               <span class="source-option-content">
                 <span class="source-option-meta">
                   @if (editingSnapshot() === snapshot.name) {
@@ -304,7 +313,7 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
                 matIconButton
                 type="button"
                 class="snapshot-action-btn confirm-snapshot-btn"
-                i18n-aria-label
+                i18n-aria-label="@@shared.saveName"
                 aria-label="Save name"
                 (mousedown)="$event.preventDefault()"
                 (click)="onCommitRename(snapshot.name, $event)"
@@ -315,7 +324,7 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
                 matIconButton
                 type="button"
                 class="snapshot-action-btn cancel-snapshot-btn"
-                i18n-aria-label
+                i18n-aria-label="@@common.cancel"
                 aria-label="Cancel"
                 (mousedown)="$event.preventDefault()"
                 (click)="onCancelRename($event)"
@@ -327,7 +336,7 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
                 matIconButton
                 type="button"
                 class="snapshot-action-btn rename-snapshot-btn"
-                i18n-aria-label
+                i18n-aria-label="@@shared.renameSnapshot"
                 aria-label="Rename snapshot"
                 (click)="onStartRename(snapshot.name, $event)"
               >
@@ -337,7 +346,7 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
                 matIconButton
                 type="button"
                 class="snapshot-action-btn delete-snapshot-btn"
-                i18n-aria-label
+                i18n-aria-label="@@common.deleteSnapshot"
                 aria-label="Delete snapshot"
                 (click)="onDeleteSnapshot(snapshot.name, $event)"
               >
@@ -352,7 +361,7 @@ import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 
       <button mat-menu-item [disabled]="snapshotStore.isSaving()" (click)="onSave()">
         <mat-icon aria-hidden="true">save</mat-icon>
-        <span i18n>Save current state</span>
+        <span i18n="@@shared.saveCurrentState">Save current state</span>
       </button>
     </mat-menu>
   `,
@@ -365,15 +374,18 @@ export class SnapshotSelectorComponent {
   /** Selected course containing available snapshots. */
   readonly course = input.required<Course>();
 
+  /** Whether a passphrase is required to encrypt/decrypt snapshots. */
+  readonly requiresPassphrase = input(false);
+
   /** Name of the snapshot currently being renamed inline, or `null`. */
   protected readonly editingSnapshot = signal<string | null>(null);
 
   /** Draft text for the inline snapshot rename input. */
   protected readonly editingName = signal('');
 
-  protected readonly liveLabel = $localize`Live (Moodle)`;
+  protected readonly liveLabel = $localize`:@@common.liveMoodle:Live (Moodle)`;
 
-  /** Opens the snapshot naming modal and delegates persistence to {@link SnapshotStore}. */
+  /** Opens the snapshot saving modal and delegates persistence to {@link SnapshotStore}. */
   protected onSave(): void {
     if (this.snapshotStore.isSaving()) {
       return;
@@ -381,17 +393,19 @@ export class SnapshotSelectorComponent {
 
     const existingNames = this.course().snapshots.map((s) => s.name);
     this.dialog
-      .prompt({
-        title: $localize`Save snapshot`,
-        label: $localize`Snapshot name`,
-        value: this.buildDefaultSnapshotLabel(existingNames),
-        icon: 'save',
-        confirmLabel: $localize`Save`,
-        confirmIcon: 'save',
-      })
-      .subscribe((name) => {
-        if (name) {
-          this.snapshotStore.save(name);
+      .open<SnapshotDialogComponent, SnapshotDialogData, SnapshotDialogResult>(
+        SnapshotDialogComponent,
+        {
+          data: {
+            defaultName: this.buildDefaultSnapshotLabel(existingNames),
+            requiresPassphrase: this.requiresPassphrase(),
+          },
+        },
+      )
+      .afterClosed()
+      .subscribe((result) => {
+        if (result) {
+          this.snapshotStore.save(result.name, result.passphrase);
         }
       });
   }
@@ -435,9 +449,9 @@ export class SnapshotSelectorComponent {
 
     this.dialog
       .confirm({
-        title: $localize`Delete snapshot`,
-        message: $localize`Are you sure you want to delete snapshot "${name}"?`,
-        confirmLabel: $localize`Delete`,
+        title: $localize`:@@common.deleteSnapshot:Delete snapshot`,
+        message: $localize`:@@shared.areYouSureYou:Are you sure you want to delete snapshot "${name}"?`,
+        confirmLabel: $localize`:@@shared.delete:Delete`,
         confirmIcon: 'delete',
         destructive: true,
       })
@@ -448,11 +462,11 @@ export class SnapshotSelectorComponent {
       });
   }
 
-  /** Generates the next available sequential default snapshot label (`snapshot-1`, `snapshot-2`, ...). */
+  /** Generates the next available sequential default snapshot label (`Snapshot-1`, `Snapshot-2`, ...). */
   private buildDefaultSnapshotLabel(existingNames: readonly string[]): string {
     const used = new Set(existingNames.map((n) => n.trim().toLowerCase()));
     let index = 1;
-    while (used.has(`Snapshot-${index}`)) {
+    while (used.has(`snapshot-${index}`)) {
       index++;
     }
     return `Snapshot-${index}`;

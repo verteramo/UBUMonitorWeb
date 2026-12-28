@@ -166,8 +166,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
         type="button"
         class="close-btn"
         matTooltip="Close"
-        i18n-matTooltip
-        i18n-aria-label
+        i18n-matTooltip="@@shared.mattooltip"
+        i18n-aria-label="@@common.close"
         aria-label="Close"
       >
         <mat-icon>close</mat-icon>

@@ -168,7 +168,7 @@ export function rangeMsToSeconds(rangeMs: TimestampRange): TimestampRange {
  */
 export function formatTimeAgo(timestampMs: number | null | undefined, nowMs: number): string {
   if (!timestampMs) {
-    return $localize`Never`;
+    return $localize`:@@common.never:Never`;
   }
 
   const diff = nowMs - timestampMs;
@@ -176,26 +176,26 @@ export function formatTimeAgo(timestampMs: number | null | undefined, nowMs: num
   if (diff >= YEAR_MS) {
     const years = Math.floor(diff / YEAR_MS);
     const months = Math.floor((diff % YEAR_MS) / MONTH_MS);
-    return months > 0 ? $localize`${years}y ${months}m` : $localize`${years}y`;
+    return months > 0 ? $localize`:@@shared.yM:${years}y ${months}m` : $localize`:@@shared.y:${years}y`;
   }
 
   if (diff >= MONTH_MS) {
-    return $localize`${Math.floor(diff / MONTH_MS)}m`;
+    return $localize`:@@shared.m:${Math.floor(diff / MONTH_MS)}m`;
   }
 
   if (diff >= DAY_MS) {
-    return $localize`${Math.floor(diff / DAY_MS)}d`;
+    return $localize`:@@shared.d:${Math.floor(diff / DAY_MS)}d`;
   }
 
   if (diff >= HOUR_MS) {
-    return $localize`${Math.floor(diff / HOUR_MS)}h`;
+    return $localize`:@@shared.h:${Math.floor(diff / HOUR_MS)}h`;
   }
 
   if (diff >= MINUTE_MS) {
-    return $localize`${Math.floor(diff / MINUTE_MS)}min`;
+    return $localize`:@@shared.min:${Math.floor(diff / MINUTE_MS)}min`;
   }
 
-  return $localize`Just now`;
+  return $localize`:@@shared.justNow:Just now`;
 }
 
 /**

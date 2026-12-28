@@ -134,11 +134,18 @@ export abstract class PlatformService {
   }
 
   /**
-   * Opens an external URL in the system browser (desktop) or current window (PWA).
+   * Validates that {@link url} uses an allowed HTTP(S) scheme and opens it in the
+   * system browser (desktop) or a new tab (PWA). Silently ignores invalid or
+   * disallowed URLs.
    *
    * @param url Target external URL.
    */
-  abstract openExternalUrl(url: string): Promise<void>;
+  async openExternalUrl(url: string): Promise<void> {
+    const parsedUrl = parseAllowedExternalUrl(url);
+    if (!parsedUrl) return;
+
+    await this.openValidatedExternalUrl(parsedUrl.href);
+  }
 
   /**
    * Prompts the user to save a file with selectable format filters and writes the generated
@@ -167,6 +174,13 @@ export abstract class PlatformService {
   }
 
   /**
+   * Platform-specific implementation that opens a pre-validated HTTP(S) URL.
+   *
+   * @param url Normalized HTTP(S) URL.
+   */
+  protected abstract openValidatedExternalUrl(url: string): Promise<void>;
+
+  /**
    * Emits raw deep-link callback URIs captured by the active platform mechanism.
    *
    * @returns Observable stream of raw callback URIs.
@@ -183,6 +197,24 @@ export abstract class PlatformService {
       filter((link): link is string => typeof link === 'string' && link.length > 0),
       distinctUntilChanged(),
     );
+  }
+}
+
+/**
+ * Parses {@link url} and returns it only when its protocol is `http:` or `https:`.
+ *
+ * @param url Candidate external URL string.
+ * @returns Validated {@link URL} instance, or `null` if malformed or disallowed.
+ */
+function parseAllowedExternalUrl(url: string): URL | null {
+  try {
+    const parsedUrl = new URL(url);
+    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+      return null;
+    }
+    return parsedUrl;
+  } catch {
+    return null;
   }
 }
 

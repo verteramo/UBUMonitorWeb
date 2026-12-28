@@ -76,12 +76,12 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
 
       <div class="app-modal-islands">
         <div class="app-modal-kv-grid">
-          <app-section-card i18n-heading heading="Moodle Site" [subgrid]="true">
+          <app-section-card i18n-heading="@@shared.moodleSite" heading="Moodle Site" [subgrid]="true">
             <div class="app-kv-list app-modal-subgrid">
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon aria-hidden="true">account_balance</mat-icon>
-                  <span i18n>Institution</span>
+                  <span i18n="@@shared.institution">Institution</span>
                 </span>
                 <a
                   class="app-kv-value app-external-link"
@@ -97,7 +97,7 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon aria-hidden="true">new_releases</mat-icon>
-                  <span i18n>Release</span>
+                  <span i18n="@@shared.release">Release</span>
                 </span>
                 <span class="app-kv-value">{{ user.siteRelease || '-' }}</span>
               </div>
@@ -105,7 +105,7 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon aria-hidden="true">pin</mat-icon>
-                  <span i18n>Version</span>
+                  <span i18n="@@shared.version">Version</span>
                 </span>
                 <span class="app-kv-value">{{ user.siteVersion || '-' }}</span>
               </div>
@@ -113,19 +113,19 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon aria-hidden="true">public</mat-icon>
-                  <span i18n>Timezone</span>
+                  <span i18n="@@common.timezone">Timezone</span>
                 </span>
                 <span class="app-kv-value">{{ user.siteTimezone }}</span>
               </div>
             </div>
           </app-section-card>
 
-          <app-section-card i18n-heading heading="Account" [subgrid]="true">
+          <app-section-card i18n-heading="@@shared.account" heading="Account" [subgrid]="true">
             <div class="app-kv-list app-modal-subgrid">
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon aria-hidden="true">badge</mat-icon>
-                  <span i18n>First name</span>
+                  <span i18n="@@shared.firstName">First name</span>
                 </span>
                 <span class="app-kv-value">{{ user.firstName | titleCaseName}}</span>
               </div>
@@ -133,7 +133,7 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon aria-hidden="true">badge</mat-icon>
-                  <span i18n>Last name</span>
+                  <span i18n="@@shared.lastName">Last name</span>
                 </span>
                 <span class="app-kv-value">{{ user.lastName | titleCaseName}}</span>
               </div>
@@ -141,7 +141,7 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon aria-hidden="true">translate</mat-icon>
-                  <span i18n>Language</span>
+                  <span i18n="@@common.language">Language</span>
                 </span>
                 <span class="app-kv-value">{{ user.language }}</span>
               </div>
@@ -149,7 +149,7 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
               <div class="app-kv-row app-modal-subgrid">
                 <span class="app-kv-key">
                   <mat-icon aria-hidden="true">schedule</mat-icon>
-                  <span i18n>Timezone</span>
+                  <span i18n="@@common.timezone">Timezone</span>
                 </span>
                 <span class="app-kv-value">{{ user.timezone }}</span>
               </div>
@@ -159,19 +159,19 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
 
         <app-section-card
           class="app-badge-carousel-card"
-          i18n-heading
+          i18n-heading="@@common.badges"
           heading="Badges"
           [empty]="!badges().length"
-          i18n-emptyMessage
+          i18n-emptyMessage="@@common.noBadgesAvailable"
           emptyMessage="No badges available"
           minBodyHeight="46px"
         >
           <ng-container cardActions>
             <app-carousel-controls
               [carousel]="badgesCarousel"
-              i18n-prevLabel
+              i18n-prevLabel="@@common.previousBadges"
               prevLabel="Previous badges"
-              i18n-nextLabel
+              i18n-nextLabel="@@common.nextBadges"
               nextLabel="Next badges"
             />
             <app-counter-badge [value]="badges().length" accent [width]="30" [fontSize]="11" />

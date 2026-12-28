@@ -47,7 +47,7 @@ const SIDECAR_POLL_INTERVAL_MS = 100;
 /**
  * Localized fatal error message displayed when the embedded backend sidecar stops responding.
  */
-const ERR_SIDECAR_UNREACHABLE = $localize`The internal backend service stopped responding. Please restart the application.`;
+const ERR_SIDECAR_UNREACHABLE = $localize`:@@core.theInternalBackendService:The internal backend service stopped responding. Please restart the application.`;
 
 /**
  * Tauri desktop runtime implementation.
@@ -130,15 +130,6 @@ export class TauriPlatformService extends PlatformService {
   }
 
   /**
-   * Opens [url] in the operating system's default external browser via Tauri's shell plugin.
-   *
-   * @param url Target external URL to open.
-   */
-  async openExternalUrl(url: string): Promise<void> {
-    await open(url);
-  }
-
-  /**
    * Opens a native OS save dialog with selectable format filters and writes the resulting
    * payload to disk via `@tauri-apps/plugin-fs`.
    *
@@ -191,6 +182,16 @@ export class TauriPlatformService extends PlatformService {
     }
 
     return readTextFile(selected);
+  }
+
+  /**
+   * Opens a pre-validated HTTP(S) {@link url} in the operating system's default external
+   * browser via Tauri's shell plugin.
+   *
+   * @param url Normalized external HTTP(S) URL to open.
+   */
+  protected override async openValidatedExternalUrl(url: string): Promise<void> {
+    await open(url);
   }
 
   /**

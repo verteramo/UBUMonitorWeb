@@ -12,11 +12,11 @@ import { environment as env } from '@env/environment';
 import { useSnack } from '@shared/composables/snack';
 import { EMPTY, Observable, catchError, filter, fromEvent, map, throwError } from 'rxjs';
 import {
-    PlatformFileFilter,
-    PlatformOpenFileOptions,
-    PlatformSaveFileOptions,
-    PlatformService,
-    resolveFileExtension,
+  PlatformFileFilter,
+  PlatformOpenFileOptions,
+  PlatformSaveFileOptions,
+  PlatformService,
+  resolveFileExtension,
 } from './platform.service';
 
 /**
@@ -32,7 +32,7 @@ const WEB_PROTOCOL_SCHEME = `web+${env.project.scheme}`;
 /**
  * Localized notification shown when the remote backend service cannot be reached.
  */
-const ERR_SERVER_UNREACHABLE = $localize`Backend service is unavailable. Please reload the page.`;
+const ERR_SERVER_UNREACHABLE = $localize`:@@core.backendServiceIsUnavailable:Backend service is unavailable. Please reload the page.`;
 
 /**
  * Converts platform file filters into File System Access API {@link FilePickerAcceptType} entries.
@@ -113,15 +113,6 @@ export class PwaPlatformService extends PlatformService {
     };
 
     return [handleServerUnreachable];
-  }
-
-  /**
-   * Opens [url] in a new browser tab with `noopener,noreferrer` isolation.
-   *
-   * @param url Target external URL to open.
-   */
-  async openExternalUrl(url: string): Promise<void> {
-    window.open(url, '_blank', 'noopener,noreferrer');
   }
 
   /**
@@ -210,6 +201,15 @@ export class PwaPlatformService extends PlatformService {
       input.addEventListener('cancel', () => resolve(null), { once: true });
       input.click();
     });
+  }
+
+  /**
+   * Opens a pre-validated HTTP(S) {@link url} in a new browser tab with `noopener,noreferrer` isolation.
+   *
+   * @param url Normalized external HTTP(S) URL to open.
+   */
+  protected override async openValidatedExternalUrl(url: string): Promise<void> {
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 
   /**

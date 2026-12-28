@@ -31,13 +31,13 @@ export function getShortcutDescriptors(): readonly ShortcutDescriptor[] {
   return [
     {
       id: 'toggleSidenav',
-      label: $localize`Toggle sidebar`,
-      description: $localize`Show or hide the navigation sidebar`,
+      label: $localize`:@@shared.toggleSidebar:Toggle sidebar`,
+      description: $localize`:@@shared.showOrHideThe:Show or hide the navigation sidebar`,
     },
     {
       id: 'openSettings',
-      label: $localize`Open settings`,
-      description: $localize`Open the settings dialog`,
+      label: $localize`:@@shared.openSettings:Open settings`,
+      description: $localize`:@@shared.openTheSettingsDialog:Open the settings dialog`,
     },
   ];
 }

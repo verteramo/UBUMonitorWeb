@@ -183,7 +183,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
           type="button"
           class="stepper-btn"
           tabindex="-1"
-          i18n-aria-label
+          i18n-aria-label="@@shared.increaseValue"
           aria-label="Increase value"
           [disabled]="disabled() || isAtMax()"
           (click)="increment()"
@@ -194,7 +194,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
           type="button"
           class="stepper-btn"
           tabindex="-1"
-          i18n-aria-label
+          i18n-aria-label="@@shared.decreaseValue"
           aria-label="Decrease value"
           [disabled]="disabled() || isAtMin()"
           (click)="decrement()"

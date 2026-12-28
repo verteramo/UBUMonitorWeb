@@ -191,7 +191,7 @@ import { ProgressSpinnerComponent } from '@shared/components/progress-spinner.co
 
       <div class="scroll-area">
         @if (isLoading()) {
-          <app-progress-spinner i18n>Loading...</app-progress-spinner>
+          <app-progress-spinner i18n="@@shared.loading">Loading...</app-progress-spinner>
         } @else {
           <ng-content select="main" />
         }

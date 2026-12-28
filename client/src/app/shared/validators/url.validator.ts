@@ -21,7 +21,7 @@ export function url(path: SchemaPath<string>, config?: Partial<ValidationError>)
     } catch {
       return {
         kind: 'url',
-        message: $localize`Invalid URL`,
+        message: $localize`:@@shared.invalidUrl:Invalid URL`,
         ...config,
       };
     }

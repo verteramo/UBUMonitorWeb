@@ -158,12 +158,12 @@ export function expandDetailedTimestampColumns(
   const pad2 = (n: number): string => String(n).padStart(2, '0');
   const detailHeaders = [
     data.headers[timestampColumnIndex],
-    $localize`Year`,
-    $localize`Month`,
-    $localize`Day`,
-    $localize`Hour`,
-    $localize`Minute`,
-    $localize`Second`,
+    $localize`:@@shared.year:Year`,
+    $localize`:@@common.month:Month`,
+    $localize`:@@common.day:Day`,
+    $localize`:@@common.hour:Hour`,
+    $localize`:@@shared.minute:Minute`,
+    $localize`:@@shared.second:Second`,
   ];
   const detailKeys = [
     data.keys?.[timestampColumnIndex] ?? 'timestamp',

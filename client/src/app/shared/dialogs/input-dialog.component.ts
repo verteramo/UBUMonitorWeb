@@ -94,8 +94,8 @@ export class InputDialogComponent {
   protected readonly isRequired = this.data.required ?? true;
   protected readonly value = signal(this.data.value ?? '');
 
-  protected readonly defaultConfirmLabel = $localize`Confirm`;
-  protected readonly defaultCancelLabel = $localize`Cancel`;
+  protected readonly defaultConfirmLabel = $localize`:@@common.confirm:Confirm`;
+  protected readonly defaultCancelLabel = $localize`:@@common.cancel:Cancel`;
 
   /** Closes the dialog without returning a value. */
   protected onCancel(): void {

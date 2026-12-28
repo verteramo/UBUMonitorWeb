@@ -96,7 +96,7 @@ export class FilterableCollectionComponent<Item = unknown> {
   readonly store = input.required<CollectionStore<Item>>();
 
   /** Search input placeholder text. */
-  readonly placeholder = input($localize`Filter...`);
+  readonly placeholder = input($localize`:@@common.filter:Filter...`);
 
   /** Height in pixels of each virtualized row. */
   readonly itemSize = input(36);
@@ -120,14 +120,14 @@ export class FilterableCollectionComponent<Item = unknown> {
 
   /** Accessible label for the bulk selection checkbox based on current selection state. */
   protected readonly selectAllLabel = computed(() =>
-    this.store().isCompleteSelection() ? $localize`Deselect all` : $localize`Select all`,
+    this.store().isCompleteSelection() ? $localize`:@@shared.deselectAll:Deselect all` : $localize`:@@shared.selectAll:Select all`,
   );
 
   /** Accessible label reflecting the current selection-intersection state. */
   protected readonly intersectionLabel = computed(() =>
     this.store().intersection()
-      ? $localize`Intersection enabled`
-      : $localize`Intersection disabled`,
+      ? $localize`:@@shared.intersectionEnabled:Intersection enabled`
+      : $localize`:@@shared.intersectionDisabled:Intersection disabled`,
   );
 
   /** SVG icon name reflecting the active sort direction stored in the collection store. */
@@ -146,11 +146,11 @@ export class FilterableCollectionComponent<Item = unknown> {
   protected readonly sortLabel = computed(() => {
     switch (this.store().sortDirection()) {
       case 'asc':
-        return $localize`Sorted alphabetically (A-Z)`;
+        return $localize`:@@shared.sortedAlphabeticallyAZ:Sorted alphabetically (A-Z)`;
       case 'desc':
-        return $localize`Sorted alphabetically (Z-A)`;
+        return $localize`:@@shared.sortedAlphabeticallyZA:Sorted alphabetically (Z-A)`;
       case 'none':
-        return $localize`Sort alphabetically`;
+        return $localize`:@@shared.sortAlphabetically:Sort alphabetically`;
     }
   });
 
