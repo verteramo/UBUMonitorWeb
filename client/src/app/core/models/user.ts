@@ -18,6 +18,7 @@ export type User = {
   language: string;
   timezone: string;
   isAdmin: boolean;
+  requiresPassphrase: boolean;
   siteUrl: string;
   siteName: string;
   siteVersion: string | null;

@@ -6,7 +6,7 @@
 
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { Course, Snapshot } from '@core/models/course';
+import { Course } from '@core/models/course';
 import { LogEntry } from '@core/models/log-entry';
 import { Participant } from '@core/models/participant';
 import { Section } from '@core/models/section';
@@ -28,7 +28,7 @@ export type CourseDataset = {
 };
 
 /**
- * Course data, cache, and snapshot management service.
+ * Course data and cache management service.
  */
 @Service()
 export class CourseService {
@@ -71,62 +71,6 @@ export class CourseService {
    */
   evictCourse(id: number): Observable<void> {
     return this.http.delete<void>(`${env.endpoints.courses}/${id}`);
-  }
-
-  /**
-   * Persists the currently cached course dataset as an encrypted snapshot with the given name.
-   *
-   * @param id Course identifier.
-   * @param name User-defined snapshot name.
-   * @returns Observable emitting the saved snapshot metadata.
-   */
-  saveSnapshot(id: number, name: string): Observable<Snapshot> {
-    return this.http.post<Snapshot>(
-      `${env.endpoints.courses}/${id}/snapshots/${encodeURIComponent(name)}`,
-      null,
-    );
-  }
-
-  /**
-   * Loads a previously persisted snapshot for the specified course.
-   *
-   * @param id Course identifier.
-   * @param name Snapshot name to load.
-   * @returns Observable emitting the restored course dataset.
-   */
-  loadSnapshot(id: number, name: string): Observable<CourseDataset> {
-    return this.http.get<CourseDataset>(
-      `${env.endpoints.courses}/${id}/snapshots/${encodeURIComponent(name)}`,
-    );
-  }
-
-  /**
-   * Renames a persisted snapshot for the specified course.
-   *
-   * @param id Course identifier.
-   * @param oldName Current snapshot name.
-   * @param newName Desired new snapshot name.
-   * @returns Observable emitting the updated snapshot metadata.
-   */
-  renameSnapshot(id: number, oldName: string, newName: string): Observable<Snapshot> {
-    return this.http.patch<Snapshot>(
-      `${env.endpoints.courses}/${id}/snapshots/${encodeURIComponent(oldName)}`,
-      null,
-      { params: { newName } },
-    );
-  }
-
-  /**
-   * Deletes a persisted snapshot for the specified course.
-   *
-   * @param id Course identifier.
-   * @param name Snapshot name to delete.
-   * @returns Observable completing once the snapshot is deleted.
-   */
-  deleteSnapshot(id: number, name: string): Observable<void> {
-    return this.http.delete<void>(
-      `${env.endpoints.courses}/${id}/snapshots/${encodeURIComponent(name)}`,
-    );
   }
 
   /**

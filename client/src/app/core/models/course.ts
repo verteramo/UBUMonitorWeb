@@ -4,17 +4,12 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-/**
- * Metadata describing a persisted course dataset snapshot.
- */
 export type Snapshot = {
   name: string;
   timestamp: number;
+  requiresPassphrase: boolean;
 };
 
-/**
- * Moodle course.
- */
 export type Course = {
   id: number;
   name: string;

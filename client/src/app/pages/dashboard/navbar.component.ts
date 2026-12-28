@@ -93,11 +93,15 @@ import { UserProfileDialogComponent } from '@shared/dialogs/user-profile-dialog.
       <span class="app-bar-spacer"></span>
 
       <div class="nav-actions">
-        <button matButton type="button" (click)="onOpenSettings()" i18n>
-          <mat-icon aria-hidden="true">settings</mat-icon> Settings
+        <button matButton type="button" (click)="onOpenSettings()">
+          <mat-icon aria-hidden="true">settings</mat-icon>
+          <span i18n="@@dashboard.settings">Settings</span>
         </button>
 
-        <app-snapshot-selector [course]="course()" />
+        <app-snapshot-selector
+          [course]="course()"
+          [requiresPassphrase]="user().requiresPassphrase"
+        />
 
         <span class="app-bar-divider" aria-hidden="true"></span>
 
@@ -120,15 +124,15 @@ import { UserProfileDialogComponent } from '@shared/dialogs/user-profile-dialog.
 
         <button mat-menu-item (click)="onOpenProfile()">
           <mat-icon aria-hidden="true">person_outline</mat-icon>
-          <span i18n>Profile</span>
+          <span i18n="@@dashboard.profile">Profile</span>
         </button>
         <button mat-menu-item (click)="onChangeCourse()">
           <mat-icon aria-hidden="true">swap_horiz</mat-icon>
-          <span i18n>Change course</span>
+          <span i18n="@@dashboard.changeCourse">Change course</span>
         </button>
         <button mat-menu-item (click)="onLogout()">
           <mat-icon aria-hidden="true">logout</mat-icon>
-          <span i18n>Logout</span>
+          <span i18n="@@common.logout">Logout</span>
         </button>
       </mat-menu>
     </mat-toolbar>
@@ -159,8 +163,8 @@ export class NavbarComponent {
   /** Open user settings event. */
   readonly openSettings = output<void>();
 
-  protected readonly openSidebarLabel = $localize`Open sidebar`;
-  protected readonly closeSidebarLabel = $localize`Close sidebar`;
+  protected readonly openSidebarLabel = $localize`:@@dashboard.openSidebar:Open sidebar`;
+  protected readonly closeSidebarLabel = $localize`:@@dashboard.closeSidebar:Close sidebar`;
 
   /** Emits sidebar toggle event and keeps the tooltip visible immediately after click. */
   protected onToggleSidebar(tooltip: MatTooltip): void {
