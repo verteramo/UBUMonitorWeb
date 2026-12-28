@@ -67,7 +67,7 @@
               [class.active]="store.resizingColumnKey() === column.key"
               role="separator"
               aria-orientation="vertical"
-              i18n-aria-label
+              i18n-aria-label="@@dashboard.resizeColumn"
               aria-label="Resize column"
               (click)="$event.stopPropagation()"
               (dblclick)="onResizeReset($event, column)"
@@ -102,7 +102,7 @@
                   type="text"
                   size="1"
                   class="column-filter-input"
-                  i18n-placeholder
+                  i18n-placeholder="@@common.filter"
                   placeholder="Filter..."
                   [attr.aria-label]="column.label"
                   [value]="filterValue"
@@ -117,7 +117,7 @@
                   <button
                     type="button"
                     class="column-filter-clear"
-                    i18n-aria-label
+                    i18n-aria-label="@@common.clearSearch"
                     aria-label="Clear search"
                     (mousedown)="$event.preventDefault()"
                     (click)="onClearColumnFilter(column.key); filterAuto.close()"
@@ -162,7 +162,7 @@
     [pageSizeOptions]="pageSizeOptions()"
     [selectConfig]="{ panelClass: 'app-compact-select-panel' }"
     showFirstLastButtons
-    i18n-aria-label
+    i18n-aria-label="@@dashboard.pagination"
     aria-label="Pagination"
     (page)="onPageChange($event)"
   />

@@ -7,17 +7,17 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
-    ChangeDetectionStrategy,
-    Component,
-    ElementRef,
-    Injector,
-    afterNextRender,
-    computed,
-    effect,
-    inject,
-    input,
-    viewChild,
-    viewChildren,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
@@ -29,21 +29,24 @@ import { AutocompleteDirective } from '@shared/directives/autocomplete.directive
 import { VisualizationExportHandler } from '@shared/models/visualization-export.model';
 import { SecondsPipe } from '@shared/pipes/seconds.pipe';
 import {
-    STRUCTURED_EXPORT_FILTERS,
-    UNIFIED_EXPORT_FILTERS,
-    buildExportFilename,
-    canvasToImageBlob,
-    isImageExtension,
-    serializeTabularData,
+  STRUCTURED_EXPORT_FILTERS,
+  UNIFIED_EXPORT_FILTERS,
+  buildExportFilename,
+  canvasToImageBlob,
+  isImageExtension,
+  serializeTabularData,
 } from '@shared/utils/export.util';
 import { VisToolbarStore } from '../../toolbar/vis-toolbar.store';
 import {
-    DataTableStore,
-    MAX_INITIAL_COLUMN_WIDTH,
-    MIN_COLUMN_WIDTH,
-    TableRow,
-    TabularColumn,
+  DataTableStore,
+  MAX_INITIAL_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  TableRow,
+  TabularColumn,
 } from './data-table.store';
+
+/** Maximum safe canvas dimension supported across Chromium/WebView2 backends. */
+const MAX_CANVAS_DIMENSION = 16_384;
 
 /**
  * High-density data table supporting dual sticky headers (sort + per-column filters),
@@ -93,7 +96,7 @@ export class DataTableComponent {
 
   /** Message displayed in the empty state when no rows match active filters or selection. */
   readonly emptyMessage = input<string>(
-    $localize`There are no records available for this selection.`,
+    $localize`:@@dashboard.thereAreNoRecords2:There are no records available for this selection.`,
   );
 
   /** Material icon name displayed above the empty state message. */
@@ -111,10 +114,10 @@ export class DataTableComponent {
   private readonly filterAutocompletes = viewChildren(AutocompleteDirective);
 
   /** Localized accessible label for pinning a column. */
-  protected readonly pinColumnAriaLabel = $localize`Pin column`;
+  protected readonly pinColumnAriaLabel = $localize`:@@dashboard.pinColumn:Pin column`;
 
   /** Localized accessible label for unpinning a column. */
-  protected readonly unpinColumnAriaLabel = $localize`Unpin column`;
+  protected readonly unpinColumnAriaLabel = $localize`:@@dashboard.unpinColumn:Unpin column`;
 
   private columnsByKey = new Map<string, TabularColumn>();
 
@@ -140,7 +143,7 @@ export class DataTableComponent {
       copyImage: async () => {
         const blob = await this.renderTableSnapshotBlob('png');
         await this.platform.copyImageToClipboard(blob);
-        this.snack($localize`Image copied to clipboard.`);
+        this.snack($localize`:@@common.imageCopiedToClipboard:Image copied to clipboard.`);
       },
       exportFile: async () => {
         await this.platform.saveFile({
@@ -278,6 +281,12 @@ export class DataTableComponent {
   /**
    * Renders a high-DPI raster snapshot of the currently visible table page and column layout
    * onto an offscreen canvas using active Material 3 surface/text theme colors.
+   *
+   * Clamps the effective device pixel ratio so the canvas stays within browser/WebView
+   * texture limits and batches all horizontal gridline strokes into a single path.
+   *
+   * @param extension Target image file extension (e.g., `'png'`, `'jpeg'`).
+   * @returns Promise resolving to the encoded image {@link Blob}.
    */
   private async renderTableSnapshotBlob(extension: string): Promise<Blob> {
     const styles = getComputedStyle(this.hostRef.nativeElement);
@@ -302,7 +311,11 @@ export class DataTableComponent {
     const rowHeight = 28;
     const totalHeight = headerHeight + Math.max(1, visibleRows.length) * rowHeight;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDprW = MAX_CANVAS_DIMENSION / totalWidth;
+    const maxDprH = MAX_CANVAS_DIMENSION / totalHeight;
+    const dpr = Math.max(0.5, Math.min(baseDpr, maxDprW, maxDprH));
+
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(totalWidth * dpr);
     canvas.height = Math.round(totalHeight * dpr);
@@ -318,13 +331,6 @@ export class DataTableComponent {
 
     ctx.fillStyle = headerBg;
     ctx.fillRect(0, 0, totalWidth, headerHeight);
-
-    ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, headerHeight - 0.5);
-    ctx.lineTo(totalWidth, headerHeight - 0.5);
-    ctx.stroke();
 
     ctx.font = `600 11px ${fontFamily}`;
     ctx.fillStyle = textColor;
@@ -348,12 +354,19 @@ export class DataTableComponent {
         drawTruncatedText(ctx, formatted, cellX + 12, y + rowHeight / 2, w - 24);
         cellX += w;
       }
-
-      ctx.beginPath();
-      ctx.moveTo(0, y + rowHeight - 0.5);
-      ctx.lineTo(totalWidth, y + rowHeight - 0.5);
-      ctx.stroke();
     });
+
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, headerHeight - 0.5);
+    ctx.lineTo(totalWidth, headerHeight - 0.5);
+    for (let rowIdx = 0; rowIdx < visibleRows.length; rowIdx++) {
+      const lineY = headerHeight + (rowIdx + 1) * rowHeight - 0.5;
+      ctx.moveTo(0, lineY);
+      ctx.lineTo(totalWidth, lineY);
+    }
+    ctx.stroke();
 
     return canvasToImageBlob(canvas, extension, surfaceBg);
   }
@@ -376,9 +389,12 @@ export class DataTableComponent {
    */
   protected onSortChange(sortState: Sort): void {
     this.store.setSort(sortState.active, sortState.direction);
-    const message = sortState.direction
-      ? $localize`Sorted ${sortState.direction}ending`
-      : $localize`Sorting cleared`;
+    const message =
+      sortState.direction === 'asc'
+        ? $localize`:@@common.sortedAscending:Sorted ascending`
+        : sortState.direction === 'desc'
+          ? $localize`:@@common.sortedDescending:Sorted descending`
+          : $localize`:@@common.sortingCleared:Sorting cleared`;
     void this.liveAnnouncer.announce(message);
   }
 
@@ -493,7 +509,14 @@ export class DataTableComponent {
 }
 
 /**
- * Draws single-line text clipped with an ellipsis (`…`) when exceeding {@link maxWidth}.
+ * Draws single-line text clipped with an ellipsis (`…`) when exceeding {@link maxWidth},
+ * using binary search to minimize `measureText` calls on long strings.
+ *
+ * @param ctx Active 2D canvas rendering context.
+ * @param text Raw string to draw.
+ * @param x Horizontal anchor coordinate.
+ * @param y Vertical baseline coordinate.
+ * @param maxWidth Maximum available width in CSS pixels.
  */
 function drawTruncatedText(
   ctx: CanvasRenderingContext2D,
@@ -509,9 +532,19 @@ function drawTruncatedText(
   }
 
   const ellipsis = '…';
-  let end = text.length;
-  while (end > 0 && ctx.measureText(text.slice(0, end) + ellipsis).width > maxWidth) {
-    end--;
+  let low = 0;
+  let high = text.length;
+  let best = 0;
+
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (ctx.measureText(text.slice(0, mid) + ellipsis).width <= maxWidth) {
+      best = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
   }
-  ctx.fillText(text.slice(0, end) + ellipsis, x, y);
+
+  ctx.fillText(text.slice(0, best) + ellipsis, x, y);
 }
