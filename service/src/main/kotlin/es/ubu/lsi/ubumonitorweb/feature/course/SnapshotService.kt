@@ -30,7 +30,7 @@ import java.time.Instant
  * @property cipherStrategy symmetric cipher strategy used to encrypt and decrypt persisted snapshots.
  * @property courses storage-agnostic repository for [CourseDocument] records.
  *
- * @see CourseController
+ * @see SnapshotController
  * @see CourseService
  * @see CourseDocument
  * @see DocumentRepository
@@ -85,7 +85,13 @@ class SnapshotService(
       .findBy("siteId", computeSiteId(uid, siteUrl))
       .groupBy(
         keySelector = { it.courseId },
-        valueTransform = { Snapshot(name = it.name, timestamp = it.timestamp) },
+        valueTransform = {
+          Snapshot(
+            name = it.name,
+            timestamp = it.timestamp,
+            requiresPassphrase = it.requiresPassphrase,
+          )
+        },
       ).mapValues { (_, list) -> list.sortedByDescending { it.timestamp } }
 
   /**
@@ -96,7 +102,8 @@ class SnapshotService(
    * @param siteUrl base URL of the active Moodle site.
    * @param courseId Moodle course identifier.
    * @param name user-defined snapshot name.
-   * @param token Moodle web service token used to derive the encryption key.
+   * @param secret encryption secret used to derive the symmetric key.
+   * @param requiresPassphrase whether [secret] is a user-supplied passphrase rather than the remote session secret.
    * @return saved [Snapshot] metadata with its Unix epoch timestamp in seconds.
    * @throws ResponseStatusException with `404 Not Found` if the course dataset is not currently cached.
    */
@@ -105,7 +112,8 @@ class SnapshotService(
     siteUrl: String,
     courseId: Int,
     name: String,
-    token: String,
+    secret: String,
+    requiresPassphrase: Boolean,
   ): Snapshot {
     val dataset =
       courseCache.getCourseIfPresent(uid, courseId) ?: throw ResponseStatusException(
@@ -117,7 +125,7 @@ class SnapshotService(
     val normalizedName = name.trim()
     val timestamp = Instant.now().epochSecond
     val documentId = computeSnapshotId(siteId, courseId, normalizedName)
-    val encrypted = cipherStrategy.encrypt(mapper.writeValueAsBytes(dataset), token.sha256())
+    val encrypted = cipherStrategy.encrypt(mapper.writeValueAsBytes(dataset), secret.sha256())
 
     courses.save(
       CourseDocument(
@@ -126,30 +134,42 @@ class SnapshotService(
         courseId = courseId,
         name = normalizedName,
         timestamp = timestamp,
+        requiresPassphrase = requiresPassphrase,
         payload = encrypted,
       ),
     )
 
-    return Snapshot(name = normalizedName, timestamp = timestamp)
+    return Snapshot(
+      name = normalizedName,
+      timestamp = timestamp,
+      requiresPassphrase = requiresPassphrase,
+    )
   }
 
   /**
    * Loads and decrypts a previously persisted snapshot identified by [name] for [courseId].
    *
+   * Resolves the decryption key strictly from how the snapshot was originally encrypted
+   * ([CourseDocument.requiresPassphrase]): if it was encrypted with a passphrase, [passphrase]
+   * must be provided; otherwise [remoteSecret] is used.
+   *
    * @param uid canonical SHA-256 user identifier.
    * @param siteUrl base URL of the active Moodle site.
    * @param courseId Moodle course identifier.
    * @param name snapshot name to load.
-   * @param token Moodle web service token used to derive the decryption key.
+   * @param remoteSecret optional remote secret stored in the active user session.
+   * @param passphrase optional user-supplied passphrase from the request.
    * @return decrypted [CourseDataset] snapshot.
-   * @throws ResponseStatusException with `404 Not Found` if the snapshot does not exist or cannot be decrypted.
+   * @throws ResponseStatusException with `404 Not Found` if the snapshot does not exist or cannot be decrypted,
+   * or `400 Bad Request` if the required secret for that specific snapshot is missing.
    */
   fun loadSnapshot(
     uid: String,
     siteUrl: String,
     courseId: Int,
     name: String,
-    token: String,
+    remoteSecret: String?,
+    passphrase: String?,
   ): CourseDataset {
     val siteId = computeSiteId(uid, siteUrl)
     val documentId = computeSnapshotId(siteId, courseId, name.trim())
@@ -159,16 +179,29 @@ class SnapshotService(
         "Snapshot not found",
       )
 
+    val secret =
+      if (document.requiresPassphrase) {
+        passphrase?.takeIf { it.isNotBlank() } ?: throw ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "A passphrase is required to decrypt this snapshot",
+        )
+      } else {
+        remoteSecret ?: throw ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "Remote secret is unavailable for this snapshot",
+        )
+      }
+
     return runCatching {
       document.payload?.let { encrypted ->
-        mapper.readValue<CourseDataset>(cipherStrategy.decrypt(encrypted, token.sha256()))
+        mapper.readValue<CourseDataset>(cipherStrategy.decrypt(encrypted, secret.sha256()))
       }
     }.getOrNull() ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Snapshot could not be decrypted")
   }
 
   /**
    * Renames an existing snapshot identified by [oldName] to [newName] while preserving its
-   * encrypted payload and original timestamp.
+   * encrypted payload, passphrase flag, and original timestamp.
    *
    * @param uid canonical SHA-256 user identifier.
    * @param siteUrl base URL of the active Moodle site.
@@ -203,7 +236,11 @@ class SnapshotService(
       )
 
     if (normalizedOld == normalizedNew) {
-      return Snapshot(name = existing.name, timestamp = existing.timestamp)
+      return Snapshot(
+        name = existing.name,
+        timestamp = existing.timestamp,
+        requiresPassphrase = existing.requiresPassphrase,
+      )
     }
 
     val newId = computeSnapshotId(siteId, courseId, normalizedNew)
@@ -218,12 +255,17 @@ class SnapshotService(
         courseId = existing.courseId,
         name = normalizedNew,
         timestamp = existing.timestamp,
+        requiresPassphrase = existing.requiresPassphrase,
         payload = existing.payload,
       ),
     )
     courses.deleteById(oldId)
 
-    return Snapshot(name = normalizedNew, timestamp = existing.timestamp)
+    return Snapshot(
+      name = normalizedNew,
+      timestamp = existing.timestamp,
+      requiresPassphrase = existing.requiresPassphrase,
+    )
   }
 
   /**

@@ -21,6 +21,7 @@ import es.ubu.lsi.ubumonitorweb.moodle.client.webservice.CoreWebserviceClient
 import es.ubu.lsi.ubumonitorweb.moodle.client.webservice.TokenClient
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleToken
 import es.ubu.lsi.ubumonitorweb.persistence.SiteDocument
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -47,6 +48,9 @@ import org.springframework.web.service.registry.ImportHttpServices
  */
 @Service
 @Loggable
+@EnableConfigurationProperties(
+  AuthProperties::class,
+)
 @ImportHttpServices(
   TokenClient::class,
   CoreUserClient::class,
@@ -93,6 +97,7 @@ class AuthService(
         moodleSiteInfo.userid,
         vault?.cookie,
       )
+
     val secret = secretService.resolve(moodleToken.token, moodleSiteInfo)
     val picture = resourceResolver.resolvePrivate(moodleSiteInfo.userpictureurl)
 

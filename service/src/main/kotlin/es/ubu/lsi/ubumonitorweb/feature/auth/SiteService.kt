@@ -11,7 +11,6 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import es.ubu.lsi.ubumonitorweb.core.locale.I18nService
 import es.ubu.lsi.ubumonitorweb.core.locale.Message
 import es.ubu.lsi.ubumonitorweb.core.logging.Loggable
-import es.ubu.lsi.ubumonitorweb.core.security.SecurityProperties
 import es.ubu.lsi.ubumonitorweb.core.text.ScrapingExtensions.resolveRelativeUrls
 import es.ubu.lsi.ubumonitorweb.domain.Passport
 import es.ubu.lsi.ubumonitorweb.domain.Site
@@ -21,7 +20,6 @@ import es.ubu.lsi.ubumonitorweb.moodle.client.webservice.ToolMobileClient
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodlePublicConfig
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleToken
 import org.springframework.http.HttpStatus
-import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.service.registry.ImportHttpServices
@@ -32,11 +30,12 @@ import kotlin.io.encoding.Base64
  * Service for discovering public Moodle site configurations and managing SSO launch passports.
  *
  * @param i18n internationalization service used to format error messages.
- * @param properties security configuration properties governing pending SSO passports.
+ * @param properties authentication configuration properties governing pending SSO passports.
  * @param toolMobileClient HTTP client for querying Moodle mobile tool endpoints.
  * @param resourceResolver component for resolving public site logo URLs.
  *
  * @see ToolMobileClient
+ * @see AuthProperties
  * @see Site
  * @see Passport
  */
@@ -47,12 +46,12 @@ import kotlin.io.encoding.Base64
 )
 class SiteService(
   private val i18n: I18nService,
-  private val properties: SecurityProperties,
+  private val properties: AuthProperties,
   private val toolMobileClient: ToolMobileClient,
   private val resourceResolver: ResourceResolver,
 ) {
   companion object {
-    private const val URL_TEMPLATE: String = "%s?service=moodle_mobile_app&passport=%s"
+    private const val LOGIN_URL_TEMPLATE: String = "%s?service=moodle_mobile_app&passport=%s"
   }
 
   private val passports: Cache<String, Passport> =
@@ -98,12 +97,18 @@ class SiteService(
    * is supported, or `null` otherwise.
    */
   private fun MoodlePublicConfig.createLoginUrl(): String? =
-    if (siteStatus in listOf(SiteStatus.SSO, SiteStatus.ALL) && launchurl.isNotBlank()) {
-      val passport = Passport(siteUrl, UUID.randomUUID().toString())
-      passports.put(passport.signature, passport)
-      URL_TEMPLATE.format(launchurl, passport.value)
-    } else {
-      null
+    when (siteStatus) {
+      SiteStatus.SSO, SiteStatus.ALL -> {
+        launchurl.takeIf { it.isNotBlank() }?.let { url ->
+          Passport(siteUrl, UUID.randomUUID().toString())
+            .also { passports.put(it.signature, it) }
+            .let { LOGIN_URL_TEMPLATE.format(url, it.value) }
+        }
+      }
+
+      else -> {
+        null
+      }
     }
 
   /**
@@ -141,38 +146,35 @@ class SiteService(
     )
 
   /**
+   * Decodes a Base64-encoded Moodle SSO launch token (`<signature>:::<token>[:::<privatetoken>]`).
+   *
+   * See: https://github.com/moodle/moodle/blob/main/public/admin/tool/mobile/launch.php#L100
+   *
+   * @throws ResponseStatusException with [HttpStatus.BAD_REQUEST] if the payload cannot be decoded or is malformed.
+   */
+  private val String.passportPayload: Pair<String, MoodleToken>
+    get() =
+      runCatching {
+        Base64
+          .decode(this)
+          .decodeToString()
+          .split(":::")
+          .run { Pair(get(0), MoodleToken(get(1), getOrNull(2))) }
+      }.getOrElse { throw ResponseStatusException(HttpStatus.BAD_REQUEST, i18n(Message.ERROR_AUTH_PASSPORT_INVALID)) }
+
+  /**
    * Decodes the Base64 SSO [token], locates and atomically consumes the matching pending [Passport],
-   * verifies its signature, and returns the target site URL alongside the unwrapped [MoodleToken].
+   * and returns the target site URL alongside the unwrapped [MoodleToken].
    *
    * @param token Base64 SSO payload received from Moodle's launch callback.
    * @return pair of target site URL and unwrapped [MoodleToken].
    * @throws ResponseStatusException with [HttpStatus.BAD_REQUEST] if [token] is malformed or the passport is missing/expired.
-   * @throws BadCredentialsException if the decoded signature does not match the consumed passport.
    */
   fun consumePassport(token: String): Pair<String, MoodleToken> =
-    /*
-     * Moodle encodes the SSO launch token as `Base64("<signature>:::<token>[:::<privatetoken>]")`.
-     * See: https://github.com/moodle/moodle/blob/main/public/admin/tool/mobile/launch.php#L100
-     */
-    runCatching {
-      Base64
-        .decode(token)
-        .decodeToString()
-        .split(":::")
-        .run { Pair(get(0), MoodleToken(get(1), getOrNull(2))) }
-    }.getOrElse {
-      throw ResponseStatusException(HttpStatus.BAD_REQUEST, i18n(Message.ERROR_AUTH_PASSPORT_INVALID))
-    }.let { (signature, moodleToken) ->
-      val passport =
-        passports.asMap().remove(signature) ?: throw ResponseStatusException(
-          HttpStatus.BAD_REQUEST,
-          i18n(Message.ERROR_AUTH_PASSPORT_MISSING),
-        )
-
-      if (passport.signature != signature) {
-        throw BadCredentialsException(i18n(Message.ERROR_AUTH_PASSPORT_INVALID))
-      }
-
-      Pair(passport.site, moodleToken)
+    token.passportPayload.let { (signature, moodleToken) ->
+      passports.asMap().remove(signature)?.let { Pair(it.site, moodleToken) } ?: throw ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        i18n(Message.ERROR_AUTH_PASSPORT_MISSING),
+      )
     }
 }
