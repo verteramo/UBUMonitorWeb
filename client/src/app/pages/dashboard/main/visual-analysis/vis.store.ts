@@ -27,7 +27,6 @@ import {
 } from '@pages/dashboard/sidenav/participants/participants.store';
 import { dateToBoundaryMs, secondsToMs, TimestampRange } from '@shared/utils/date.util';
 import { hasMatchingLogs } from './queries/log.query';
-import { SessionSplitMode } from './queries/session.query';
 import { TimeGrouping } from './queries/time-axis';
 import {
   ChartDisplayOptions,
@@ -56,7 +55,6 @@ export type VisualAnalysisState = {
   timeGrouping: TimeGrouping;
   maxScale: number | null;
   sessionTimeoutMinutes: number;
-  sessionSplitMode: SessionSplitMode;
   options: VisOptions;
 };
 
@@ -88,7 +86,6 @@ export type VisContext = {
   timeGrouping: TimeGrouping;
   maxScale: number | null;
   sessionTimeoutMinutes: number;
-  sessionSplitMode: SessionSplitMode;
   options: VisOptions;
 };
 
@@ -107,10 +104,10 @@ export const DEFAULT_VIS_OPTIONS: VisOptions = {
 
 /** Localized axis titles mapped by {@link MetricCategory}. */
 const CATEGORY_AXIS_LABELS: Record<MetricCategory, string> = {
-  components: $localize`Components`,
-  events: $localize`Events`,
-  sections: $localize`Sections`,
-  modules: $localize`Modules`,
+  components: $localize`:@@common.components:Components`,
+  events: $localize`:@@common.events:Events`,
+  sections: $localize`:@@common.sections:Sections`,
+  modules: $localize`:@@common.modules:Modules`,
 };
 
 /** Default inactivity timeout in minutes for session segmentation. */
@@ -138,7 +135,6 @@ export const VisualAnalysisStore = signalStore(
     timeGrouping: 'weekday',
     maxScale: null,
     sessionTimeoutMinutes: DEFAULT_SESSION_TIMEOUT_MINUTES,
-    sessionSplitMode: 'inactivity',
     options: { ...DEFAULT_VIS_OPTIONS },
   })),
 
@@ -379,7 +375,6 @@ export const VisualAnalysisStore = signalStore(
       timeGrouping: store.timeGrouping(),
       maxScale: store.maxScale(),
       sessionTimeoutMinutes: store.sessionTimeoutMinutes(),
-      sessionSplitMode: store.sessionSplitMode(),
       options: store.options(),
     }));
 
@@ -506,15 +501,6 @@ export const VisualAnalysisStore = signalStore(
      */
     setSessionTimeoutMinutes(sessionTimeoutMinutes: number): void {
       patchState(store, { sessionTimeoutMinutes: Math.max(1, sessionTimeoutMinutes) });
-    },
-
-    /**
-     * Sets the strategy used to segment user sessions.
-     *
-     * @param sessionSplitMode Target {@link SessionSplitMode}.
-     */
-    setSessionSplitMode(sessionSplitMode: SessionSplitMode): void {
-      patchState(store, { sessionSplitMode });
     },
 
     /**

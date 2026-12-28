@@ -41,11 +41,6 @@ export type SessionDataset = {
   sessionTimeoutMinutes: number;
 };
 
-/**
- * Strategy used to partition user activity timestamps into discrete study sessions.
- */
-export type SessionSplitMode = 'inactivity' | 'time-bucket' | 'continuous';
-
 /*********************************************************************
  * Helpers
  ********************************************************************/
@@ -73,7 +68,7 @@ function computeBucketSessionStats(
 
   for (let i = 1; i < sortedTimestampsSec.length; i++) {
     const tsSec = sortedTimestampsSec[i];
-    if (Math.floor((tsSec - sessionStartSec) / 60) > timeoutMinutes) {
+    if (Math.floor((tsSec - sessionEndSec) / 60) > timeoutMinutes) {
       totalMinutes += Math.floor((sessionEndSec - sessionStartSec) / 60);
       sessionStartSec = tsSec;
       sessionCount += 1;
