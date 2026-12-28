@@ -55,7 +55,8 @@ tasks.register('embedClient', Sync) {
 }
 
 /******************************************************************************
- * WAR*/
+ * WAR
+ *****************************************************************************/
 
 def shouldEmbedClient =
   project.hasProperty('embedClient') || gradle.startParameter.taskNames.any { taskName -> taskName.endsWith('buildWar') || taskName.endsWith('bootWar') || taskName.endsWith('buildApp')
@@ -75,9 +76,11 @@ tasks.register('buildWar') {
 }
 
 /******************************************************************************
- * App*/
+ * App
+ *****************************************************************************/
 
 tasks.register('embedService', Sync) {
+  description = 'Compiles the native service binary and copies it to tauri/binaries with the Rust host triple suffix.'
   dependsOn(':service:nativeCompile')
 
   def triple = providers
@@ -95,7 +98,7 @@ tasks.register('buildApp', Exec) {
   group = 'ci'
   description = 'Builds the native desktop application bundle using Tauri.'
 
-  dependsOn('embedService')
+  dependsOn('npm_run_build', 'embedService')
 
   inputs.dir(clientDir.dir('dist/browser'))
   inputs.dir(tauriDir.dir('src'))

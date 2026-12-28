@@ -39,6 +39,7 @@
         }
       ]
     },
-    "process:default"
+    "process:default",
+    "shell:allow-open"
   ]
 }
