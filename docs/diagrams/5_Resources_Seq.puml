@@ -1,0 +1,77 @@
+@startuml
+title Secuencia de resolución/creación de secret.umw
+
+participant "AuthService" as Auth
+participant "SecretService" as Secret
+participant "PrivateFileService" as Private
+participant "ResourceResolver" as Resolver
+participant "ResourceService" as Resource
+participant "CoreFilesClient\n(Moodle WS)" as FilesClient
+participant "PluginfileClient\n(Moodle)" as PluginClient
+participant "UploadClient\n(Moodle)" as UploadClient
+participant "CoreUserClient\n(Moodle WS)" as UserClient
+
+Auth -> Secret: resolve(token, siteInfo)
+activate Secret
+
+Secret -> Private: isAvailable(siteInfo)
+activate Private
+Private --> Secret: Boolean
+deactivate Private
+
+alt Moodle Private files no disponible
+  Secret --> Auth: null (requiresPassphrase = true)
+else Disponible
+  Secret -> Private: read(token, userId, "secret.umw")
+  activate Private
+
+  Private -> FilesClient: getFiles(token, userId, filepath="/", filename="secret.umw")
+  activate FilesClient
+  FilesClient --> Private: MoodleFilesResponse
+  deactivate FilesClient
+
+  alt Fichero encontrado en metadatos
+    Private -> Resolver: extractPrivatePath(existing.url)
+    activate Resolver
+    Resolver --> Private: path (o null -> IllegalStateException)
+    deactivate Resolver
+
+    Private -> Resource: getPrivateResource(token, path)
+    activate Resource
+    Resource -> PluginClient: getFile(token, path)
+    activate PluginClient
+    PluginClient --> Resource: ResponseEntity<ByteArray>
+    deactivate PluginClient
+    Resource --> Private: Pair<MediaType, ByteArray>?
+    deactivate Resource
+
+    Private --> Secret: ByteArray (o lanza IllegalStateException)
+    deactivate Private
+  else Fichero no existe
+    Private --> Secret: null
+    deactivate Private
+
+    Secret -> Secret: SecureRandom.nextBytes(32)
+    Secret -> Private: upload(token, "secret.umw", bytes)
+    activate Private
+
+    Private -> UploadClient: uploadDrafts(token, [ByteArrayResource])
+    activate UploadClient
+    UploadClient --> Private: JSON List<MoodleDraft>
+    deactivate UploadClient
+
+    Private -> UserClient: addUserPrivateFiles(token, draft.itemid)
+    activate UserClient
+    UserClient --> Private: void
+    deactivate UserClient
+
+    Private --> Secret: MoodleDraft
+    deactivate Private
+  end
+
+  Secret -> Secret: Base64.encode(bytes)
+  Secret --> Auth: secret (Base64) o null si hubo excepción
+end
+
+deactivate Secret
+@enduml

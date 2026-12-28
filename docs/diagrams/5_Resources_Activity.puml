@@ -1,0 +1,46 @@
+@startuml
+title Resolución del secreto de cifrado (SecretService)
+
+start
+:AuthService invoca SecretService.resolve(token, siteInfo);
+
+if (¿PrivateFileService.isAvailable(siteInfo)?) then (no)
+  :Devolver null\n(requiere passphrase);
+  stop
+else (sí)
+  :PrivateFileService.read(token, userid, "secret.umw");
+  :CoreFilesClient.getFiles(...);
+
+  if (¿Existe "secret.umw" en metadatos?) then (sí)
+    :ResourceResolver.extractPrivatePath(url);
+    if (¿Ruta válida?) then (no)
+      :Lanzar IllegalStateException;
+      :runCatching captura error\ny devuelve null (no sobrescribe);
+      stop
+    else (sí)
+      :ResourceService.getPrivateResource(token, path);
+      if (¿Descarga correcta y no vacía?) then (no)
+        :Lanzar IllegalStateException;
+        :runCatching captura error\ny devuelve null (no sobrescribe);
+        stop
+      else (sí)
+        :Devolver bytes existentes;
+      endif
+    endif
+  else (no)
+    :Generar 32 bytes aleatorios (SecureRandom);
+    :PrivateFileService.upload(token, "secret.umw", bytes);
+    :UploadClient.uploadDrafts(...);
+    :CoreUserClient.addUserPrivateFiles(token, itemid);
+    if (¿Error al subir?) then (sí)
+      :runCatching captura error\ny devuelve null;
+      stop
+    endif
+  endif
+
+  :Codificar bytes en Base64;
+  :Devolver secret Base64;
+  stop
+endif
+
+@enduml
