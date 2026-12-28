@@ -21,7 +21,7 @@ import tools.jackson.module.kotlin.readValue
 /**
  * Service for managing files stored in the authenticated user's Moodle Private files area.
  *
- * @param coreFilesClient HTTP client for querying user private files metadata in Moodle.
+ * @param coreFilesClient HTTP client for querying file area metadata in Moodle.
  * @param uploadClient HTTP client for uploading draft files to Moodle.
  * @param coreUserClient HTTP client for moving draft files into the user's private files area.
  * @param resourceService service for downloading authenticated binary resources via `pluginfile.php`.
@@ -50,6 +50,11 @@ class PrivateFileService(
   private val mapper: JsonMapper,
 ) {
   companion object {
+    private const val AUTO_CONTEXT_ID = -1
+    private const val PRIVATE_ITEM_ID = 0
+    private const val USER_CONTEXT_LEVEL = "user"
+    private const val USER_COMPONENT = "user"
+    private const val PRIVATE_FILE_AREA = "private"
     private val REQUIRED_FUNCTIONS =
       setOf(
         "core_files_get_files",
@@ -83,26 +88,26 @@ class PrivateFileService(
     userId: Int,
     filename: String,
     filepath: String = "/",
-  ): ByteArray? {
-    val existing =
-      coreFilesClient
-        .getFiles(
-          wstoken = token,
-          instanceid = userId,
-          filepath = filepath,
-          filename = filename,
-        ).files
-        .firstOrNull { it.filename == filename } ?: return null
-
-    val path =
-      checkNotNull(resourceResolver.extractPrivatePath(existing.url)) {
-        "Cannot extract private resource path for '$filename'"
+  ): ByteArray? =
+    coreFilesClient
+      .getFiles(
+        wstoken = token,
+        instanceid = userId,
+        contextid = AUTO_CONTEXT_ID,
+        itemid = PRIVATE_ITEM_ID,
+        contextlevel = USER_CONTEXT_LEVEL,
+        component = USER_COMPONENT,
+        filearea = PRIVATE_FILE_AREA,
+        filepath = filepath,
+        filename = filename,
+      ).files
+      .firstOrNull { it.filename == filename }
+      ?.let { existing ->
+        resourceResolver
+          .extractPrivatePath(existing.url)
+          ?.let { path -> resourceService.getPrivateResource(token, path)?.second }
+          ?: error("Cannot resolve or download private file '$filename'")
       }
-
-    return checkNotNull(resourceService.getPrivateResource(token, path)?.second) {
-      "Cannot download private file '$filename'"
-    }
-  }
 
   /**
    * Uploads raw bytes with the given [filename] to Moodle's draft area and moves the file
@@ -112,6 +117,7 @@ class PrivateFileService(
    * @param filename target file name required by Moodle's `Content-Disposition` header.
    * @param content raw file bytes.
    * @return the resulting [MoodleDraft] containing the user's `contextid` and `itemid`.
+   * @throws IllegalStateException if Moodle returns an empty response body.
    */
   fun upload(
     token: String,
@@ -120,11 +126,10 @@ class PrivateFileService(
   ): MoodleDraft =
     object : ByteArrayResource(content) {
       override fun getFilename(): String = filename
-    }.let { resource ->
-      uploadClient.uploadDrafts(token, listOf(resource)).let { response ->
-        mapper.readValue<List<MoodleDraft>>(response).first()
-      }
-    }.also {
-      coreUserClient.addUserPrivateFiles(token, it.itemid)
-    }
+    }.let { resource -> uploadClient.uploadDrafts(token, listOf(resource)) }
+      .let { response ->
+        response.body?.takeIf { it.isNotBlank() }
+          ?: error("Empty response uploading '$filename' (status=${response.statusCode})")
+      }.let { body -> mapper.readValue<List<MoodleDraft>>(body).first() }
+      .also { draft -> coreUserClient.addUserPrivateFiles(token, draft.itemid) }
 }

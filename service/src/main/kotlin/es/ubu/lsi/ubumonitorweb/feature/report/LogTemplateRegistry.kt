@@ -32,7 +32,9 @@ import java.util.regex.PatternSyntaxException
  * @see ReportProperties
  */
 @Component
-@EnableConfigurationProperties(ReportProperties::class)
+@EnableConfigurationProperties(
+  ReportProperties::class,
+)
 class LogTemplateRegistry(
   properties: ReportProperties,
   mapper: YAMLMapper,
