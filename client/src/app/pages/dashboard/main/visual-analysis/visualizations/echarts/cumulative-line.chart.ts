@@ -90,7 +90,7 @@ const SELECTED_MEAN_COLOR = '#0284c7';
         <div
           class="app-icon-group chart-icon-chip"
           role="group"
-          i18n-aria-label
+          i18n-aria-label="@@dashboard.cumulativeChartOptions"
           aria-label="Cumulative chart options"
         >
           <button
@@ -98,9 +98,9 @@ const SELECTED_MEAN_COLOR = '#0284c7';
             class="filterbar-toggle"
             [class.active]="showMeanLines()"
             [attr.aria-pressed]="showMeanLines()"
-            i18n-aria-label
+            i18n-aria-label="@@dashboard.toggleMeanReferenceLines"
             aria-label="Toggle mean reference lines"
-            i18n-matTooltip
+            i18n-matTooltip="@@dashboard.toggleMeanLines"
             matTooltip="Toggle mean lines"
             (click)="showMeanLines.set(!showMeanLines())"
           >
@@ -115,11 +115,11 @@ const SELECTED_MEAN_COLOR = '#0284c7';
         [min]="1"
         [step]="1"
         [nullable]="true"
-        i18n-placeholder
+        i18n-placeholder="@@common.auto"
         placeholder="Auto"
-        i18n-tooltip
+        i18n-tooltip="@@common.suggestedMaxScale"
         tooltip="Suggested max scale"
-        i18n-ariaLabel
+        i18n-ariaLabel="@@common.suggestedMaxScale"
         ariaLabel="Suggested max scale"
       />
     </ng-template>
@@ -148,10 +148,10 @@ export class CumulativeLineChartComponent {
   readonly title = input<string>('');
 
   /** Label for the time/category axis. */
-  readonly categoryAxisTitle = input<string>($localize`Time`);
+  readonly categoryAxisTitle = input<string>($localize`:@@common.time:Time`);
 
   /** Label for the numeric value axis. */
-  readonly valueAxisTitle = input<string>($localize`Entries`);
+  readonly valueAxisTitle = input<string>($localize`:@@common.entries:Entries`);
 
   /** Shared chart visual display options. */
   readonly displayOptions = model<ChartDisplayOptions>({ ...DEFAULT_CHART_DISPLAY_OPTIONS });
@@ -173,7 +173,7 @@ export class CumulativeLineChartComponent {
     }
 
     return {
-      headers: [$localize`Series`, ...categories],
+      headers: [$localize`:@@dashboard.series:Series`, ...categories],
       keys: ['series', ...categories],
       rows: allSeries.map((s) => [s.label, ...s.values]),
     };
@@ -275,7 +275,7 @@ export class CumulativeLineChartComponent {
 
     if (chartMode === 'relative' && series.length === 0) {
       series.push({
-        name: $localize`Mean reference`,
+        name: $localize`:@@dashboard.meanReference:Mean reference`,
         type: 'line',
         data: [],
         silent: true,

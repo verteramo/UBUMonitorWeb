@@ -88,9 +88,9 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
     <button
       type="button"
       class="avatar-trigger"
-      i18n-aria-label
+      i18n-aria-label="@@dashboard.openParticipantProfile"
       aria-label="Open participant profile"
-      i18n-matTooltip
+      i18n-matTooltip="@@dashboard.openProfile"
       matTooltip="Open profile"
       (click)="onOpenProfile($event)"
     >
@@ -102,22 +102,22 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
 
       <span class="access-line">
         <span>
-          <ng-container i18n>Course:</ng-container>
+          <ng-container i18n="@@dashboard.course">Course:</ng-container>
           @if (participant().lastCourseAccessTs; as courseTs) {
             {{ courseTs | seconds: 'relative' }}
           } @else {
-            <ng-container i18n>Never</ng-container>
+            <ng-container i18n="@@common.never">Never</ng-container>
           }
         </span>
       </span>
 
       <span class="access-line">
         <span>
-          <ng-container i18n>Platform:</ng-container>
+          <ng-container i18n="@@dashboard.platform">Platform:</ng-container>
           @if (participant().lastAccessTs; as platformTs) {
             {{ platformTs | seconds: 'relative' }}
           } @else {
-            <ng-container i18n>Never</ng-container>
+            <ng-container i18n="@@common.never">Never</ng-container>
           }
         </span>
       </span>

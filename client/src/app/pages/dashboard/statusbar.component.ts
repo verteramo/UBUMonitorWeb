@@ -179,9 +179,9 @@ const LAST_UPDATE_TICK_MS = 1_000;
 
     <div class="status-right">
       @if (activeSnapshot()) {
-        <span i18n>Snapshot: {{ lastUpdate() | date: 'dd/MM/yy HH:mm' }}</span>
+        <span i18n="@@dashboard.snapshot">Snapshot: {{ lastUpdate() | date: 'dd/MM/yy HH:mm' }}</span>
       } @else {
-        <span i18n>Last update: {{ elapsedMs() | date: 'HH:mm:ss' : 'UTC' }}</span>
+        <span i18n="@@dashboard.lastUpdate">Last update: {{ elapsedMs() | date: 'HH:mm:ss' : 'UTC' }}</span>
       }
 
       <button
@@ -189,9 +189,9 @@ const LAST_UPDATE_TICK_MS = 1_000;
         type="button"
         [disabled]="isRefreshing() || activeSnapshot() !== null"
         (click)="onRefresh()"
-        i18n-matTooltip
+        i18n-matTooltip="@@common.refresh"
         matTooltip="Refresh"
-        i18n-aria-label
+        i18n-aria-label="@@common.refresh"
         aria-label="Refresh"
       >
         <mat-icon [class.is-spinning]="isRefreshing()" aria-hidden="true">sync</mat-icon>
@@ -203,9 +203,9 @@ const LAST_UPDATE_TICK_MS = 1_000;
         matIconButton
         target="_blank"
         rel="noopener noreferrer"
-        i18n-matTooltip
+        i18n-matTooltip="@@common.userManual"
         matTooltip="User manual"
-        i18n-aria-label
+        i18n-aria-label="@@common.userManual"
         aria-label="User manual"
         href="https://ubumonitordocs.readthedocs.io/es/latest/"
       >
@@ -216,9 +216,9 @@ const LAST_UPDATE_TICK_MS = 1_000;
         matIconButton
         type="button"
         (click)="onOpenAbout()"
-        i18n-matTooltip
+        i18n-matTooltip="@@common.about"
         matTooltip="About"
-        i18n-aria-label
+        i18n-aria-label="@@common.about"
         aria-label="About"
       >
         <mat-icon aria-hidden="true">info</mat-icon>

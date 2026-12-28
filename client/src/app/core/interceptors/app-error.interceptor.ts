@@ -14,7 +14,7 @@ import { catchError, EMPTY, throwError } from 'rxjs';
 /**
  * Localized notification shown when an authenticated session expires.
  */
-const ERR_SESSION_EXPIRED = $localize`Session expired`;
+const ERR_SESSION_EXPIRED = $localize`:@@core.sessionExpired:Session expired`;
 
 /**
  * Innermost HTTP interceptor that normalizes {@link HttpErrorResponse} failures into

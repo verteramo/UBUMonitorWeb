@@ -276,7 +276,7 @@ import {
       <div
         class="app-icon-group classification-chip"
         role="group"
-        i18n-aria-label
+        i18n-aria-label="@@courseSelection.filterBy"
         aria-label="Filter by"
       >
         @for (option of classificationOptions; track option) {
@@ -304,14 +304,14 @@ import {
         subscriptSizing="dynamic"
         class="app-compact-field search-field"
       >
-        <input matInput i18n-placeholder placeholder="Filter courses..." [formField]="form.term" />
+        <input matInput i18n-placeholder="@@courseSelection.filterCourses" placeholder="Filter courses..." [formField]="form.term" />
         @if (store.model().term) {
           <button
             matSuffix
             matIconButton
             type="button"
             class="clear-search-btn"
-            i18n-aria-label
+            i18n-aria-label="@@common.clearSearch"
             aria-label="Clear search"
             (click)="onClearTerm()"
           >
@@ -329,7 +329,7 @@ import {
         appearance="outline"
         subscriptSizing="dynamic"
         class="app-compact-field date-range-field"
-        i18n-aria-label
+        i18n-aria-label="@@common.dateRange"
         aria-label="Date range"
       >
         <mat-date-range-input
@@ -339,14 +339,14 @@ import {
         >
           <input
             matStartDate
-            i18n-placeholder
+            i18n-placeholder="@@common.startDate"
             placeholder="Start date"
             [value]="store.model().startDate"
             (dateChange)="onStartDateChange($event.value)"
           />
           <input
             matEndDate
-            i18n-placeholder
+            i18n-placeholder="@@common.endDate"
             placeholder="End date"
             [value]="store.model().endDate"
             (dateChange)="onEndDateChange($event.value)"
@@ -358,7 +358,7 @@ import {
             matIconButton
             type="button"
             class="clear-date-btn"
-            i18n-aria-label
+            i18n-aria-label="@@common.clearDateRange"
             aria-label="Clear date range"
             (click)="onClearDateRange($event)"
           >
@@ -377,7 +377,7 @@ import {
         [width]="82"
         [height]="36"
         [fontSize]="11.5"
-        i18n-aria-label
+        i18n-aria-label="@@courseSelection.matchingCourses"
         aria-label="Matching courses"
       />
     </div>

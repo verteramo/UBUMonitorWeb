@@ -69,9 +69,9 @@ import { ChartCanvasTooltipRenderer } from '../chart-canvas/chart-canvas.tooltip
         [min]="1"
         [step]="5"
         [nullable]="false"
-        i18n-tooltip
+        i18n-tooltip="@@dashboard.sessionTimeoutMinutes"
         tooltip="Session timeout (minutes)"
-        i18n-ariaLabel
+        i18n-ariaLabel="@@dashboard.sessionTimeoutInMinutes"
         ariaLabel="Session timeout in minutes"
       />
 
@@ -81,11 +81,11 @@ import { ChartCanvasTooltipRenderer } from '../chart-canvas/chart-canvas.tooltip
         [min]="1"
         [step]="1"
         [nullable]="true"
-        i18n-placeholder
+        i18n-placeholder="@@common.auto"
         placeholder="Auto"
-        i18n-tooltip
+        i18n-tooltip="@@common.suggestedMaxScale"
         tooltip="Suggested max scale"
-        i18n-ariaLabel
+        i18n-ariaLabel="@@common.suggestedMaxScale"
         ariaLabel="Suggested max scale"
       />
     </ng-template>
@@ -114,7 +114,7 @@ export class SessionChartComponent {
   readonly title = input<string>('');
 
   /** Label for the horizontal time/category axis. */
-  readonly categoryAxisTitle = input<string>($localize`Time`);
+  readonly categoryAxisTitle = input<string>($localize`:@@common.time:Time`);
 
   /** Shared chart visual display options. */
   readonly displayOptions = model<ChartDisplayOptions>({ ...DEFAULT_CHART_DISPLAY_OPTIONS });
@@ -126,12 +126,12 @@ export class SessionChartComponent {
   protected readonly exportData = computed<TabularExportData>(() => {
     const { categories, series, sessionTimeoutMinutes } = this.dataset();
     const headers = [
-      $localize`Participant`,
+      $localize`:@@common.participant:Participant`,
       this.categoryAxisTitle(),
-      $localize`Minutes`,
-      $localize`Sessions`,
-      $localize`Average minutes`,
-      $localize`Timeout (minutes)`,
+      $localize`:@@dashboard.minutes:Minutes`,
+      $localize`:@@common.sessions:Sessions`,
+      $localize`:@@dashboard.averageMinutes:Average minutes`,
+      $localize`:@@dashboard.timeoutMinutes:Timeout (minutes)`,
     ];
     const keys = [
       'participant',
@@ -182,7 +182,7 @@ export class SessionChartComponent {
     const showLegend = options.showLegend && legendNames.length > 0;
     const hasTitle = Boolean(this.title());
 
-    const yAxisTitle = $localize`Minutes (timeout: ${sessionTimeoutMinutes})`;
+    const yAxisTitle = $localize`:@@dashboard.minutesTimeout:Minutes (timeout: ${sessionTimeoutMinutes})`;
     const valueAxisBase = resolveValueAxis({
       title: yAxisTitle,
       showTitle: options.showAxisTitles,
@@ -260,7 +260,7 @@ export class SessionChartComponent {
                     suffix: `(avg: ${avg})`,
                   },
                   {
-                    label: $localize`Sessions`,
+                    label: $localize`:@@common.sessions:Sessions`,
                     value: count,
                   },
                 ],

@@ -33,14 +33,14 @@ type GroupingChipOption = {
 };
 
 const CYCLIC_GROUPING_CHIPS: readonly GroupingChipOption[] = [
-  { value: 'hour', tooltip: $localize`Hour`, icon: 'schedule' },
-  { value: 'weekday', tooltip: $localize`Weekday`, icon: 'calendar_view_week' },
+  { value: 'hour', tooltip: $localize`:@@common.hour:Hour`, icon: 'schedule' },
+  { value: 'weekday', tooltip: $localize`:@@common.weekday:Weekday`, icon: 'calendar_view_week' },
 ];
 
 const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
-  { value: 'day', tooltip: $localize`Day`, icon: 'today' },
-  { value: 'week', tooltip: $localize`Week`, icon: 'date_range' },
-  { value: 'month', tooltip: $localize`Month`, icon: 'calendar_month' },
+  { value: 'day', tooltip: $localize`:@@common.day:Day`, icon: 'today' },
+  { value: 'week', tooltip: $localize`:@@common.week:Week`, icon: 'date_range' },
+  { value: 'month', tooltip: $localize`:@@common.month:Month`, icon: 'calendar_month' },
 ];
 
 /**
@@ -357,7 +357,7 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
     <div
       class="app-icon-group grouping-chip"
       role="group"
-      i18n-aria-label
+      i18n-aria-label="@@dashboard.grouping"
       aria-label="Grouping"
       [class.is-disabled]="groupingDisabled"
     >
@@ -403,7 +403,7 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
       appearance="outline"
       subscriptSizing="dynamic"
       class="vis-compact-field date-range-field"
-      i18n-aria-label
+      i18n-aria-label="@@common.dateRange"
       aria-label="Date range"
     >
       <mat-date-range-input
@@ -414,14 +414,14 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
       >
         <input
           matStartDate
-          i18n-placeholder
+          i18n-placeholder="@@common.startDate"
           placeholder="Start date"
           [value]="toolbarStore.startDate()"
           (dateChange)="onStartDateChange($event.value)"
         />
         <input
           matEndDate
-          i18n-placeholder
+          i18n-placeholder="@@common.endDate"
           placeholder="End date"
           [value]="toolbarStore.endDate()"
           (dateChange)="onEndDateChange($event.value)"
@@ -434,9 +434,9 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
           matIconButton
           type="button"
           class="clear-date-btn"
-          i18n-aria-label
+          i18n-aria-label="@@common.clearDateRange"
           aria-label="Clear date range"
-          i18n-matTooltip
+          i18n-matTooltip="@@common.clearDateRange"
           matTooltip="Clear date range"
           (click)="onClearDateRange($event)"
         >
@@ -457,7 +457,7 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
         <div
           class="extra-controls-group"
           role="group"
-          i18n-aria-label
+          i18n-aria-label="@@dashboard.visualizationOptions"
           aria-label="Visualization options"
         >
           <ng-container *ngTemplateOutlet="controlsTpl" />
@@ -471,9 +471,9 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
         class="filterbar-action-btn"
         [disabled]="exportDisabled"
         [matMenuTriggerFor]="exportMenu.menu()"
-        i18n-aria-label
+        i18n-aria-label="@@common.export"
         aria-label="Export"
-        i18n-matTooltip
+        i18n-matTooltip="@@common.export"
         matTooltip="Export"
         [matTooltipDisabled]="exportDisabled"
       >
@@ -485,9 +485,9 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
         class="filterbar-action-btn"
         [class.is-pressed]="copyFeedbackActive()"
         [disabled]="exportDisabled"
-        i18n-aria-label
+        i18n-aria-label="@@common.copyImage"
         aria-label="Copy image"
-        i18n-matTooltip
+        i18n-matTooltip="@@common.copyImage"
         matTooltip="Copy image"
         [matTooltipDisabled]="exportDisabled"
         (click)="onCopyImage()"
@@ -496,16 +496,16 @@ const CALENDAR_GROUPING_CHIPS: readonly GroupingChipOption[] = [
       </button>
     </div>
 
-    <app-menu #exportMenu xPosition="before" i18n-title title="Export">
+    <app-menu #exportMenu xPosition="before" i18n-title="@@common.export" title="Export">
       <button mat-menu-item (click)="onExportFile()">
         <mat-icon aria-hidden="true">save_as</mat-icon>
-        <span i18n>Save as...</span>
+        <span i18n="@@common.saveAs">Save as...</span>
       </button>
 
       @if (exportHandler?.exportDetailedFile) {
         <button mat-menu-item (click)="onExportDetailedFile()">
           <mat-icon aria-hidden="true">splitscreen</mat-icon>
-          <span i18n>Save detailed as...</span>
+          <span i18n="@@common.saveDetailedAs">Save detailed as...</span>
         </button>
       }
     </app-menu>

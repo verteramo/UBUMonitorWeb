@@ -109,7 +109,7 @@ import { CourseSelectionStore } from './course-selection.store';
       <div class="selected-summary">
         @if (selected) {
           <div class="selected-content">
-            <span class="app-eyebrow-label" i18n>Selection</span>
+            <span class="app-eyebrow-label" i18n="@@courseSelection.selection">Selection</span>
             @if (selected.category) {
               <div class="summary-line">
                 {{ selected.category }}
@@ -131,7 +131,7 @@ import { CourseSelectionStore } from './course-selection.store';
           [disabled]="!store.canProceed() || store.isLoading()"
         >
           <span class="btn-inner">
-            <span class="btn-label" [class.is-loading]="store.isLoading()" i18n>Select</span>
+            <span class="btn-label" [class.is-loading]="store.isLoading()" i18n="@@courseSelection.select">Select</span>
             @if (store.isLoading()) {
               <mat-progress-spinner class="btn-spinner" diameter="18" mode="indeterminate" />
             }

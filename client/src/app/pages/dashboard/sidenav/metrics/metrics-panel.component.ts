@@ -123,7 +123,7 @@ import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.c
   `,
   template: `
     <app-expansion-panel
-      i18n-heading
+      i18n-heading="@@dashboard.metrics"
       heading="Metrics"
       [subtitle]="metricsStore.currentCategory().label"
       [(expanded)]="expanded"
@@ -141,7 +141,7 @@ import { PanelCountBadgeComponent } from '@shared/components/panel-count-badge.c
           <nav
             class="category-tabs"
             role="tablist"
-            i18n-aria-label
+            i18n-aria-label="@@dashboard.metricsCategories"
             aria-label="Metrics categories"
             [style.--tab-count]="visibleCategories().length"
           >

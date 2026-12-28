@@ -88,7 +88,7 @@ import {
       <div
         class="app-icon-group chart-icon-chip"
         role="group"
-        i18n-aria-label
+        i18n-aria-label="@@dashboard.boxplotOptions"
         aria-label="Boxplot options"
       >
         <button
@@ -96,9 +96,9 @@ import {
           class="filterbar-toggle"
           [class.active]="isTimeMode()"
           [attr.aria-pressed]="isTimeMode()"
-          i18n-aria-label
+          i18n-aria-label="@@common.groupDistributionByTime"
           aria-label="Group distribution by time"
-          i18n-matTooltip
+          i18n-matTooltip="@@common.groupByTime"
           matTooltip="Group by time"
           (click)="toggleDistributionAxis()"
         >
@@ -110,9 +110,9 @@ import {
           class="filterbar-toggle"
           [class.active]="isHorizontal()"
           [attr.aria-pressed]="isHorizontal()"
-          i18n-aria-label
+          i18n-aria-label="@@common.horizontal"
           aria-label="Horizontal"
-          i18n-matTooltip
+          i18n-matTooltip="@@common.horizontal"
           matTooltip="Horizontal"
           (click)="toggleOrientation()"
         >
@@ -124,9 +124,9 @@ import {
           class="filterbar-toggle"
           [class.active]="notched()"
           [attr.aria-pressed]="notched()"
-          i18n-aria-label
+          i18n-aria-label="@@common.toggleMedianNotch"
           aria-label="Toggle median notch"
-          i18n-matTooltip
+          i18n-matTooltip="@@common.toggleMedianNotch"
           matTooltip="Toggle median notch"
           (click)="notched.set(!notched())"
         >
@@ -138,9 +138,9 @@ import {
           class="filterbar-toggle"
           [class.active]="showStdDev()"
           [attr.aria-pressed]="showStdDev()"
-          i18n-aria-label
+          i18n-aria-label="@@dashboard.toggleMeanAndStandard"
           aria-label="Toggle mean and standard deviation"
-          i18n-matTooltip
+          i18n-matTooltip="@@dashboard.toggleMeanAndSd"
           matTooltip="Toggle mean and ±SD"
           (click)="showStdDev.set(!showStdDev())"
         >
@@ -155,11 +155,11 @@ import {
         [step]="1"
         [nullable]="true"
         [disabled]="!isTimeMode()"
-        i18n-placeholder
+        i18n-placeholder="@@common.auto"
         placeholder="Auto"
-        i18n-tooltip
+        i18n-tooltip="@@common.suggestedMaxScale"
         tooltip="Suggested max scale"
-        i18n-ariaLabel
+        i18n-ariaLabel="@@common.suggestedMaxScale"
         ariaLabel="Suggested max scale"
       />
     </ng-template>
@@ -189,10 +189,10 @@ export class BoxplotChartComponent {
   readonly title = input<string>('');
 
   /** Label for the category axis. */
-  readonly categoryAxisTitle = input<string>($localize`Category`);
+  readonly categoryAxisTitle = input<string>($localize`:@@common.category:Category`);
 
   /** Label for the numeric value axis. */
-  readonly valueAxisTitle = input<string>($localize`Entries`);
+  readonly valueAxisTitle = input<string>($localize`:@@common.entries:Entries`);
 
   /** Shared chart visual display options. */
   readonly displayOptions = model<ChartDisplayOptions>({ ...DEFAULT_CHART_DISPLAY_OPTIONS });
@@ -209,18 +209,18 @@ export class BoxplotChartComponent {
   protected readonly exportData = computed<TabularExportData>(() => {
     const { categories, cohorts } = this.dataset();
     const headers = [
-      $localize`Cohort`,
+      $localize`:@@common.cohort:Cohort`,
       this.categoryAxisTitle(),
       'N',
-      $localize`Min`,
-      $localize`Whisker Min`,
+      $localize`:@@common.min:Min`,
+      $localize`:@@dashboard.whiskerMin:Whisker Min`,
       'Q1',
-      $localize`Median`,
+      $localize`:@@common.median:Median`,
       'Q3',
-      $localize`Whisker Max`,
-      $localize`Max`,
-      $localize`Mean`,
-      $localize`SD`,
+      $localize`:@@dashboard.whiskerMax:Whisker Max`,
+      $localize`:@@common.max:Max`,
+      $localize`:@@common.mean:Mean`,
+      $localize`:@@common.sd:SD`,
     ];
     const keys = [
       'cohort',
@@ -616,7 +616,7 @@ export class BoxplotChartComponent {
                       marker: { color, shape: 'circle' },
                       label: data.userName,
                       value: formatStat(data.rawVal),
-                      ...(data.isOutlier ? { suffix: `(${$localize`outlier`})` } : {}),
+                      ...(data.isOutlier ? { suffix: `(${$localize`:@@dashboard.outlier:outlier`})` } : {}),
                     },
                   ],
                 },

@@ -136,11 +136,11 @@ function buildHeatmapPieces(effectiveMax: number): VisualMapPiece[] {
         [min]="1"
         [step]="1"
         [nullable]="true"
-        i18n-placeholder
+        i18n-placeholder="@@common.auto"
         placeholder="Auto"
-        i18n-tooltip
+        i18n-tooltip="@@common.suggestedMaxScale"
         tooltip="Suggested max scale"
-        i18n-ariaLabel
+        i18n-ariaLabel="@@common.suggestedMaxScale"
         ariaLabel="Suggested max scale"
       />
     </ng-template>
@@ -166,7 +166,7 @@ export class HeatmapChartComponent {
   readonly title = input<string>('');
 
   /** Label for the horizontal time/category axis. */
-  readonly categoryAxisTitle = input<string>($localize`Time`);
+  readonly categoryAxisTitle = input<string>($localize`:@@common.time:Time`);
 
   /** Shared chart visual display options. */
   readonly displayOptions = model<ChartDisplayOptions>({ ...DEFAULT_CHART_DISPLAY_OPTIONS });
@@ -188,7 +188,7 @@ export class HeatmapChartComponent {
     }
 
     return {
-      headers: [$localize`Participant`, ...xCategories],
+      headers: [$localize`:@@common.participant:Participant`, ...xCategories],
       keys: ['participant', ...xCategories],
       rows: yParticipants.map((p, idx) => [p.label, ...matrix[idx]]),
     };
@@ -285,7 +285,7 @@ export class HeatmapChartComponent {
       },
       series: [
         {
-          name: $localize`Entries`,
+          name: $localize`:@@common.entries:Entries`,
           type: 'heatmap',
           data: cells,
           label: {

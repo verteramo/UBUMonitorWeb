@@ -63,10 +63,10 @@ export const MetricEventsStore = signalStore(
       <ng-template filterableFilters>
         @if (dataset.componentMap().size > 0) {
           <div class="filter-field">
-            <label i18n>Components</label>
+            <label i18n="@@common.components">Components</label>
             <mat-select
               multiple
-              i18n-placeholder
+              i18n-placeholder="@@dashboard.allComponents"
               placeholder="All components"
               [value]="store.componentIds()"
               (selectionChange)="onComponentsChange($event.value)"
@@ -84,9 +84,8 @@ export const MetricEventsStore = signalStore(
           class="clear-filters-btn"
           [disabled]="store.activeFiltersCount() === 0 && !store.term()"
           (click)="onClearFilters()"
-          i18n
         >
-          Clear filters
+          <span i18n="@@common.clearFilters">Clear filters</span>
         </button>
       </ng-template>
 

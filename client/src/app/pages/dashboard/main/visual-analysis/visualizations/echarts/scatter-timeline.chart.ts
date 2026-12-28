@@ -78,7 +78,7 @@ export class ScatterTimelineChartComponent {
   protected readonly exportData = computed<TabularExportData>(() => {
     const events = this.flattenedEvents();
     return {
-      headers: [$localize`Participant`, $localize`Element`, $localize`Time`],
+      headers: [$localize`:@@common.participant:Participant`, $localize`:@@common.element:Element`, $localize`:@@common.time:Time`],
       keys: ['participant', 'element', 'timestamp'],
       rows: events.map((ev) => [
         ev.userName,
@@ -92,7 +92,7 @@ export class ScatterTimelineChartComponent {
   protected readonly detailedExportData = computed<TabularExportData>(() => {
     const events = this.flattenedEvents();
     const baseData: TabularExportData = {
-      headers: [$localize`Participant`, $localize`Element`, $localize`Time`],
+      headers: [$localize`:@@common.participant:Participant`, $localize`:@@common.element:Element`, $localize`:@@common.time:Time`],
       keys: ['participant', 'element', 'timestamp'],
       rows: events.map((ev) => [ev.userName, ev.metricName, ev.timestampMs]),
     };

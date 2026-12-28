@@ -71,12 +71,12 @@ export const ParticipantsStore = signalStore(
       return [
         {
           id: 'cohort:effective',
-          name: $localize`Selected participants`,
+          name: $localize`:@@dashboard.selectedParticipants:Selected participants`,
           participantIds: effectiveIdsSet,
         },
         {
           id: 'cohort:filtered',
-          name: $localize`Filtered participants`,
+          name: $localize`:@@dashboard.filteredParticipants:Filtered participants`,
           participantIds: filteredIdsSet,
         },
         ...selectedGroups.map((group) => {

@@ -83,7 +83,7 @@ import {
       <div
         class="app-icon-group chart-icon-chip"
         role="group"
-        i18n-aria-label
+        i18n-aria-label="@@dashboard.stackedChartOptions"
         aria-label="Stacked chart options"
       >
         <button
@@ -91,9 +91,9 @@ import {
           class="filterbar-toggle"
           [class.active]="showMeanLines()"
           [attr.aria-pressed]="showMeanLines()"
-          i18n-aria-label
+          i18n-aria-label="@@common.toggleFilteredMeanLines"
           aria-label="Toggle filtered mean lines"
-          i18n-matTooltip
+          i18n-matTooltip="@@common.toggleFilteredMeanLines"
           matTooltip="Toggle filtered mean lines"
           (click)="showMeanLines.set(!showMeanLines())"
         >
@@ -107,11 +107,11 @@ import {
         [min]="1"
         [step]="1"
         [nullable]="true"
-        i18n-placeholder
+        i18n-placeholder="@@common.auto"
         placeholder="Auto"
-        i18n-tooltip
+        i18n-tooltip="@@common.suggestedMaxScale"
         tooltip="Suggested max scale"
-        i18n-ariaLabel
+        i18n-ariaLabel="@@common.suggestedMaxScale"
         ariaLabel="Suggested max scale"
       />
     </ng-template>
@@ -141,10 +141,10 @@ export class StackedBarChartComponent {
   readonly title = input<string>('');
 
   /** Label for the horizontal time/category axis. */
-  readonly categoryAxisTitle = input<string>($localize`Time`);
+  readonly categoryAxisTitle = input<string>($localize`:@@common.time:Time`);
 
   /** Label for the numeric value axis. */
-  readonly valueAxisTitle = input<string>($localize`Entries`);
+  readonly valueAxisTitle = input<string>($localize`:@@common.entries:Entries`);
 
   /** Shared chart visual display options. */
   readonly displayOptions = model<ChartDisplayOptions>({ ...DEFAULT_CHART_DISPLAY_OPTIONS });
@@ -159,9 +159,9 @@ export class StackedBarChartComponent {
   /** Structured tabular projection of participant and mean series across time buckets. */
   protected readonly exportData = computed<TabularExportData>(() => {
     const { bucketLabels, userSeries, meanSeries } = this.dataset();
-    const meanPrefix = $localize`Mean`;
+    const meanPrefix = $localize`:@@common.mean:Mean`;
 
-    const headers = [$localize`Participant`, $localize`Metric`, ...bucketLabels];
+    const headers = [$localize`:@@common.participant:Participant`, $localize`:@@dashboard.metric:Metric`, ...bucketLabels];
     const keys = ['participant', 'metric', ...bucketLabels];
     const rows: unknown[][] = [];
 
@@ -253,7 +253,7 @@ export class StackedBarChartComponent {
     const colors = resolveChartColors(options, totalColors);
     const hasTitle = Boolean(this.title());
 
-    const meanLegendPrefix = $localize`Mean`;
+    const meanLegendPrefix = $localize`:@@common.mean:Mean`;
     const activeMeans = includeMeans ? meanSeries : [];
     const legendNames = activeMeans.map((m) => `${meanLegendPrefix} ${m.metricLabel}`);
     const showLegend = options.showLegend && legendNames.length > 0;

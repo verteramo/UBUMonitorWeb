@@ -47,17 +47,17 @@
         (selectedIndexChange)="store.setTabIndex($event)"
         animationDuration="0ms"
       >
-        <mat-tab i18n-label label="Visual Analysis">
+        <mat-tab i18n-label="@@dashboard.visualAnalysis" label="Visual Analysis">
           <div class="tab-content-wrapper">
             <app-visual-analysis />
           </div>
         </mat-tab>
-        <mat-tab disabled i18n-label label="Compare" />
-        <mat-tab disabled i18n-label label="Forums" />
-        <mat-tab disabled i18n-label label="Dropout Risk" />
-        <mat-tab disabled i18n-label label="Enrollment" />
-        <mat-tab disabled i18n-label label="Events" />
-        <mat-tab disabled i18n-label label="Clustering" />
+        <mat-tab disabled i18n-label="@@dashboard.compare" label="Compare" />
+        <mat-tab disabled i18n-label="@@dashboard.forums" label="Forums" />
+        <mat-tab disabled i18n-label="@@dashboard.dropoutRisk" label="Dropout Risk" />
+        <mat-tab disabled i18n-label="@@dashboard.enrollment" label="Enrollment" />
+        <mat-tab disabled i18n-label="@@common.events" label="Events" />
+        <mat-tab disabled i18n-label="@@dashboard.clustering" label="Clustering" />
       </mat-tab-group>
     </mat-sidenav-content>
   </mat-sidenav-container>

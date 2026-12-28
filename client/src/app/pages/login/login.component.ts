@@ -117,7 +117,7 @@ export class LoginComponent {
    * Localized accessible label and tooltip for toggling password visibility.
    */
   protected readonly passwordToggleLabel = computed(() =>
-    this.isPasswordVisible() ? $localize`Hide` : $localize`Show`,
+    this.isPasswordVisible() ? $localize`:@@login.hide:Hide` : $localize`:@@login.show:Show`,
   );
 
   /**
@@ -187,12 +187,12 @@ export class LoginComponent {
 
     return this.openNoticeDialog({
       title: siteConfig?.name ?? this.store.model().site.trim(),
-      subtitle: $localize`Site is in maintenance mode`,
+      subtitle: $localize`:@@login.siteIsInMaintenance:Site is in maintenance mode`,
       logoUrl: siteConfig?.logo,
       htmlContent: hasMaintenanceMessage ? maintenanceMessage : null,
       fallbackMessage: hasMaintenanceMessage
         ? undefined
-        : $localize`This Moodle site is currently undergoing maintenance.`,
+        : $localize`:@@login.thisMoodleSiteIs:This Moodle site is currently undergoing maintenance.`,
     });
   }
 
@@ -208,9 +208,9 @@ export class LoginComponent {
   ): MatDialogRef<unknown> {
     return this.openNoticeDialog({
       title: siteConfig?.name ?? this.store.model().site.trim(),
-      subtitle: $localize`Session conflict`,
+      subtitle: $localize`:@@login.sessionConflict:Session conflict`,
       logoUrl: siteConfig?.logo,
-      fallbackMessage: $localize`Logging out of the Moodle website is required to regenerate the token.`,
+      fallbackMessage: $localize`:@@login.loggingOutOfThe:Logging out of the Moodle website is required to regenerate the token.`,
       logoutUrl: siteConfig?.logoutUrl,
     });
   }
@@ -256,7 +256,7 @@ export class LoginComponent {
 
     this.openNoticeDialog({
       title: siteConfig.name,
-      subtitle: $localize`Login instructions`,
+      subtitle: $localize`:@@common.loginInstructions:Login instructions`,
       logoUrl: siteConfig.logo,
       htmlContent,
     });

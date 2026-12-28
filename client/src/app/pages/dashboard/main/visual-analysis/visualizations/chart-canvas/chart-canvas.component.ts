@@ -160,7 +160,7 @@ export class ChartCanvasComponent implements AfterViewInit {
         const blob = await this.renderChartImageBlob('png');
         if (!blob) return;
         await this.platform.copyImageToClipboard(blob);
-        this.snack($localize`Image copied to clipboard.`);
+        this.snack($localize`:@@common.imageCopiedToClipboard:Image copied to clipboard.`);
       },
       exportFile: async () => {
         const hasStructuredData = this.exportData() !== null;

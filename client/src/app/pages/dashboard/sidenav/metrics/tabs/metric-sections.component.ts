@@ -32,7 +32,7 @@ export const MetricSectionsStore = signalStore(
   withCollection({
     storageKey: 'metric-sections',
     itemMapFn: ({ sectionMap }) => sectionMap,
-    labelFn: ({ id, name }) => name ?? $localize`Section ${id}`,
+    labelFn: ({ id, name }) => name ?? $localize`:@@dashboard.section:Section ${id}`,
     filters: initialSectionsFilters,
     countableFilters: [],
     predicateFn: (section, { includeHidden }) => includeHidden() || section.isVisible,
@@ -56,7 +56,7 @@ export const MetricSectionsStore = signalStore(
       <ng-template filterableActions>
         <button
           type="button"
-          i18n-aria-label
+          i18n-aria-label="@@dashboard.includeHiddenSections"
           aria-label="Include hidden sections"
           [class.active]="store.includeHidden()"
           [attr.aria-pressed]="store.includeHidden()"

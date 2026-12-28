@@ -218,7 +218,7 @@ function formatBucketLabels(
 ): string[] {
   switch (grouping) {
     case 'all':
-      return [$localize`Total`];
+      return [$localize`:@@common.total:Total`];
 
     case 'hour':
       return buckets.map((hour) => String(hour).padStart(2, '0'));

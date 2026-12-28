@@ -82,7 +82,7 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
       <div
         class="app-icon-group chart-icon-chip"
         role="group"
-        i18n-aria-label
+        i18n-aria-label="@@dashboard.barChartOptions"
         aria-label="Bar chart options"
       >
         <button
@@ -90,9 +90,9 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
           class="filterbar-toggle"
           [class.active]="isHorizontal()"
           [attr.aria-pressed]="isHorizontal()"
-          i18n-aria-label
+          i18n-aria-label="@@common.horizontal"
           aria-label="Horizontal"
-          i18n-matTooltip
+          i18n-matTooltip="@@common.horizontal"
           matTooltip="Horizontal"
           (click)="toggleOrientation()"
         >
@@ -104,9 +104,9 @@ export type BarChartOrientation = 'vertical' | 'horizontal';
           class="filterbar-toggle"
           [class.active]="isSwapped()"
           [attr.aria-pressed]="isSwapped()"
-          i18n-aria-label
+          i18n-aria-label="@@common.swapAxes"
           aria-label="Swap axes"
-          i18n-matTooltip
+          i18n-matTooltip="@@common.swapAxes"
           matTooltip="Swap axes"
           (click)="isSwapped.set(!isSwapped())"
         >
@@ -134,13 +134,13 @@ export class BarChartComponent {
   readonly title = input<string>('');
 
   /** Label for the category axis. */
-  readonly categoryAxisTitle = input<string>($localize`Category`);
+  readonly categoryAxisTitle = input<string>($localize`:@@common.category:Category`);
 
   /** Label for the numeric value axis. */
-  readonly valueAxisTitle = input<string>($localize`Entries`);
+  readonly valueAxisTitle = input<string>($localize`:@@common.entries:Entries`);
 
   /** Label for the series axis when categories and series are swapped. */
-  readonly seriesAxisTitle = input<string>($localize`Cohort`);
+  readonly seriesAxisTitle = input<string>($localize`:@@common.cohort:Cohort`);
 
   /** Initial bar orientation (`'vertical'` or `'horizontal'`). */
   readonly orientation = input<BarChartOrientation>('vertical');

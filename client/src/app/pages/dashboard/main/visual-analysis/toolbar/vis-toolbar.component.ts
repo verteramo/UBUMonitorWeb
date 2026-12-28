@@ -65,7 +65,7 @@ import { VisToolbarStore } from './vis-toolbar.store';
     <div
       class="toolbar-container"
       role="toolbar"
-      i18n-aria-label
+      i18n-aria-label="@@dashboard.visualizations"
       aria-label="Visualizations"
       [attr.aria-disabled]="toolbarStore.disabled()"
     >

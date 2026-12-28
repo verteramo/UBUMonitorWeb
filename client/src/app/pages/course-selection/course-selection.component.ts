@@ -85,10 +85,10 @@ export class CourseSelectionComponent {
   protected readonly trackByCourseId = (_index: number, course: Course): number => course.id;
 
   /** Localized accessible label for adding a course to favourites. */
-  protected readonly addToFavouritesLabel = $localize`Add to favourites`;
+  protected readonly addToFavouritesLabel = $localize`:@@courseSelection.addToFavourites:Add to favourites`;
 
   /** Localized accessible label for removing a course from favourites. */
-  protected readonly removeFromFavouritesLabel = $localize`Remove from favourites`;
+  protected readonly removeFromFavouritesLabel = $localize`:@@courseSelection.removeFromFavourites:Remove from favourites`;
 
   /** Configures table sorting accessor and synchronizes sort and filtered courses with the data source. */
   constructor() {
@@ -123,9 +123,12 @@ export class CourseSelectionComponent {
 
   /** Announces active sort direction updates to screen readers. */
   protected onSortChange(sortState: Sort): void {
-    const message = sortState.direction
-      ? $localize`Sorted ${sortState.direction}ending`
-      : $localize`Sorting cleared`;
+    const message =
+      sortState.direction === 'asc'
+        ? $localize`:@@common.sortedAscending:Sorted ascending`
+        : sortState.direction === 'desc'
+          ? $localize`:@@common.sortedDescending:Sorted descending`
+          : $localize`:@@common.sortingCleared:Sorting cleared`;
     void this.liveAnnouncer.announce(message);
   }
 

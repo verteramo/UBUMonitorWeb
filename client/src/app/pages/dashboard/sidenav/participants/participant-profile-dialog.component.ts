@@ -154,7 +154,7 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
               [matTooltip]="participant.firstAccessTs | seconds: 'relative'"
             >
               <mat-icon aria-hidden="true">event_available</mat-icon>
-              <span class="activity-label" i18n>Joined:</span>
+              <span class="activity-label" i18n="@@dashboard.joined">Joined:</span>
               <span class="activity-value">
                 {{ (participant.firstAccessTs | seconds) || '-' }}
               </span>
@@ -162,7 +162,7 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
 
             <span class="activity-item" [matTooltip]="participant.lastAccessTs | seconds">
               <mat-icon aria-hidden="true">schedule</mat-icon>
-              <span class="activity-label" i18n>Last seen:</span>
+              <span class="activity-label" i18n="@@dashboard.lastSeen">Last seen:</span>
               <span class="activity-value">
                 {{ participant.lastAccessTs | seconds: 'relative' }}
               </span>
@@ -170,7 +170,7 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
 
             <span class="activity-item" [matTooltip]="participant.lastCourseAccessTs | seconds">
               <mat-icon aria-hidden="true">school</mat-icon>
-              <span class="activity-label" i18n>In course:</span>
+              <span class="activity-label" i18n="@@dashboard.inCourse">In course:</span>
               <span class="activity-value">
                 {{ participant.lastCourseAccessTs | seconds: 'relative' }}
               </span>
@@ -182,19 +182,19 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
       <div class="app-modal-islands">
         <section class="two-col-grid">
           <app-section-card
-            i18n-heading
+            i18n-heading="@@common.roles"
             heading="Roles"
             [empty]="!participant.roles.length"
-            i18n-emptyMessage
+            i18n-emptyMessage="@@dashboard.noRolesAssigned"
             emptyMessage="No roles assigned"
             minBodyHeight="34px"
           >
             <ng-container cardActions>
               <app-carousel-controls
                 [carousel]="rolesCarousel"
-                i18n-prevLabel
+                i18n-prevLabel="@@dashboard.previousRoles"
                 prevLabel="Previous roles"
-                i18n-nextLabel
+                i18n-nextLabel="@@dashboard.nextRoles"
                 nextLabel="Next roles"
               />
               <app-counter-badge
@@ -213,19 +213,19 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
           </app-section-card>
 
           <app-section-card
-            i18n-heading
+            i18n-heading="@@common.groups"
             heading="Groups"
             [empty]="!participant.groups.length"
-            i18n-emptyMessage
+            i18n-emptyMessage="@@dashboard.noGroupsAssigned"
             emptyMessage="No groups assigned"
             minBodyHeight="34px"
           >
             <ng-container cardActions>
               <app-carousel-controls
                 [carousel]="groupsCarousel"
-                i18n-prevLabel
+                i18n-prevLabel="@@dashboard.previousGroups"
                 prevLabel="Previous groups"
-                i18n-nextLabel
+                i18n-nextLabel="@@dashboard.nextGroups"
                 nextLabel="Next groups"
               />
               <app-counter-badge
@@ -245,10 +245,10 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
         </section>
 
         <app-section-card
-          i18n-heading
+          i18n-heading="@@dashboard.enrollments"
           heading="Enrollments"
           [empty]="!participant.courses.length"
-          i18n-emptyMessage
+          i18n-emptyMessage="@@dashboard.noEnrollments"
           emptyMessage="No enrollments"
           [centerEmpty]="true"
           minBodyHeight="185px"
@@ -273,19 +273,19 @@ import { TitleCaseNamePipe } from '@shared/pipes/title-case-name.pipe';
 
         <app-section-card
           class="app-badge-carousel-card"
-          i18n-heading
+          i18n-heading="@@common.badges"
           heading="Badges"
           [empty]="!badges().length"
-          i18n-emptyMessage
+          i18n-emptyMessage="@@common.noBadgesAvailable"
           emptyMessage="No badges available"
           minBodyHeight="46px"
         >
           <ng-container cardActions>
             <app-carousel-controls
               [carousel]="badgesCarousel"
-              i18n-prevLabel
+              i18n-prevLabel="@@common.previousBadges"
               prevLabel="Previous badges"
-              i18n-nextLabel
+              i18n-nextLabel="@@common.nextBadges"
               nextLabel="Next badges"
             />
             <app-counter-badge [value]="badges().length" accent [width]="30" [fontSize]="11" />

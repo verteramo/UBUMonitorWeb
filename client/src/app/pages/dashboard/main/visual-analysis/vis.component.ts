@@ -160,12 +160,12 @@ export class VisualAnalysisComponent {
   /** Contextual empty-state message explaining why no visualization is shown. */
   protected readonly emptyStateMessage = computed(() => {
     if (this.visualAnalysisStore.effectiveParticipantIds().size === 0) {
-      return $localize`Select at least one participant to display visualizations.`;
+      return $localize`:@@dashboard.selectAtLeastOne:Select at least one participant to display visualizations.`;
     }
     if (this.visualAnalysisStore.effectiveMetricIds().size === 0) {
-      return $localize`Select at least one metric to display visualizations.`;
+      return $localize`:@@dashboard.selectAtLeastOne2:Select at least one metric to display visualizations.`;
     }
-    return $localize`There are no records for the current selection.`;
+    return $localize`:@@dashboard.thereAreNoRecords:There are no records for the current selection.`;
   });
 
   constructor() {

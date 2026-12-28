@@ -35,15 +35,15 @@ export type LocaleOption = {
 /** Returns localized UI language options evaluated against the active `$localize` table. */
 export function getLocaleOptions(): readonly LocaleOption[] {
   return [
-    { id: 'en', label: $localize`English` },
-    { id: 'es', label: $localize`Spanish` },
-    { id: 'it', label: $localize`Italian` },
-    { id: 'fr', label: $localize`French` },
-    { id: 'pt', label: $localize`Portuguese` },
-    { id: 'de', label: $localize`German` },
-    { id: 'ca', label: $localize`Catalan` },
-    { id: 'eu', label: $localize`Basque` },
-    { id: 'gl', label: $localize`Galician` },
+    { id: 'en', label: $localize`:@@core.english:English` },
+    { id: 'es', label: $localize`:@@core.spanish:Spanish` },
+    { id: 'it', label: $localize`:@@core.italian:Italian` },
+    { id: 'fr', label: $localize`:@@core.french:French` },
+    { id: 'pt', label: $localize`:@@core.portuguese:Portuguese` },
+    { id: 'de', label: $localize`:@@core.german:German` },
+    { id: 'ca', label: $localize`:@@core.catalan:Catalan` },
+    { id: 'eu', label: $localize`:@@core.basque:Basque` },
+    { id: 'gl', label: $localize`:@@core.galician:Galician` },
   ];
 }
 
@@ -72,9 +72,9 @@ export type ThemeOption = {
 /** Returns localized color scheme options evaluated against the active `$localize` table. */
 export function getThemeOptions(): readonly ThemeOption[] {
   return [
-    { id: 'system', label: $localize`System`, icon: 'brightness_auto' },
-    { id: 'light', label: $localize`Light`, icon: 'light_mode' },
-    { id: 'dark', label: $localize`Dark`, icon: 'dark_mode' },
+    { id: 'system', label: $localize`:@@common.system:System`, icon: 'brightness_auto' },
+    { id: 'light', label: $localize`:@@core.light:Light`, icon: 'light_mode' },
+    { id: 'dark', label: $localize`:@@common.dark:Dark`, icon: 'dark_mode' },
   ];
 }
 
@@ -106,12 +106,12 @@ export type PaletteOption = {
 /** Returns localized color palette options evaluated against the active `$localize` table. */
 export function getPaletteOptions(): readonly PaletteOption[] {
   return [
-    { id: 'dark', label: $localize`Dark`, swatch: '#21252b' },
-    { id: 'azure', label: $localize`Azure`, swatch: '#0061a4' },
-    { id: 'cyan', label: $localize`Cyan`, swatch: '#006874' },
-    { id: 'violet', label: $localize`Violet`, swatch: '#6750a4' },
-    { id: 'orange', label: $localize`Orange`, swatch: '#8b5000' },
-    { id: 'rose', label: $localize`Rose`, swatch: '#984061' },
+    { id: 'dark', label: $localize`:@@common.dark:Dark`, swatch: '#21252b' },
+    { id: 'azure', label: $localize`:@@core.azure:Azure`, swatch: '#0061a4' },
+    { id: 'cyan', label: $localize`:@@core.cyan:Cyan`, swatch: '#006874' },
+    { id: 'violet', label: $localize`:@@core.violet:Violet`, swatch: '#6750a4' },
+    { id: 'orange', label: $localize`:@@core.orange:Orange`, swatch: '#8b5000' },
+    { id: 'rose', label: $localize`:@@core.rose:Rose`, swatch: '#984061' },
   ];
 }
 

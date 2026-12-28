@@ -41,11 +41,11 @@ export type { LogTableRow };
  * Top-level visualization navigation groups displayed in the visualization selector.
  */
 export const VisGroups = [
-  { id: 'data', label: $localize`Data` },
-  { id: 'comparison', label: $localize`Comparison` },
-  { id: 'distribution', label: $localize`Distribution` },
-  { id: 'trend', label: $localize`Trend` },
-  { id: 'correlation', label: $localize`Correlation` },
+  { id: 'data', label: $localize`:@@dashboard.data:Data` },
+  { id: 'comparison', label: $localize`:@@dashboard.comparison:Comparison` },
+  { id: 'distribution', label: $localize`:@@dashboard.distribution:Distribution` },
+  { id: 'trend', label: $localize`:@@dashboard.trend:Trend` },
+  { id: 'correlation', label: $localize`:@@dashboard.correlation:Correlation` },
 ] as const;
 
 /* Union of valid visualization group identifiers. */
@@ -75,21 +75,21 @@ export type VisDefinition = {
 };
 
 const TABLE_COLUMNS: readonly TabularColumn[] = [
-  { key: 'participant', label: $localize`Participant`, sticky: true },
-  { key: 'timestamp', label: $localize`Time`, type: 'timestamp' },
-  { key: 'component', label: $localize`Component` },
-  { key: 'event', label: $localize`Event` },
-  { key: 'origin', label: $localize`Origin` },
-  { key: 'ipAddress', label: $localize`IP Address` },
+  { key: 'participant', label: $localize`:@@common.participant:Participant`, sticky: true },
+  { key: 'timestamp', label: $localize`:@@common.time:Time`, type: 'timestamp' },
+  { key: 'component', label: $localize`:@@dashboard.component:Component` },
+  { key: 'event', label: $localize`:@@dashboard.event:Event` },
+  { key: 'origin', label: $localize`:@@dashboard.origin:Origin` },
+  { key: 'ipAddress', label: $localize`:@@dashboard.ipAddress:IP Address` },
 ];
 
 const TIME_GROUPING_AXIS_LABELS: Record<TimeGrouping, string> = {
-  all: $localize`Total`,
-  day: $localize`Day`,
-  week: $localize`Week`,
-  month: $localize`Month`,
-  hour: $localize`Hour`,
-  weekday: $localize`Weekday`,
+  all: $localize`:@@common.total:Total`,
+  day: $localize`:@@common.day:Day`,
+  week: $localize`:@@common.week:Week`,
+  month: $localize`:@@common.month:Month`,
+  hour: $localize`:@@common.hour:Hour`,
+  weekday: $localize`:@@common.weekday:Weekday`,
 };
 
 const ALL_CATEGORIES: readonly MetricCategory[] = ['components', 'events', 'sections', 'modules'];
@@ -208,7 +208,7 @@ function buildDistributionInputs(ctx: VisQueryContext): Record<string, unknown> 
     maxScale: ctx.maxScale,
     categoryAxisTitle:
       axis === 'time' ? TIME_GROUPING_AXIS_LABELS[effectiveGrouping] : ctx.activeCategoryLabel,
-    valueAxisTitle: $localize`Entries`,
+    valueAxisTitle: $localize`:@@common.entries:Entries`,
     displayOptions: ctx.options,
   };
 }
@@ -274,7 +274,7 @@ function buildCumulativeInputs(
     mode,
     maxScale: ctx.maxScale,
     categoryAxisTitle: TIME_GROUPING_AXIS_LABELS[effectiveGrouping],
-    valueAxisTitle: $localize`Entries`,
+    valueAxisTitle: $localize`:@@common.entries:Entries`,
     displayOptions: ctx.options,
   };
 }
@@ -315,7 +315,7 @@ function buildScatterInputs(
 @Component({
   selector: 'app-empty-vis',
   standalone: true,
-  template: `<span i18n>Visualization under development...</span>`,
+  template: `<span i18n="@@dashboard.visualizationUnderDevelopment">Visualization under development...</span>`,
   styles: `
     :host {
       display: flex;
@@ -339,7 +339,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
     group: 'data',
     id: 'table',
     icon: 'table_chart',
-    label: $localize`Table`,
+    label: $localize`:@@dashboard.table:Table`,
     categories: ALL_CATEGORIES,
     capabilities: BASE_CAPS,
     component: DataTableComponent,
@@ -358,7 +358,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
     group: 'comparison',
     id: 'total',
     icon: 'bar_chart',
-    label: $localize`Total`,
+    label: $localize`:@@common.total:Total`,
     categories: ALL_CATEGORIES,
     capabilities: {
       ...BASE_CAPS,
@@ -380,8 +380,8 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
         resolveVisibleCohorts(ctx),
       ),
       categoryAxisTitle: ctx.activeCategoryLabel,
-      valueAxisTitle: $localize`Entries`,
-      seriesAxisTitle: $localize`Cohort`,
+      valueAxisTitle: $localize`:@@common.entries:Entries`,
+      seriesAxisTitle: $localize`:@@common.cohort:Cohort`,
       displayOptions: ctx.options,
     }),
   },
@@ -389,7 +389,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
     group: 'comparison',
     id: 'stacked',
     icon: 'stacked_bar_chart',
-    label: $localize`Stacked`,
+    label: $localize`:@@dashboard.stacked:Stacked`,
     categories: ALL_CATEGORIES,
     capabilities: { ...BASE_CAPS, timeGrouping: true, maxScale: true },
     component: StackedBarChartComponent,
@@ -408,22 +408,22 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
       metricCount: ctx.effectiveMetricIds.size,
       maxScale: ctx.maxScale,
       categoryAxisTitle: TIME_GROUPING_AXIS_LABELS[ctx.timeGrouping],
-      valueAxisTitle: $localize`Entries`,
+      valueAxisTitle: $localize`:@@common.entries:Entries`,
       displayOptions: ctx.options,
     }),
   },
   createDistributionDefinition(
     'boxplot',
     'candlestick_chart',
-    $localize`Boxplot`,
+    $localize`:@@dashboard.boxplot:Boxplot`,
     BoxplotChartComponent,
   ),
-  createDistributionDefinition('violin', 'graphic_eq', $localize`Violin`, ViolinChartComponent),
+  createDistributionDefinition('violin', 'graphic_eq', $localize`:@@dashboard.violin:Violin`, ViolinChartComponent),
   {
     group: 'correlation',
     id: 'heatmap',
     icon: 'grid_on',
-    label: $localize`Heatmap`,
+    label: $localize`:@@dashboard.heatmap:Heatmap`,
     categories: ALL_CATEGORIES,
     capabilities: { ...BASE_CAPS, timeGrouping: true, maxScale: true },
     component: HeatmapChartComponent,
@@ -450,7 +450,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
     group: 'trend',
     id: 'cumulative',
     icon: 'show_chart',
-    label: $localize`Cumulative`,
+    label: $localize`:@@dashboard.cumulative:Cumulative`,
     categories: ALL_CATEGORIES,
     capabilities: { ...BASE_CAPS, timeGrouping: true, maxScale: true },
     component: CumulativeLineChartComponent,
@@ -460,7 +460,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
     group: 'trend',
     id: 'relative-cumulative',
     icon: 'ssid_chart',
-    label: $localize`Relative`,
+    label: $localize`:@@dashboard.relative:Relative`,
     categories: ALL_CATEGORIES,
     capabilities: { ...BASE_CAPS, timeGrouping: true, maxScale: true },
     component: CumulativeLineChartComponent,
@@ -470,7 +470,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
     group: 'correlation',
     id: 'scatter',
     icon: 'scatter_plot',
-    label: $localize`Scatter`,
+    label: $localize`:@@dashboard.scatter:Scatter`,
     categories: ALL_CATEGORIES,
     capabilities: { ...BASE_CAPS },
     component: ScatterTimelineChartComponent,
@@ -480,7 +480,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
     group: 'correlation',
     id: 'scatter-user',
     icon: 'bubble_chart',
-    label: $localize`User scatter`,
+    label: $localize`:@@dashboard.userScatter:User scatter`,
     categories: ALL_CATEGORIES,
     capabilities: { ...BASE_CAPS },
     component: ScatterTimelineChartComponent,
@@ -490,7 +490,7 @@ export const VisualizationRegistry: readonly VisDefinition[] = [
     group: 'data',
     id: 'session',
     icon: 'schedule',
-    label: $localize`Session`,
+    label: $localize`:@@dashboard.session:Session`,
     categories: ALL_CATEGORIES,
     capabilities: { ...BASE_CAPS, timeGrouping: true, maxScale: true },
     component: SessionChartComponent,

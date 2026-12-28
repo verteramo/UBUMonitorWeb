@@ -193,10 +193,10 @@ import {
     }
   `,
   template: `
-    <app-modal-window i18n-title title="Settings" icon="settings">
+    <app-modal-window i18n-title="@@dashboard.settings" title="Settings" icon="settings">
       <div class="settings-grid">
         <section class="settings-section">
-          <h3 class="app-section-label" i18n>Appearance</h3>
+          <h3 class="app-section-label" i18n="@@dashboard.appearance">Appearance</h3>
 
           <div class="app-card fields-group">
             <mat-form-field
@@ -204,7 +204,7 @@ import {
               subscriptSizing="dynamic"
               class="app-compact-field"
             >
-              <mat-label i18n>Theme</mat-label>
+              <mat-label i18n="@@dashboard.theme">Theme</mat-label>
               <mat-select
                 [value]="settings.theme()"
                 (selectionChange)="onThemeChange($event.value)"
@@ -220,7 +220,7 @@ import {
               subscriptSizing="dynamic"
               class="app-compact-field"
             >
-              <mat-label i18n>Palette</mat-label>
+              <mat-label i18n="@@dashboard.palette">Palette</mat-label>
               <mat-select
                 [value]="settings.palette()"
                 (selectionChange)="onPaletteChange($event.value)"
@@ -236,7 +236,7 @@ import {
               subscriptSizing="dynamic"
               class="app-compact-field"
             >
-              <mat-label i18n>Language</mat-label>
+              <mat-label i18n="@@common.language">Language</mat-label>
               <mat-select
                 [value]="settings.locale()"
                 (selectionChange)="onLanguageChange($event.value)"
@@ -250,7 +250,7 @@ import {
         </section>
 
         <section class="settings-section">
-          <h3 class="app-section-label" i18n>Shortcuts</h3>
+          <h3 class="app-section-label" i18n="@@dashboard.shortcuts">Shortcuts</h3>
 
           <div class="app-card shortcuts-list">
             <div class="shortcuts-body">
@@ -282,7 +282,7 @@ import {
                     <button
                       type="button"
                       class="btn-reset-shortcut"
-                      i18n-matTooltip
+                      i18n-matTooltip="@@dashboard.resetToDefault"
                       matTooltip="Reset to default"
                       (click)="onResetSingleShortcut(item.id)"
                     >
@@ -298,10 +298,9 @@ import {
                 type="button"
                 class="app-btn-ghost"
                 style="font-size: 11px; padding: 2px 6px;"
-                i18n
                 (click)="onResetAllShortcuts()"
               >
-                Reset shortcuts
+                <span i18n="@@dashboard.resetShortcuts">Reset shortcuts</span>
               </button>
             </div>
           </div>
@@ -343,17 +342,17 @@ export class SettingsDialogComponent {
 
   protected readonly pressKeyLabel = computed(() => {
     this.settings.locale();
-    return $localize`Press keys...`;
+    return $localize`:@@dashboard.pressKeys:Press keys...`;
   });
 
   protected readonly pressKeyMsg = computed(() => {
     this.settings.locale();
-    return $localize`Press desired shortcut combination`;
+    return $localize`:@@dashboard.pressDesiredShortcutCombination:Press desired shortcut combination`;
   });
 
   protected readonly clickToChangeMsg = computed(() => {
     this.settings.locale();
-    return $localize`Click to change shortcut`;
+    return $localize`:@@dashboard.clickToChangeShortcut:Click to change shortcut`;
   });
 
   /**

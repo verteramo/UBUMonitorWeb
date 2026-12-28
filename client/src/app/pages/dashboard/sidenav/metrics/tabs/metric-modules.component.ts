@@ -80,7 +80,7 @@ export const MetricModulesStore = signalStore(
       <ng-template filterableActions>
         <button
           type="button"
-          i18n-aria-label
+          i18n-aria-label="@@dashboard.showOnlyCompletedModules"
           aria-label="Show only completed modules"
           [class.active]="store.onlyCompleted()"
           [attr.aria-pressed]="store.onlyCompleted()"
@@ -91,7 +91,7 @@ export const MetricModulesStore = signalStore(
 
         <button
           type="button"
-          i18n-aria-label
+          i18n-aria-label="@@dashboard.includeHiddenModules"
           aria-label="Include hidden modules"
           [class.active]="store.includeHidden()"
           [attr.aria-pressed]="store.includeHidden()"
@@ -104,10 +104,10 @@ export const MetricModulesStore = signalStore(
       <ng-template filterableFilters>
         @if (dataset.sectionMap().size > 0) {
           <div class="filter-field">
-            <label i18n>Sections</label>
+            <label i18n="@@common.sections">Sections</label>
             <mat-select
               multiple
-              i18n-placeholder
+              i18n-placeholder="@@dashboard.allSections"
               placeholder="All sections"
               [value]="store.sectionIds()"
               (selectionChange)="onSectionsChange($event.value)"
@@ -123,10 +123,10 @@ export const MetricModulesStore = signalStore(
 
         @if (dataset.moduleTypes().length > 0) {
           <div class="filter-field">
-            <label i18n>Types</label>
+            <label i18n="@@dashboard.types">Types</label>
             <mat-select
               multiple
-              i18n-placeholder
+              i18n-placeholder="@@dashboard.allTypes"
               placeholder="All types"
               [value]="store.types()"
               (selectionChange)="onTypesChange($event.value)"
@@ -144,9 +144,8 @@ export const MetricModulesStore = signalStore(
           class="clear-filters-btn"
           [disabled]="store.activeFiltersCount() === 0 && !store.term()"
           (click)="onClearFilters()"
-          i18n
         >
-          Clear filters
+          <span i18n="@@common.clearFilters">Clear filters</span>
         </button>
       </ng-template>
 

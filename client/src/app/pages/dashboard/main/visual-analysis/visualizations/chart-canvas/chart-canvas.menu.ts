@@ -80,7 +80,7 @@ import { ChartCanvasStore } from './chart-canvas.store';
   `,
   template: `
     <mat-menu #displayMenu="matMenu" class="app-window-menu">
-      <div class="menu-header" i18n>Display</div>
+      <div class="menu-header" i18n="@@dashboard.display">Display</div>
       <mat-divider />
 
       <button
@@ -90,7 +90,7 @@ import { ChartCanvasStore } from './chart-canvas.store';
         (click)="chartStore.toggleOption('showLegend')"
       >
         <span class="menu-item-row">
-          <span i18n>Legend</span>
+          <span i18n="@@dashboard.legend">Legend</span>
           @if (chartStore.displayOptions().showLegend) {
             <mat-icon class="menu-item-check" aria-hidden="true">check</mat-icon>
           }
@@ -104,7 +104,7 @@ import { ChartCanvasStore } from './chart-canvas.store';
         (click)="chartStore.toggleOption('showAxisTitles')"
       >
         <span class="menu-item-row">
-          <span i18n>Axis titles</span>
+          <span i18n="@@dashboard.axisTitles">Axis titles</span>
           @if (chartStore.displayOptions().showAxisTitles) {
             <mat-icon class="menu-item-check" aria-hidden="true">check</mat-icon>
           }
@@ -118,7 +118,7 @@ import { ChartCanvasStore } from './chart-canvas.store';
         (click)="chartStore.toggleOption('showDataLabels')"
       >
         <span class="menu-item-row">
-          <span i18n>Data labels</span>
+          <span i18n="@@dashboard.dataLabels">Data labels</span>
           @if (chartStore.displayOptions().showDataLabels) {
             <mat-icon class="menu-item-check" aria-hidden="true">check</mat-icon>
           }
@@ -132,7 +132,7 @@ import { ChartCanvasStore } from './chart-canvas.store';
         (click)="chartStore.toggleOption('showGridLines')"
       >
         <span class="menu-item-row">
-          <span i18n>Grid lines</span>
+          <span i18n="@@dashboard.gridLines">Grid lines</span>
           @if (chartStore.displayOptions().showGridLines) {
             <mat-icon class="menu-item-check" aria-hidden="true">check</mat-icon>
           }
@@ -143,14 +143,14 @@ import { ChartCanvasStore } from './chart-canvas.store';
 
       <button mat-menu-item [matMenuTriggerFor]="legendPosMenu">
         <span class="menu-item-row">
-          <span i18n>Legend position</span>
+          <span i18n="@@common.legendPosition">Legend position</span>
           <mat-icon class="submenu-chevron" aria-hidden="true">chevron_right</mat-icon>
         </span>
       </button>
 
       <button mat-menu-item [matMenuTriggerFor]="paletteMenu">
         <span class="menu-item-row">
-          <span i18n>Color palette</span>
+          <span i18n="@@common.colorPalette">Color palette</span>
           <mat-icon class="submenu-chevron" aria-hidden="true">chevron_right</mat-icon>
         </span>
       </button>
@@ -160,7 +160,7 @@ import { ChartCanvasStore } from './chart-canvas.store';
 
         <button mat-menu-item [matMenuTriggerFor]="exportSubMenu">
           <span class="menu-item-row">
-            <span i18n>Export</span>
+            <span i18n="@@common.export">Export</span>
             <mat-icon class="submenu-chevron" aria-hidden="true">chevron_right</mat-icon>
           </span>
         </button>
@@ -169,12 +169,12 @@ import { ChartCanvasStore } from './chart-canvas.store';
       <mat-divider />
 
       <button mat-menu-item (click)="chartStore.resetOptions()">
-        <span i18n>Reset defaults</span>
+        <span i18n="@@dashboard.resetDefaults">Reset defaults</span>
       </button>
     </mat-menu>
 
     <mat-menu #legendPosMenu="matMenu" class="app-window-menu">
-      <div class="menu-header" i18n>Legend position</div>
+      <div class="menu-header" i18n="@@common.legendPosition">Legend position</div>
       <mat-divider />
 
       @for (pos of legendPositions; track pos.id) {
@@ -195,7 +195,7 @@ import { ChartCanvasStore } from './chart-canvas.store';
     </mat-menu>
 
     <mat-menu #paletteMenu="matMenu" class="app-window-menu">
-      <div class="menu-header" i18n>Color palette</div>
+      <div class="menu-header" i18n="@@common.colorPalette">Color palette</div>
       <mat-divider />
 
       @for (palette of palettes; track palette.id) {
@@ -223,7 +223,7 @@ import { ChartCanvasStore } from './chart-canvas.store';
 
       <div class="chart-canvas-custom-colors" (click)="$event.stopPropagation()">
         <label class="chart-canvas-color-row">
-          <span i18n>Primary color</span>
+          <span i18n="@@dashboard.primaryColor">Primary color</span>
           <input
             type="color"
             [value]="chartStore.displayOptions().primaryColor"
@@ -231,7 +231,7 @@ import { ChartCanvasStore } from './chart-canvas.store';
           />
         </label>
         <label class="chart-canvas-color-row">
-          <span i18n>Secondary color</span>
+          <span i18n="@@dashboard.secondaryColor">Secondary color</span>
           <input
             type="color"
             [value]="chartStore.displayOptions().secondaryColor"
@@ -242,23 +242,23 @@ import { ChartCanvasStore } from './chart-canvas.store';
     </mat-menu>
 
     <mat-menu #exportSubMenu="matMenu" class="app-window-menu">
-      <div class="menu-header" i18n>Export</div>
+      <div class="menu-header" i18n="@@common.export">Export</div>
       <mat-divider />
 
       <button mat-menu-item (click)="exportHandler()?.copyImage()">
         <mat-icon aria-hidden="true">content_copy</mat-icon>
-        <span i18n>Copy image</span>
+        <span i18n="@@common.copyImage">Copy image</span>
       </button>
 
       <button mat-menu-item (click)="exportHandler()?.exportFile()">
         <mat-icon aria-hidden="true">save_as</mat-icon>
-        <span i18n>Save as...</span>
+        <span i18n="@@common.saveAs">Save as...</span>
       </button>
 
       @if (exportHandler()?.exportDetailedFile) {
         <button mat-menu-item (click)="exportHandler()?.exportDetailedFile?.()">
           <mat-icon aria-hidden="true">splitscreen</mat-icon>
-          <span i18n>Save detailed as...</span>
+          <span i18n="@@common.saveDetailedAs">Save detailed as...</span>
         </button>
       }
     </mat-menu>
@@ -276,9 +276,9 @@ export class ChartCanvasMenuComponent {
 
   protected readonly palettes = CHART_COLOR_PALETTES;
   protected readonly legendPositions: readonly { id: LegendPosition; label: string }[] = [
-    { id: 'top', label: $localize`Top` },
-    { id: 'bottom', label: $localize`Bottom` },
-    { id: 'left', label: $localize`Left` },
-    { id: 'right', label: $localize`Right` },
+    { id: 'top', label: $localize`:@@dashboard.top:Top` },
+    { id: 'bottom', label: $localize`:@@dashboard.bottom:Bottom` },
+    { id: 'left', label: $localize`:@@dashboard.left:Left` },
+    { id: 'right', label: $localize`:@@dashboard.right:Right` },
   ];
 }

@@ -301,7 +301,7 @@ export function queryCumulativeLineDataset(
       mode === 'absolute' && filteredParticipantIds.size > 0
         ? {
             id: 'mean:filtered',
-            label: $localize`Mean (filtered)`,
+            label: $localize`:@@dashboard.meanFiltered:Mean (filtered)`,
             values: filteredMeanValues,
             kind: 'filteredMean',
           }
@@ -310,7 +310,7 @@ export function queryCumulativeLineDataset(
       mode === 'absolute' && selectedParticipantIds.size > 0
         ? {
             id: 'mean:selected',
-            label: $localize`Mean (selected)`,
+            label: $localize`:@@dashboard.meanSelected:Mean (selected)`,
             values: selectedMeanValues,
             kind: 'selectedMean',
           }

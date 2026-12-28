@@ -107,7 +107,7 @@ import { ParticipantsStore } from './participants.store';
   `,
   template: `
     <app-expansion-panel
-      i18n-heading
+      i18n-heading="@@dashboard.participants"
       heading="Participants"
       [(expanded)]="expanded"
       [loading]="dataset.isLoading()"
@@ -124,10 +124,10 @@ import { ParticipantsStore } from './participants.store';
           <ng-template filterableFilters>
             @if (dataset.roles().length > 0) {
               <div class="filter-field">
-                <label i18n>Roles</label>
+                <label i18n="@@common.roles">Roles</label>
                 <mat-select
                   multiple
-                  i18n-placeholder
+                  i18n-placeholder="@@dashboard.allRoles"
                   placeholder="All roles"
                   [value]="participantsStore.roles()"
                   (selectionChange)="onSetRoles($event.value)"
@@ -141,10 +141,10 @@ import { ParticipantsStore } from './participants.store';
 
             @if (dataset.groups().length > 0) {
               <div class="filter-field">
-                <label i18n>Groups</label>
+                <label i18n="@@common.groups">Groups</label>
                 <mat-select
                   multiple
-                  i18n-placeholder
+                  i18n-placeholder="@@dashboard.allGroups"
                   placeholder="All groups"
                   [value]="participantsStore.groups()"
                   (selectionChange)="onSetGroups($event.value)"
@@ -162,9 +162,8 @@ import { ParticipantsStore } from './participants.store';
               class="clear-filters-btn"
               [disabled]="participantsStore.activeFiltersCount() === 0"
               (click)="onClearFilters()"
-              i18n
             >
-              Clear filters
+              <span i18n="@@common.clearFilters">Clear filters</span>
             </button>
           </ng-template>
 
