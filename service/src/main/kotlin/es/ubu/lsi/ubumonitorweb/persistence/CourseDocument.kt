@@ -19,6 +19,8 @@ import org.dizitart.no2.repository.annotations.Index
  * @property courseId numeric Moodle course identifier.
  * @property name user-defined name identifying this snapshot.
  * @property timestamp Unix epoch timestamp in seconds when the snapshot was saved.
+ * @property requiresPassphrase whether the snapshot was encrypted with a user-supplied passphrase
+ *   instead of the session's remote secret.
  * @property payload encrypted binary blob storing the serialized course dataset snapshot.
  *
  * @see SiteDocument
@@ -36,5 +38,6 @@ class CourseDocument(
   var courseId: Int = 0,
   var name: String = "",
   var timestamp: Long = 0L,
+  var requiresPassphrase: Boolean = false,
   var payload: ByteArray? = null,
 )

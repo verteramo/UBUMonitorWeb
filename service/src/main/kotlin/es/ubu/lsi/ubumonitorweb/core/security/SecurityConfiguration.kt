@@ -23,7 +23,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 /**
  * Configuration for defining web security filter chains, session repositories, and HTTP access rules.
  *
- * @param properties security configuration properties defining public routes, CORS rules, and passport storage.
+ * @param properties security configuration properties defining public routes and CORS rules.
  * @param metadata centralized project metadata providing the configured service base URL path.
  *
  * @see SecurityProperties
@@ -31,7 +31,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
  */
 @Configuration
 @EnableWebSecurity
-@EnableConfigurationProperties(SecurityProperties::class)
+@EnableConfigurationProperties(
+  SecurityProperties::class,
+)
 class SecurityConfiguration(
   private val properties: SecurityProperties,
   private val metadata: ProjectMetadata,
@@ -68,7 +70,13 @@ class SecurityConfiguration(
       .csrf { it.disable() }
       .authorizeHttpRequests {
         it.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-        it.requestMatchers(*properties.publicRoutes.map { route -> route.resolveBaseUrl() }.toTypedArray()).permitAll()
+        it
+          .requestMatchers(
+            *properties.publicRoutes.values
+              .flatten()
+              .mapTo(mutableSetOf()) { route -> route.resolveBaseUrl() }
+              .toTypedArray(),
+          ).permitAll()
         it.anyRequest().authenticated()
       }.exceptionHandling {
         it.authenticationEntryPoint(problemDetailAuthEntryPoint)

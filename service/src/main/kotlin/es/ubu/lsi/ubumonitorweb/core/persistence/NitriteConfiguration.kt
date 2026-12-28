@@ -21,7 +21,9 @@ import java.nio.file.Path
  * Spring configuration for bootstrapping and gracefully closing the embedded [Nitrite] database.
  */
 @Configuration
-@EnableConfigurationProperties(NitriteProperties::class)
+@EnableConfigurationProperties(
+  NitriteProperties::class,
+)
 class NitriteConfiguration {
   /**
    * Creates and opens the embedded [Nitrite] database backed by H2 MVStore,

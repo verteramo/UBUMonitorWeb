@@ -29,7 +29,9 @@ import kotlin.reflect.jvm.isAccessible
  * @param properties redaction rules and mask token.
  */
 @Component
-@EnableConfigurationProperties(LoggingProperties::class)
+@EnableConfigurationProperties(
+  LoggingProperties::class,
+)
 class DataMasker(
   private val properties: LoggingProperties,
 ) {
@@ -94,14 +96,11 @@ class DataMasker(
    * @return `true` if [value] does not require recursive property inspection.
    */
   private fun isLeafValue(value: Any): Boolean =
-    value is CharSequence ||
-      value is Number ||
-      value is Boolean ||
-      value is Enum<*> ||
-      value is URI ||
-      value is Path ||
+    value is CharSequence || value is Number || value is Boolean || value is Enum<*> || value is URI || value is Path ||
       value is TemporalAccessor ||
-      value.javaClass.name.startsWith("java.")
+      value.javaClass.name.startsWith(
+        "java.",
+      )
 
   /**
    * Recursively formats [value] while redacting sensitive properties and guarding against
@@ -153,8 +152,7 @@ class DataMasker(
             kClass.memberProperties.filter { it.visibility == KVisibility.PUBLIC }
           }.getOrNull()
 
-        if (props.isNullOrEmpty()) {
-          // Safe fallback for GraalVM Native Image when reflection metadata is unavailable:
+        if (props.isNullOrEmpty()) { // Safe fallback for GraalVM Native Image when reflection metadata is unavailable:
           // avoid calling generated data-class toString() which could expose unredacted fields.
           return if (runCatching { kClass.isData }.getOrDefault(true)) {
             "$simpleName(${properties.mask})"

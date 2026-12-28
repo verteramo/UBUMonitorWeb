@@ -21,7 +21,9 @@ import org.springframework.context.annotation.Configuration
  */
 @Configuration
 @EnableCaching
-@EnableConfigurationProperties(CacheProperties::class)
+@EnableConfigurationProperties(
+  CacheProperties::class,
+)
 class CacheConfiguration(
   private val properties: CacheProperties,
 ) {

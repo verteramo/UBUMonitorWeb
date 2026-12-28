@@ -8,29 +8,15 @@ package es.ubu.lsi.ubumonitorweb.core.security
 
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.web.cors.CorsConfiguration
-import java.time.Duration
 
 /**
- * Configuration properties for security and SSO authentication lifecycles (`umw.core.security`).
+ * Configuration properties for HTTP security and CORS (`umw.core.security`).
  *
- * @property publicRoutes set of route patterns accessible without authentication.
- * @property passport settings governing pending SSO [es.ubu.lsi.ubumonitorweb.domain.Passport] storage.
+ * @property publicRoutes grouped route patterns accessible without authentication, merged across active profiles.
  * @property cors path-mapped CORS rules registered on the security filter chain.
  */
 @ConfigurationProperties("umw.core.security")
 data class SecurityProperties(
-  val publicRoutes: Set<String> = emptySet(),
-  val passport: PassportProperties,
+  val publicRoutes: Map<String, Set<String>> = emptyMap(),
   val cors: Map<String, CorsConfiguration> = emptyMap(),
-) {
-  /**
-   * Configuration properties for pending SSO passports (`umw.core.security.passport`).
-   *
-   * @property maxSize maximum number of concurrent pending passports retained in memory.
-   * @property ttl time-to-live before an unconsumed passport expires.
-   */
-  data class PassportProperties(
-    val maxSize: Long,
-    val ttl: Duration,
-  )
-}
+)

@@ -29,7 +29,9 @@ import tools.jackson.module.kotlin.readValue
  * @see ProjectMetadata
  */
 @Configuration
-@EnableConfigurationProperties(SystemProperties::class)
+@EnableConfigurationProperties(
+  SystemProperties::class,
+)
 class SystemConfiguration {
   /**
    * Bean for providing centralized [ProjectMetadata] loaded from `classpath:project.json`.

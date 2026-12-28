@@ -46,7 +46,9 @@ import javax.net.ssl.SSLContext
  * @see ClientProperties
  */
 @Configuration
-@EnableConfigurationProperties(ClientProperties::class)
+@EnableConfigurationProperties(
+  ClientProperties::class,
+)
 class ClientConfiguration(
   private val properties: ClientProperties,
 ) {

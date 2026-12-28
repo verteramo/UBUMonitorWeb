@@ -20,21 +20,9 @@ umw:
   core:
     security:
       public-routes:
-        - /
-        - /{service}/resources/public
-        - /{service}/storage/public
-        - /{service}/auth/discover
-        - /{service}/auth/login
-        - /{service}/auth/login-sso
-        - /assets/**
-        - /*.css
-        - /*.ico
-        - /*.js
-        - /*.json
-        - /*.webmanifest
-        - /index.html
-        - /actuator**
-        - /v3/api-docs
-        - /swagger-ui/**
-        - /{service}/persistence
-        - /{service}/persistence/**
+        dev:
+          - /actuator**
+          - /v3/api-docs
+          - /swagger-ui/**
+          - /{service}/persistence
+          - /{service}/persistence/**

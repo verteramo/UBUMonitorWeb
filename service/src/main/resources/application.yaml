@@ -86,23 +86,20 @@ umw:
     security:
       # Endpoints and static frontend assets accessible without an active session
       public-routes:
-        - /
-        - /{service}/resources/public
-        - /{service}/storage/public
-        - /{service}/auth/discover
-        - /{service}/auth/login
-        - /{service}/auth/login-sso
-        - /assets/**
-        - /*.css
-        - /*.ico
-        - /*.js
-        - /*.json
-        - /*.webmanifest
-        - /index.html
-      # In-memory cache bounds for short-lived SSO authentication passports
-      passport:
-        max-size: 1000
-        ttl: 15m
+        base:
+          - /
+          - /{service}/resources/public
+          - /{service}/storage/public
+          - /{service}/auth/discover
+          - /{service}/auth/login
+          - /{service}/auth/login-sso
+          - /assets/**
+          - /*.css
+          - /*.ico
+          - /*.js
+          - /*.json
+          - /*.webmanifest
+          - /index.html
       # Allowed origins for credentialed requests from Angular dev server and Tauri
       cors:
         "[/{service}/**]":
@@ -288,3 +285,11 @@ umw:
       boolean-prefixes:
         - is
         - has
+    auth:
+      # In-memory cache bounds for short-lived SSO authentication passports
+      passport:
+        max-size: 1000
+        ttl: 15m
+      secret:
+        filename: secret.umw
+        size: 32
