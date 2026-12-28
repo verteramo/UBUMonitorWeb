@@ -32,7 +32,7 @@ class SecretService(
   private val resourceResolver: ResourceResolver,
 ) {
   companion object {
-    private const val SECRET_FILENAME = ".ubumonitorweb.secret"
+    private const val SECRET_FILENAME = "secret.umw"
     private const val SECRET_SIZE_BYTES = 32
     private val REQUIRED_FUNCTIONS =
       setOf(

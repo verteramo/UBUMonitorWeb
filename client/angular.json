@@ -1,100 +1,115 @@
 {
-    "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
-    "version": 1,
-    "cli": {
-        "packageManager": "npm"
-    },
-    "newProjectRoot": "projects",
-    "projects": {
-        "UBUMonitorWeb": {
-            "projectType": "application",
-            "schematics": {
-                "@schematics/angular:component": {
-                    "style": "scss"
-                }
-            },
-            "root": "",
-            "sourceRoot": "src",
-            "prefix": "app",
-            "architect": {
-                "build": {
-                    "builder": "@angular/build:application",
-                    "options": {
-                        "localize": false,
-                        "browser": "src/main.ts",
-                        "tsConfig": "tsconfig.app.json",
-                        "inlineStyleLanguage": "scss",
-                        "assets": [
-                            {
-                                "glob": "**/*",
-                                "input": "public"
-                            }
-                        ],
-                        "styles": [
-                            "src/styles.scss"
-                        ],
-                        "polyfills": [
-                            "@angular/localize/init"
-                        ],
-                        "outputMode": "static",
-                        "outputPath": "dist"
-                    },
-                    "configurations": {
-                        "production": {
-                            "budgets": [
-                                {
-                                    "type": "initial",
-                                    "maximumWarning": "500kB",
-                                    "maximumError": "2MB"
-                                },
-                                {
-                                    "type": "anyComponentStyle",
-                                    "maximumWarning": "12kB",
-                                    "maximumError": "16kB"
-                                }
-                            ],
-                            "outputHashing": "all",
-                            "serviceWorker": "ngsw-config.json"
-                        },
-                        "development": {
-                            "optimization": false,
-                            "extractLicenses": false,
-                            "sourceMap": true,
-                            "fileReplacements": [
-                                {
-                                    "replace": "src/environments/environment.ts",
-                                    "with": "src/environments/environment.development.ts"
-                                }
-                            ]
-                        }
-                    },
-                    "defaultConfiguration": "production"
-                },
-                "serve": {
-                    "builder": "@angular/build:dev-server",
-                    "configurations": {
-                        "production": {
-                            "buildTarget": "UBUMonitorWeb:build:production"
-                        },
-                        "development": {
-                            "buildTarget": "UBUMonitorWeb:build:development"
-                        }
-                    },
-                    "defaultConfiguration": "development",
-                    "options": {
-                        "proxyConfig": "src/proxy.conf.mjs"
-                    }
-                },
-                "test": {
-                    "builder": "@angular/build:unit-test"
-                }
-            },
-            "i18n": {
-                "sourceLocale": "en",
-                "locales": {
-                    "es": "src/locale/messages.es.json"
-                }
-            }
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "packageManager": "npm"
+  },
+  "newProjectRoot": "projects",
+  "projects": {
+    "UBUMonitorWeb": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
         }
+      },
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "localize": false,
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "inlineStyleLanguage": "scss",
+            "allowedCommonJsDependencies": [
+              "papaparse"
+            ],
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              },
+              {
+                "glob": "material-icons-icons-400-normal.woff2",
+                "input": "node_modules/@fontsource/material-icons/files",
+                "output": "fonts/material-icons"
+              },
+              {
+                "glob": "material-icons-outlined-icons-400-normal.woff2",
+                "input": "node_modules/@fontsource/material-icons-outlined/files",
+                "output": "fonts/material-icons-outlined"
+              },
+              {
+                "glob": "material-symbols-outlined-icons-wght-normal.woff2",
+                "input": "node_modules/@fontsource-variable/material-symbols-outlined/files",
+                "output": "fonts/material-symbols-outlined"
+              }
+            ],
+            "styles": [
+              "src/styles.scss"
+            ],
+            "polyfills": [
+              "@angular/localize/init"
+            ],
+            "outputMode": "static",
+            "outputPath": "dist"
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "2MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "12kB",
+                  "maximumError": "16kB"
+                }
+              ],
+              "outputHashing": "all",
+              "serviceWorker": "ngsw-config.json"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.development.ts"
+                }
+              ]
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "UBUMonitorWeb:build:production"
+            },
+            "development": {
+              "buildTarget": "UBUMonitorWeb:build:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "src/proxy.conf.mjs"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test"
+        }
+      },
+      "i18n": {
+        "sourceLocale": "en"
+      }
     }
+  }
 }

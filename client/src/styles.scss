@@ -9,6 +9,41 @@
 @use './styles/palettes' as *;
 @use './styles/overrides';
 
+@import '@fontsource/roboto/300.css';
+@import '@fontsource/roboto/400.css';
+@import '@fontsource/roboto/500.css';
+
+/*******************************************************************************
+/*******************************************************************************
+ * Self-hosted icon fonts (served via angular.json assets with font-display: block)
+ ******************************************************************************/
+
+@font-face {
+  font-family: 'Material Icons';
+  font-style: normal;
+  font-display: block;
+  font-weight: 400;
+  src: url('/fonts/material-icons/material-icons-icons-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Material Icons Outlined';
+  font-style: normal;
+  font-display: block;
+  font-weight: 400;
+  src: url('/fonts/material-icons-outlined/material-icons-outlined-icons-400-normal.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'Material Symbols Outlined Variable';
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 700;
+  src: url('/fonts/material-symbols-outlined/material-symbols-outlined-icons-wght-normal.woff2')
+    format('woff2-variations');
+}
+
 /*******************************************************************************
  * Root configuration, color schemes, and base document styles
  ******************************************************************************/
@@ -82,6 +117,91 @@ a:not(.mat-mdc-button-base):visited {
     outline: 2px solid var(--app-link-color);
     outline-offset: 2px;
     border-radius: 2px;
+  }
+}
+
+/*******************************************************************************
+ * Offline icon font utility classes & Angular Material centering fixes
+ ******************************************************************************/
+
+/* Base ligature setup with strict flex centering */
+.material-icons,
+.material-icons-outlined,
+.material-symbols-outlined {
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'liga';
+}
+
+.material-icons {
+  font-family: 'Material Icons';
+}
+
+.material-icons-outlined {
+  font-family: 'Material Icons Outlined';
+}
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined Variable', 'Material Symbols Outlined';
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 400,
+    'GRAD' 0,
+    'opsz' 24;
+}
+
+/* Prevent glyph clipping inside Angular Material icon hosts */
+mat-icon.material-icons,
+mat-icon.material-icons-outlined,
+mat-icon.material-symbols-outlined {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  width: 24px;
+  height: 24px;
+  font-size: 24px;
+  line-height: 24px;
+}
+
+/* Force pure flexbox centering inside icon buttons so glyphs match the hover ripple circle */
+.mat-mdc-icon-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+
+  .mat-icon {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: var(--mdc-icon-button-icon-size, 24px);
+    height: var(--mdc-icon-button-icon-size, 24px);
+    font-size: var(--mdc-icon-button-icon-size, 24px);
+    line-height: var(--mdc-icon-button-icon-size, 24px) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    vertical-align: middle;
+  }
+
+  .mat-mdc-button-persistent-ripple,
+  .mat-mdc-focus-indicator,
+  .mat-mdc-button-touch-target {
+    inset: 0;
+    margin: auto;
   }
 }
 
