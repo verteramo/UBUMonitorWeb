@@ -6,14 +6,13 @@
 
 /// <reference types="@angular/localize" />
 
-import { registerLocaleData } from '@angular/common';
-import localeEs from '@angular/common/locales/es';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { initSettingsFromStorage } from '@core/settings/settings.runtime';
 
-registerLocaleData(localeEs, 'es');
-initSettingsFromStorage();
-
-Promise.all([import('./app/app'), import('./app/app.config')])
-  .then(([{ App }, { appConfig }]) => bootstrapApplication(App, appConfig))
+/**
+ * Initializes runtime settings, translations, and locale data in parallel with
+ * the root component and application configuration before bootstrapping Angular.
+ */
+Promise.all([initSettingsFromStorage(), import('./app/app'), import('./app/app.config')])
+  .then(([, { App }, { appConfig }]) => bootstrapApplication(App, appConfig))
   .catch((err) => console.error(err));
