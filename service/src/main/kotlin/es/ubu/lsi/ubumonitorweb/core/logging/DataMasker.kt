@@ -96,7 +96,12 @@ class DataMasker(
    * @return `true` if [value] does not require recursive property inspection.
    */
   private fun isLeafValue(value: Any): Boolean =
-    value is CharSequence || value is Number || value is Boolean || value is Enum<*> || value is URI || value is Path ||
+    value is CharSequence ||
+      value is Number ||
+      value is Boolean ||
+      value is Enum<*> ||
+      value is URI ||
+      value is Path ||
       value is TemporalAccessor ||
       value.javaClass.name.startsWith(
         "java.",

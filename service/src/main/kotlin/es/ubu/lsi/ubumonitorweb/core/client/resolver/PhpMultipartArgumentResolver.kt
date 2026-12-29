@@ -43,7 +43,10 @@ class PhpMultipartArgumentResolver : HttpServiceArgumentResolver {
   ): Boolean =
     parameter.getParameterAnnotation(PhpMultipart::class.java)?.let { annotation ->
       require(
-        argument is Collection<*> || argument is Map<*, *> || argument is Resource || argument is MultipartFile ||
+        argument is Collection<*> ||
+          argument is Map<*, *> ||
+          argument is Resource ||
+          argument is MultipartFile ||
           argument is HttpEntity<*>,
       ) {
         "Parameter '$parameter' annotated with @PhpMultipart must be a Resource, MultipartFile, HttpEntity<*>, Collection<*>, or Map<*, *>."

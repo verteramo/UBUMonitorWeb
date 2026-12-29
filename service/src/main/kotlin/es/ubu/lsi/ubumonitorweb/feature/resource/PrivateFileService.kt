@@ -64,9 +64,10 @@ class PrivateFileService(
    * @return `true` when the user can manage own files and the required web service functions are enabled.
    */
   fun isAvailable(siteInfo: MoodleSiteInfo): Boolean =
-    siteInfo.usercanmanageownfiles == true && siteInfo.functions
-      ?.mapTo(hashSetOf()) { it.name }
-      ?.containsAll(REQUIRED_FUNCTIONS) == true
+    siteInfo.usercanmanageownfiles == true &&
+      siteInfo.functions
+        ?.mapTo(hashSetOf()) { it.name }
+        ?.containsAll(REQUIRED_FUNCTIONS) == true
 
   /**
    * Reads a file from the user's Moodle Private files area.
