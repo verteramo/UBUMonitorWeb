@@ -74,7 +74,7 @@ class CourseService(
    * @param courses list of raw Moodle course DTOs.
    * @return map of category identifiers to [MoodleCategory] instances.
    */
-  private fun getCategories(courses: List<MoodleCourse>): Map<Int, MoodleCategory> =
+  private fun getCategories(courses: Collection<MoodleCourse>): Map<Int, MoodleCategory> =
     courses
       .mapNotNull { it.category }
       .distinct()

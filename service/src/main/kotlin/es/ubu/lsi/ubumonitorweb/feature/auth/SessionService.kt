@@ -45,7 +45,7 @@ class SessionService(
   private fun conflict(message: Message): Nothing = throw ResponseStatusException(HttpStatus.CONFLICT, i18n(message))
 
   private fun LoginClient.fetchProfile(): ResponseEntity<String>? =
-    getProfile().takeIf { it.select("body#page-user-edit").isNotEmpty() }
+    getUserEditPage().takeIf { it.select("body#page-user-edit").isNotEmpty() }
 
   private fun testlogin(cookie: SiteDocument.Vault.Cookie): ResponseEntity<String>? =
     cookieService.run {

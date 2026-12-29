@@ -50,11 +50,6 @@ class PrivateFileService(
   private val mapper: JsonMapper,
 ) {
   companion object {
-    private const val AUTO_CONTEXT_ID = -1
-    private const val PRIVATE_ITEM_ID = 0
-    private const val USER_CONTEXT_LEVEL = "user"
-    private const val USER_COMPONENT = "user"
-    private const val PRIVATE_FILE_AREA = "private"
     private val REQUIRED_FUNCTIONS =
       setOf(
         "core_files_get_files",
@@ -93,13 +88,13 @@ class PrivateFileService(
       .getFiles(
         wstoken = token,
         instanceid = userId,
-        contextid = AUTO_CONTEXT_ID,
-        itemid = PRIVATE_ITEM_ID,
-        contextlevel = USER_CONTEXT_LEVEL,
-        component = USER_COMPONENT,
-        filearea = PRIVATE_FILE_AREA,
+        contextid = -1,
+        itemid = 0,
+        contextlevel = "user",
+        component = "user",
+        filearea = "private",
         filepath = filepath,
-        filename = filename,
+        filename = "",
       ).files
       .firstOrNull { it.filename == filename }
       ?.let { existing ->
@@ -116,20 +111,23 @@ class PrivateFileService(
    * @param token Moodle web service token.
    * @param filename target file name required by Moodle's `Content-Disposition` header.
    * @param content raw file bytes.
-   * @return the resulting [MoodleDraft] containing the user's `contextid` and `itemid`.
    * @throws IllegalStateException if Moodle returns an empty response body.
    */
   fun upload(
     token: String,
     filename: String,
     content: ByteArray,
-  ): MoodleDraft =
+  ) {
     object : ByteArrayResource(content) {
       override fun getFilename(): String = filename
-    }.let { resource -> uploadClient.uploadDrafts(token, listOf(resource)) }
-      .let { response ->
-        response.body?.takeIf { it.isNotBlank() }
-          ?: error("Empty response uploading '$filename' (status=${response.statusCode})")
-      }.let { body -> mapper.readValue<List<MoodleDraft>>(body).first() }
-      .also { draft -> coreUserClient.addUserPrivateFiles(token, draft.itemid) }
+    }.let {
+      uploadClient.uploadDrafts(token, listOf(it))
+    }.run {
+      body?.takeIf { it.isNotBlank() } ?: error("Empty response uploading '$filename' (status=$statusCode)")
+    }.let {
+      mapper.readValue<List<MoodleDraft>>(it).first()
+    }.let {
+      coreUserClient.addUserPrivateFiles(token, it.itemid)
+    }
+  }
 }
