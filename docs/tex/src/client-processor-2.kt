@@ -19,7 +19,7 @@ class TokenProvider : PropertyProvider.Static<String?> {
 // =======================================================================
 
 // Interfaz limpia: Centrada exclusivamente en el negocio
-@ClientProfile("webservice-client")
+@ClientProfile("private-rest-client")
 interface MoodleClient {
   fun getCourseParticipants(
     @RequestParam("courseid") courseId: Int, // Único dato de dominio
