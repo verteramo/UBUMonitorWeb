@@ -179,23 +179,27 @@ const LAST_UPDATE_TICK_MS = 1_000;
 
     <div class="status-right">
       @if (activeSnapshot()) {
-        <span i18n="@@dashboard.snapshot">Snapshot: {{ lastUpdate() | date: 'dd/MM/yy HH:mm' }}</span>
+        <span i18n="@@dashboard.snapshot"
+          >Snapshot: {{ lastUpdate() | date: 'dd/MM/yy HH:mm' }}</span
+        >
       } @else {
-        <span i18n="@@dashboard.lastUpdate">Last update: {{ elapsedMs() | date: 'HH:mm:ss' : 'UTC' }}</span>
-      }
+        <span i18n="@@dashboard.lastUpdate"
+          >Last update: {{ elapsedMs() | date: 'HH:mm:ss' : 'UTC' }}</span
+        >
 
-      <button
-        matIconButton
-        type="button"
-        [disabled]="isRefreshing() || activeSnapshot() !== null"
-        (click)="onRefresh()"
-        i18n-matTooltip="@@common.refresh"
-        matTooltip="Refresh"
-        i18n-aria-label="@@common.refresh"
-        aria-label="Refresh"
-      >
-        <mat-icon [class.is-spinning]="isRefreshing()" aria-hidden="true">sync</mat-icon>
-      </button>
+        <button
+          matIconButton
+          type="button"
+          [disabled]="isRefreshing()"
+          (click)="onRefresh()"
+          i18n-matTooltip="@@common.refresh"
+          matTooltip="Refresh"
+          i18n-aria-label="@@common.refresh"
+          aria-label="Refresh"
+        >
+          <mat-icon [class.is-spinning]="isRefreshing()" aria-hidden="true">sync</mat-icon>
+        </button>
+      }
 
       <span class="app-bar-divider" aria-hidden="true"></span>
 

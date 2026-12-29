@@ -23,7 +23,7 @@ import {
 } from './snapshot-dialog.component';
 
 /**
- * Selector menu for switching between live Moodle data and persisted course snapshots,
+ * Selector menu for switching between online Moodle data and persisted course snapshots,
  * including saving, inline renaming, and deleting snapshots.
  */
 @Component({
@@ -42,16 +42,60 @@ import {
     :host {
       display: inline-flex;
       align-items: center;
+      position: relative;
+      --app-online-color-chrome: #4caf50;
     }
 
     .snapshot-trigger {
-      width: 185px;
+      position: relative;
+      min-width: 168px;
+      max-width: 210px;
+      height: 34px;
+      padding: 0 10px 0 12px;
       justify-content: flex-start;
+      border-radius: var(--mat-button-text-container-shape, var(--app-radius, 6px));
+      /* Contraste seguro en todas las paletas (azure, cyan, violet, orange, rose y dark) */
+      border: 1px solid color-mix(in srgb, var(--mat-sys-on-primary-container) 34%, transparent);
+      background-color: color-mix(
+        in srgb,
+        var(--mat-sys-on-primary-container) 9%,
+        var(--mat-sys-primary-container)
+      );
+      color: var(--mat-sys-on-primary-container);
+      transition:
+        background-color 150ms ease,
+        border-color 150ms ease;
+
+      &:hover:not(:disabled) {
+        border-color: color-mix(in srgb, var(--mat-sys-on-primary-container) 62%, transparent);
+        background-color: color-mix(
+          in srgb,
+          var(--mat-sys-on-primary-container) 15%,
+          var(--mat-sys-primary-container)
+        );
+      }
+
+      /* Remarca aún más el selector cuando se está viendo un snapshot */
+      &.is-snapshot-active {
+        border-color: var(--mat-sys-on-primary-container);
+        background-color: color-mix(
+          in srgb,
+          var(--mat-sys-on-primary-container) 16%,
+          var(--mat-sys-primary-container)
+        );
+      }
 
       ::ng-deep .mdc-button__label {
+        display: inline-flex;
+        align-items: center;
         flex: 1 1 auto;
         min-width: 0;
         text-align: left;
+      }
+
+      .trigger-label {
+        flex: 1 1 auto;
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -70,14 +114,59 @@ import {
         margin-right: 6px !important;
       }
 
+      .online-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: var(--app-online-color-chrome);
+        margin-right: 7px;
+        flex-shrink: 0;
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-online-color-chrome) 28%, transparent);
+      }
+
       .dropdown-icon {
         margin-left: 4px !important;
-        margin-right: -4px !important;
+        margin-right: -2px !important;
       }
 
       .is-loading {
         opacity: 0;
       }
+    }
+
+    /* Anclado al :host (fuera del button) para clavarlo en la esquina superior derecha real */
+    .snapshot-count-badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background-color: var(--mat-sys-on-primary-container);
+      color: var(--mat-sys-primary-container);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      border: 1.5px solid var(--mat-sys-primary-container);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .menu-subheader {
+      display: flex;
+      align-items: center;
+      padding: 6px 14px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--mat-sys-on-surface-variant);
+      user-select: none;
     }
 
     .source-option-content {
@@ -198,14 +287,16 @@ import {
       }
     }
 
-    :host-context(.dark-theme) .snapshot-menu-row,
-    :host-context([data-theme='dark']) .snapshot-menu-row {
-      .confirm-snapshot-btn:hover {
-        color: #81c784;
-      }
+    :host-context(.dark),
+    :host-context([data-theme='dark']) {
+      .snapshot-menu-row {
+        .confirm-snapshot-btn:hover {
+          color: #81c784;
+        }
 
-      .rename-snapshot-btn:hover {
-        color: #64b5f6;
+        .rename-snapshot-btn:hover {
+          color: #64b5f6;
+        }
       }
     }
   `,
@@ -214,18 +305,27 @@ import {
       matButton
       type="button"
       class="snapshot-trigger"
+      [class.is-snapshot-active]="snapshotStore.activeSnapshot() !== null"
       [disabled]="snapshotStore.isSaving()"
       [matMenuTriggerFor]="snapshotMenu"
     >
-      <mat-icon
-        class="leading-icon"
-        [class.is-loading]="snapshotStore.isSaving()"
-        aria-hidden="true"
-      >
-        {{ snapshotStore.activeSnapshot() ? 'history' : 'cloud_done' }}
-      </mat-icon>
-      <span [class.is-loading]="snapshotStore.isSaving()">
-        {{ snapshotStore.activeSnapshot() ?? liveLabel }}
+      @if (snapshotStore.activeSnapshot()) {
+        <mat-icon
+          class="leading-icon"
+          [class.is-loading]="snapshotStore.isSaving()"
+          aria-hidden="true"
+        >
+          history
+        </mat-icon>
+      } @else {
+        <span
+          class="online-dot"
+          [class.is-loading]="snapshotStore.isSaving()"
+          aria-hidden="true"
+        ></span>
+      }
+      <span class="trigger-label" [class.is-loading]="snapshotStore.isSaving()">
+        {{ snapshotStore.activeSnapshot() ?? onlineLabel }}
       </span>
       <mat-icon
         iconPositionEnd
@@ -239,6 +339,14 @@ import {
         <mat-progress-spinner class="btn-spinner" diameter="16" mode="indeterminate" />
       }
     </button>
+    @if (course().snapshots.length > 0 && !snapshotStore.isSaving()) {
+      <span
+        class="snapshot-count-badge"
+        [attr.aria-label]="course().snapshots.length + ' snapshots'"
+      >
+        {{ course().snapshots.length }}
+      </span>
+    }
 
     <mat-menu
       #snapshotMenu="matMenu"
@@ -251,9 +359,16 @@ import {
       <mat-divider />
 
       <button mat-menu-item (click)="snapshotStore.select(null)">
-        <mat-icon aria-hidden="true">cloud_done</mat-icon>
+        <span
+          style="display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin-right: 8px; flex-shrink: 0;"
+          aria-hidden="true"
+        >
+          <span
+            style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #4caf50; box-shadow: 0 0 0 2px rgb(76 175 80 / 0.28);"
+          ></span>
+        </span>
         <span class="source-option-content">
-          <span class="source-option-text" i18n="@@common.liveMoodle">Live (Moodle)</span>
+          <span class="source-option-text" i18n="@@common.onlineMoodle">Online (Moodle)</span>
           @if (snapshotStore.activeSnapshot() === null) {
             <mat-icon class="source-check-icon" aria-hidden="true">check</mat-icon>
           }
@@ -262,6 +377,7 @@ import {
 
       @if (course().snapshots.length > 0) {
         <mat-divider />
+        <div class="menu-subheader" i18n="@@shared.snapshots">Snapshots</div>
         @for (snapshot of course().snapshots; track snapshot.name) {
           <div class="snapshot-menu-row">
             <button
@@ -383,7 +499,7 @@ export class SnapshotSelectorComponent {
   /** Draft text for the inline snapshot rename input. */
   protected readonly editingName = signal('');
 
-  protected readonly liveLabel = $localize`:@@common.liveMoodle:Live (Moodle)`;
+  protected readonly onlineLabel = $localize`:@@common.onlineMoodle:Online (Moodle)`;
 
   /** Opens the snapshot saving modal and delegates persistence to {@link SnapshotStore}. */
   protected onSave(): void {

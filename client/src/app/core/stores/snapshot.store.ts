@@ -4,14 +4,34 @@
  * @author Marcelo Verteramo Pérsico
  */
 
-import { inject, signal } from '@angular/core';
+import { effect, inject, signal } from '@angular/core';
 import { SnapshotService } from '@core/services/snapshot.service';
-import { signalStore, withMethods, withProps } from '@ngrx/signals';
+import {
+  patchState,
+  signalStore,
+  withHooks,
+  withMethods,
+  withProps,
+  withState,
+} from '@ngrx/signals';
 import { useDialog } from '@shared/composables/dialog';
 import { useSnack } from '@shared/composables/snack';
 import { finalize, Observable, of } from 'rxjs';
 import { DatasetStore } from './dataset.store';
+import { withStorage } from './features/storage.feature';
 import { SessionStore } from './session.store';
+
+/**
+ * Persisted state slice for {@link SnapshotStore}.
+ */
+type SnapshotState = {
+  /** Name of the currently active snapshot, or `null` when viewing online Moodle data. */
+  activeSnapshot: string | null;
+};
+
+const initialState: SnapshotState = {
+  activeSnapshot: null,
+};
 
 /**
  * Signal store managing persisted course snapshots and the currently active snapshot source.
@@ -19,17 +39,23 @@ import { SessionStore } from './session.store';
 export const SnapshotStore = signalStore(
   { providedIn: 'root' },
 
+  withState<SnapshotState>(initialState),
+  withStorage<SnapshotState>(sessionStorage, 'snapshots', {
+    pick: ['activeSnapshot'],
+  }),
+
   withProps(() => ({
     snapshotService: inject(SnapshotService),
     session: inject(SessionStore),
     dataset: inject(DatasetStore),
     dialog: useDialog(),
     snack: useSnack(),
-    activeSnapshot: signal<string | null>(null),
     isSaving: signal(false),
   })),
 
-  withMethods(({ snapshotService, session, dataset, dialog, snack, activeSnapshot, isSaving }) => {
+  withMethods((store) => {
+    const { snapshotService, session, dataset, dialog, snack, isSaving } = store;
+
     /**
      * Prompts the user for a snapshot passphrase when required.
      *
@@ -53,16 +79,16 @@ export const SnapshotStore = signalStore(
 
     return {
       /**
-       * Switches between live Moodle data (`null`) and a persisted snapshot.
+       * Switches between online Moodle data (`null`) and a persisted snapshot.
        *
        * When a snapshot is selected and that specific snapshot was encrypted with a passphrase,
        * the user is prompted before requesting it from the server. When `null` is selected,
        * `DatasetStore` evicts the cache and refreshes from Moodle.
        *
-       * @param name Snapshot name to activate, or `null` to return to live data.
+       * @param name Snapshot name to activate, or `null` to return to online data.
        */
       select(name: string | null): void {
-        if (name === activeSnapshot()) {
+        if (name === store.activeSnapshot()) {
           return;
         }
 
@@ -72,7 +98,7 @@ export const SnapshotStore = signalStore(
         }
 
         if (name === null) {
-          activeSnapshot.set(null);
+          patchState(store, { activeSnapshot: null });
           dataset.refresh();
           return;
         }
@@ -85,17 +111,16 @@ export const SnapshotStore = signalStore(
             return;
           }
 
-          activeSnapshot.set(name);
           snapshotService.loadSnapshot(course.id, name, passphrase).subscribe({
-            next: () => {
-              dataset.data.reload();
+            next: (snapshotDataset) => {
+              patchState(store, { activeSnapshot: name });
+              dataset.data.set(snapshotDataset);
               snack($localize`:@@core.snapshotLoaded:Snapshot "${name}" loaded`, undefined, {
                 duration: 3000,
               });
             },
             error: (err) => {
               console.error('Failed to load snapshot', err);
-              activeSnapshot.set(null);
               snack(
                 $localize`:@@core.failedToLoadSnapshot:Failed to load snapshot`,
                 $localize`:@@common.close:Close`,
@@ -170,8 +195,8 @@ export const SnapshotStore = signalStore(
           next: (snapshot) => {
             session.removeSnapshot(oldName);
             session.addSnapshot(snapshot);
-            if (activeSnapshot() === oldName) {
-              activeSnapshot.set(snapshot.name);
+            if (store.activeSnapshot() === oldName) {
+              patchState(store, { activeSnapshot: snapshot.name });
             }
             snack(
               $localize`:@@core.snapshotRenamedTo:Snapshot renamed to "${snapshot.name}"`,
@@ -190,7 +215,7 @@ export const SnapshotStore = signalStore(
       },
 
       /**
-       * Deletes a persisted snapshot from the server and falls back to live data if it was active.
+       * Deletes a persisted snapshot from the server and falls back to online data if it was active.
        *
        * @param name Name of the snapshot to remove.
        */
@@ -203,8 +228,8 @@ export const SnapshotStore = signalStore(
         snapshotService.deleteSnapshot(course.id, name).subscribe({
           next: () => {
             session.removeSnapshot(name);
-            if (activeSnapshot() === name) {
-              activeSnapshot.set(null);
+            if (store.activeSnapshot() === name) {
+              patchState(store, { activeSnapshot: null });
               dataset.refresh();
             }
             snack($localize`:@@core.snapshotDeleted:Snapshot "${name}" deleted`, undefined, {
@@ -222,4 +247,37 @@ export const SnapshotStore = signalStore(
       },
     };
   }),
+
+  withHooks((store) => ({
+    onInit(): void {
+      let hydratedCourseId: number | null = null;
+
+      effect(() => {
+        const course = store.session.currentCourse();
+        const activeName = store.activeSnapshot();
+
+        if (!course || !activeName || hydratedCourseId === course.id) {
+          return;
+        }
+
+        hydratedCourseId = course.id;
+
+        const snapshot = course.snapshots.find((s) => s.name === activeName);
+        if (!snapshot || snapshot.requiresPassphrase) {
+          patchState(store, { activeSnapshot: null });
+          return;
+        }
+
+        store.snapshotService.loadSnapshot(course.id, activeName).subscribe({
+          next: (snapshotDataset) => {
+            store.dataset.data.set(snapshotDataset);
+          },
+          error: (err) => {
+            console.error('Failed to restore active snapshot', err);
+            patchState(store, { activeSnapshot: null });
+          },
+        });
+      });
+    },
+  })),
 );
