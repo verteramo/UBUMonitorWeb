@@ -20,7 +20,10 @@
             }
         ],
         "security": {
-            "csp": "default-src 'self'; connect-src 'self' http://127.0.0.1:* https://127.0.0.1:*; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self';"
+            "dangerousDisableAssetCspModification": [
+                "style-src"
+            ],
+            "csp": "default-src 'self'; connect-src 'self' ipc: https://ipc.localhost http://ipc.localhost http://127.0.0.1:* https://127.0.0.1:*; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self';"
         }
     },
     "bundle": {
