@@ -14,7 +14,7 @@ import org.springframework.web.service.annotation.PostExchange
 /**
  * HTTP client for retrieving Moodle user badges.
  */
-@ClientProfile("webservice-client")
+@ClientProfile("private-rest-client")
 interface CoreBadgesClient {
   /**
    * Retrieves the badges awarded to the specified user.

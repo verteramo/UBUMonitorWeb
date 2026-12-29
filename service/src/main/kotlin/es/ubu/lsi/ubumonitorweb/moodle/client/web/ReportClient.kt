@@ -16,6 +16,7 @@ import org.springframework.web.service.annotation.GetExchange
  *
  * @see ClientProfile
  */
+@ClientProfile("private-report-client")
 interface ReportClient {
   /**
    * Retrieves raw CSV log entries from the Moodle endpoint.
@@ -28,7 +29,6 @@ interface ReportClient {
    * @return response entity containing the raw CSV log entry payload.
    */
   @GetExchange
-  @ClientProfile("report-client")
   fun getLogEntries(
     @RequestParam id: Int,
     @RequestParam date: Long? = null,

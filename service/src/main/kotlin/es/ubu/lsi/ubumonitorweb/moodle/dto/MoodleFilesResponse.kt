@@ -9,8 +9,8 @@ package es.ubu.lsi.ubumonitorweb.moodle.dto
 /**
  * Response wrapper DTO returned by Moodle's `core_files_get_files` endpoint.
  *
- * @property files list of files and directories within the queried file area.
+ * @property files collection of files and directories within the queried file area.
  */
 data class MoodleFilesResponse(
-  val files: List<MoodleFile>,
+  val files: Collection<MoodleFile>,
 )

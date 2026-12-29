@@ -14,7 +14,7 @@ import org.springframework.web.service.annotation.PostExchange
 /**
  * HTTP client for browsing Moodle file areas and resolving file metadata.
  */
-@ClientProfile("bootstrap-client")
+@ClientProfile("public-rest-client")
 interface CoreFilesClient {
   /**
    * Lists files and directories within the specified Moodle file area.

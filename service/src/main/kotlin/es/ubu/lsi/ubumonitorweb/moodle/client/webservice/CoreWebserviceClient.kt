@@ -14,7 +14,7 @@ import org.springframework.web.service.annotation.PostExchange
 /**
  * HTTP client for retrieving Moodle site and session metadata during authentication bootstrap.
  */
-@ClientProfile("bootstrap-client")
+@ClientProfile("public-rest-client")
 interface CoreWebserviceClient {
   /**
    * Retrieves site metadata, user identity, and enabled capabilities for the given [wstoken].

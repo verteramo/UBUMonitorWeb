@@ -113,7 +113,7 @@ umw:
     # Aspect Logging and Data Masking
     # Sensitive parameters and headers redacted from debug method and HTTP logs
     logging:
-      mask: '<REDACTED>'
+      mask: '<redacted>'
       redacted-params:
         - username
         - password
@@ -149,6 +149,8 @@ umw:
           codingerror: bad_request
           invalid_parameter: bad_request
           filenotfound: not_found
+          filenameexist: conflict
+          fileoversized: payload_too_large
           sitepolicynotagreed: unavailable_for_legal_reasons
           autologinkeygenerationlockout: too_many_requests
           redirecterrordetected: internal_server_error
@@ -176,23 +178,13 @@ umw:
         #### Authentication & Bootstrap Profiles ###############################
         # Unauthenticated Moodle AJAX service used for site discovery (e.g.,
         # resolving site metadata and available authentication methods)
-        ajax-client:
+        public-ajax-client:
           inherit: public
-          endpoint: /lib/ajax/service.php
-          multiple: true
+          endpoint: /lib/ajax/service-nologin.php
           headers:
             Content-Type: application/json
-          params:
-            index: 0
-          providers:
-            args:
-              location: param
-              bean: es.ubu.lsi.ubumonitorweb.core.client.provider.ArgsProvider
-            methodname:
-              location: param
-              bean: es.ubu.lsi.ubumonitorweb.core.client.provider.FunctionProvider
         # Exchanges user credentials for a Web Service token and privatetoken
-        token-client:
+        public-token-client:
           inherit: public
           endpoint: /login/token.php
           headers:
@@ -202,7 +194,7 @@ umw:
         # Base profile for pre-session Moodle REST Web Service calls where wstoken
         # is supplied explicitly via method arguments (e.g., getSiteInfo, getUsersByField,
         # getAutologinKey). Includes User-Agent: MoodleMobile for autologin compatibility.
-        bootstrap-client:
+        public-rest-client:
           inherit: public
           endpoint: /webservice/rest/server.php
           headers:
@@ -216,17 +208,17 @@ umw:
               bean: es.ubu.lsi.ubumonitorweb.core.client.provider.FunctionProvider
         # Scrapes the user's profile edit form to verify an active web session
         # and extract the session key (sesskey) and site timezone
-        profile-client:
+        public-useredit-client:
           inherit: public
           endpoint: /user/edit.php
           params:
             lang: en
         # Pre-session asset download via explicit Web Service token
-        bootstrap-pluginfile-client:
+        public-pluginfile-client:
           inherit: public
           endpoint: /webservice/pluginfile.php
         # Pre-session draft upload via explicit Web Service token
-        bootstrap-upload-client:
+        public-upload-client:
           inherit: public
           endpoint: /webservice/upload.php
           headers:
@@ -235,7 +227,7 @@ umw:
         #### Authenticated Data Profiles #######################################
         # General-purpose profile for executing authenticated Moodle REST Web Service
         # functions, automatically injecting wstoken from the active session keyring
-        webservice-client:
+        private-rest-client:
           inherit: private
           endpoint: /webservice/rest/server.php
           headers:
@@ -251,7 +243,7 @@ umw:
               bean: es.ubu.lsi.ubumonitorweb.core.client.provider.TokenProvider
         # Exports course activity logs in CSV format, enforcing English column
         # headers (lang=en) for predictable, locale-independent field mapping
-        report-client:
+        private-report-client:
           inherit: private
           endpoint: /report/log/index.php
           params:
@@ -261,13 +253,14 @@ umw:
             lang: en
         # Fetches protected user assets (e.g., profile avatars) directly via Web
         # Service token, avoiding the overhead of a full web session cookie
-        pluginfile-client:
+        private-pluginfile-client:
           inherit: private
           endpoint: /webservice/pluginfile.php
           providers:
             token:
               location: param
               bean: es.ubu.lsi.ubumonitorweb.core.client.provider.TokenProvider
+
   ##############################################################################
   # Feature Configuration (umw.feature.*)
   ##############################################################################
@@ -288,7 +281,7 @@ umw:
     auth:
       # In-memory cache bounds for short-lived SSO authentication passports
       passport:
-        max-size: 1000
+        max-size: 5
         ttl: 15m
       secret:
         filename: secret.umw

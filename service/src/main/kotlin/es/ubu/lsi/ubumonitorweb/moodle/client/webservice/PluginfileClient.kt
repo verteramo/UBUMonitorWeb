@@ -25,7 +25,7 @@ interface PluginfileClient {
    * @return raw HTTP response containing the asset bytes and upstream headers.
    */
   @GetExchange
-  @ClientProfile("pluginfile-client")
+  @ClientProfile("private-pluginfile-client")
   fun getFile(
     @RequestParam file: String,
   ): ResponseEntity<ByteArray>
@@ -39,7 +39,7 @@ interface PluginfileClient {
    * @return raw HTTP response containing the asset bytes and upstream headers.
    */
   @GetExchange
-  @ClientProfile("bootstrap-pluginfile-client")
+  @ClientProfile("public-pluginfile-client")
   fun getFile(
     @RequestParam token: String,
     @RequestParam file: String,

@@ -15,7 +15,7 @@ import org.springframework.web.service.annotation.PostExchange
 /**
  * HTTP client for querying Moodle user profiles and managing user private files.
  */
-@ClientProfile("bootstrap-client")
+@ClientProfile("public-rest-client")
 interface CoreUserClient {
   /**
    * Retrieves Moodle user profiles matching the given [field] and [values].
@@ -23,14 +23,14 @@ interface CoreUserClient {
    * @param wstoken Moodle web service token.
    * @param field unique user field name (e.g., `"id"`, `"username"`, `"email"`).
    * @param values collection of field values to match.
-   * @return list of matching user profiles.
+   * @return collection of matching user profiles.
    */
   @PostExchange
   fun getUsersByField(
     @RequestParam wstoken: String,
     @RequestParam field: String,
     @PhpCollection values: Collection<Any>,
-  ): List<MoodleUser>
+  ): Collection<MoodleUser>
 
   /**
    * Moves uploaded draft files into the authenticated user's private files area.

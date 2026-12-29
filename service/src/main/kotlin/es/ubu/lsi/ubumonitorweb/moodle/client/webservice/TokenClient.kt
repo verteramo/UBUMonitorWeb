@@ -14,7 +14,7 @@ import org.springframework.web.service.annotation.PostExchange
 /**
  * HTTP client for acquiring Moodle web service tokens via `/login/token.php`.
  */
-@ClientProfile("token-client")
+@ClientProfile("public-token-client")
 interface TokenClient {
   /**
    * Exchanges user credentials for a Moodle web service token and private token.

@@ -7,6 +7,7 @@
 package es.ubu.lsi.ubumonitorweb.moodle.client.webservice
 
 import es.ubu.lsi.ubumonitorweb.core.client.ClientProfile
+import es.ubu.lsi.ubumonitorweb.core.client.resolver.AjaxRequestCollection
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleAjaxResponse
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleAutologinKey
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodlePublicConfig
@@ -23,11 +24,14 @@ interface ToolMobileClient {
   /**
    * Retrieves the public site configuration and supported authentication methods.
    *
-   * @return AJAX response list containing the public site metadata.
+   * @param requests collection of argument maps for the AJAX request envelope (defaults to a single empty request).
+   * @return AJAX response collection containing the public site metadata.
    */
   @PostExchange
-  @ClientProfile("ajax-client")
-  fun getPublicConfig(): List<MoodleAjaxResponse<MoodlePublicConfig>>
+  @ClientProfile("public-ajax-client")
+  fun getPublicConfig(
+    @AjaxRequestCollection requests: Collection<Map<String, Any?>> = listOf(emptyMap()),
+  ): Collection<MoodleAjaxResponse<MoodlePublicConfig>>
 
   /**
    * Requests a single-use autologin key and target URL for establishing a web session.
@@ -37,7 +41,7 @@ interface ToolMobileClient {
    * @return autologin key and target endpoint URL.
    */
   @PostExchange
-  @ClientProfile("bootstrap-client")
+  @ClientProfile("public-rest-client")
   fun getAutologinKey(
     @RequestParam wstoken: String,
     @RequestParam privatetoken: String,

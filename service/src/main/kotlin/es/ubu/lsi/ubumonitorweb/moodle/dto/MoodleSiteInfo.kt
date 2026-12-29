@@ -23,7 +23,7 @@ package es.ubu.lsi.ubumonitorweb.moodle.dto
  * @property usercanmanageownfiles whether the user is allowed to manage their own private files, or `null` if unavailable.
  * @property version numeric version string of the Moodle instance, or `null` if unavailable.
  * @property release human-readable release string of the Moodle instance, or `null` if unavailable.
- * @property functions list of web service functions enabled for the authenticated token, or `null` if unavailable.
+ * @property functions collection of web service functions enabled for the authenticated token, or `null` if unavailable.
  */
 data class MoodleSiteInfo(
   val sitename: String,
@@ -39,5 +39,5 @@ data class MoodleSiteInfo(
   val usercanmanageownfiles: Boolean?,
   val version: String?,
   val release: String?,
-  val functions: List<MoodleFunction>?,
+  val functions: Collection<MoodleFunction>?,
 )

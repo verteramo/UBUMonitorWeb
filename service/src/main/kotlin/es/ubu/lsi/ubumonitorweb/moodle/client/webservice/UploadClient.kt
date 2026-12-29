@@ -28,9 +28,9 @@ interface UploadClient {
    * @return HTTP response containing the raw JSON payload returned by Moodle.
    */
   @PostExchange
-  @ClientProfile("bootstrap-upload-client")
+  @ClientProfile("public-upload-client")
   fun uploadDrafts(
     @RequestParam token: String,
-    @PhpMultipart("file") files: Collection<Resource>,
+    @PhpMultipart files: Collection<Resource>,
   ): ResponseEntity<String>
 }
