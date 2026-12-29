@@ -41,39 +41,37 @@ class PhpMultipartArgumentResolver : HttpServiceArgumentResolver {
     parameter: MethodParameter,
     requestValues: HttpRequestValues.Builder,
   ): Boolean =
-    parameter
-      .getParameterAnnotation(PhpMultipart::class.java)
-      ?.also {
-        require(
-          argument is Resource || argument is MultipartFile || argument is HttpEntity<*> || argument is Collection<*> ||
-            argument is Map<*, *>,
-        ) {
-          "Parameter '$parameter' annotated with @PhpMultipart must be a Resource, MultipartFile, HttpEntity, Collection, or Map."
-        }
-      }?.run { name.ifBlank { parameter.parameterName } }
-      ?.let { paramName ->
+    parameter.getParameterAnnotation(PhpMultipart::class.java)?.let { annotation ->
+      require(
+        argument is Collection<*> || argument is Map<*, *> || argument is Resource || argument is MultipartFile ||
+          argument is HttpEntity<*>,
+      ) {
+        "Parameter '$parameter' annotated with @PhpMultipart must be a Resource, MultipartFile, HttpEntity<*>, Collection<*>, or Map<*, *>."
+      }
+
+      annotation.parameterName.ifBlank { parameter.parameterName }?.let { parameterName ->
         when (argument) {
           is Collection<*> -> {
             argument.filterNotNull().forEachIndexed { index, part ->
-              requestValues.addRequestPart("$paramName${index + 1}", part)
+              requestValues.addRequestPart("$parameterName${index + 1}", part)
             }
           }
 
           is Map<*, *> -> {
-            argument.forEach { (key, value) ->
-              val keyString = key?.toString()
-
-              if (!keyString.isNullOrBlank() && value != null) {
-                requestValues.addRequestPart(keyString, value)
-              }
-            }
+            argument
+              .mapNotNull { (key, value) ->
+                key?.toString()?.takeIf { it.isNotBlank() }?.let { name ->
+                  value?.let { part -> name to part }
+                }
+              }.forEach { (name, part) -> requestValues.addRequestPart(name, part) }
           }
 
           is Resource, is MultipartFile, is HttpEntity<*> -> {
-            requestValues.addRequestPart(paramName, argument)
+            requestValues.addRequestPart(parameterName, argument)
           }
         }
 
         true
-      } ?: false
+      }
+    } ?: false
 }

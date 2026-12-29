@@ -161,7 +161,7 @@ class ClientProcessor(
          * Accumulate static and dynamic parameters in a mutable map before deciding how to
          * serialize them based on the resolved Content-Type:
          * - Query/form parameters: added as standard request parameters.
-         * - application/json (on POST): serialized as a JSON object (or singleton list) in the body.
+         * - application/json (on POST): serialized as a JSON object in the body when non-empty.
          */
         val params = profile.params.toMutableMap()
         val contentType =
@@ -187,7 +187,9 @@ class ClientProcessor(
 
         // Serialize parameters as a JSON body for JSON POST requests; otherwise add as request parameters.
         if (requestValues.httpMethod == HttpMethod.POST && contentType?.isJsonMediaType == true) {
-          requestValues.setBodyValue(if (profile.multiple == true) listOf(params) else params)
+          if (params.isNotEmpty()) {
+            requestValues.setBodyValue(params)
+          }
         } else {
           params.forEach { (name, value) -> requestValues.addRequestParameter(name, value.toString()) }
         }

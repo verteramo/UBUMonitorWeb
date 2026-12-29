@@ -30,7 +30,6 @@ data class ClientProperties(
    *
    * @property inherit name of another profile from which properties are inherited.
    * @property endpoint service path appended to the resolved site URL.
-   * @property multiple whether a JSON request body should be wrapped in a singleton array (`[{...}]`).
    * @property siteUrlProvider [PropertyProvider] bean class that resolves the base site URL.
    * @property params static request parameters sent as-is without dynamic resolution.
    * @property headers static HTTP headers attached to the outgoing request.
@@ -41,7 +40,6 @@ data class ClientProperties(
   data class Profile(
     val inherit: String = "",
     val endpoint: String = "",
-    val multiple: Boolean? = null,
     val siteUrlProvider: Class<out PropertyProvider<*>>? = null,
     val params: Map<String, Any?> = emptyMap(),
     val headers: Map<String, String> = emptyMap(),
@@ -90,7 +88,6 @@ data class ClientProperties(
       Profile(
         inherit = inherit,
         endpoint = endpoint.ifBlank { parent.endpoint },
-        multiple = multiple ?: parent.multiple ?: false,
         siteUrlProvider = siteUrlProvider ?: parent.siteUrlProvider,
         params = parent.params + params,
         headers = parent.headers + headers,

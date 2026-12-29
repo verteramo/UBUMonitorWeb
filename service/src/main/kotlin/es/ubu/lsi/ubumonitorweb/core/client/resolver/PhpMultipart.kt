@@ -10,15 +10,15 @@ package es.ubu.lsi.ubumonitorweb.core.client.resolver
  * Annotation for serializing multipart parts (single or collection) for PHP backends.
  *
  * ```
- * @PhpMultipart(name = "file")
+ * @PhpMultipart(parameterName = "file")
  * listOf(resource1, resource2) --> file1=resource1&file2=resource2
  * ```
  *
- * @property name explicit multipart part name or prefix (defaults to the annotated parameter's name if empty).
+ * @property parameterName explicit multipart part name or prefix (defaults to the annotated parameter's name if empty).
  *
  * @see PhpMultipartArgumentResolver
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 annotation class PhpMultipart(
-  val name: String = "",
+  val parameterName: String = "",
 )

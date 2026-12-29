@@ -28,38 +28,33 @@ class PhpMultiValueMapArgumentResolver : HttpServiceArgumentResolver {
    * @param parameter metadata for the intercepted method parameter.
    * @param requestValues mutable builder for the outgoing HTTP request.
    * @return `true` if the parameter was annotated with [PhpMultiValueMap] and processed, `false` otherwise.
-   * @throws IllegalArgumentException if the annotated argument is not a [Map].
+   * @throws IllegalArgumentException if the annotated argument is not a [Map] of [Collection] values.
    */
   override fun resolve(
     argument: Any?,
     parameter: MethodParameter,
     requestValues: HttpRequestValues.Builder,
   ): Boolean =
-    parameter
-      .getParameterAnnotation(PhpMultiValueMap::class.java)
-      ?.also {
-        require(argument is Map<*, *>) {
-          "Parameter '$parameter' annotated with @PhpMultiValueMap must be a MultiValueMap or a map of collections."
-        }
-      }?.run { name.ifBlank { parameter.parameterName } }
-      ?.let { paramName ->
-        when (argument) {
-          is Map<*, *> -> {
-            argument.forEach { (mapKey, list) ->
-              val mapKeyString = mapKey?.toString()
+    parameter.getParameterAnnotation(PhpMultiValueMap::class.java)?.let { annotation ->
+      require(argument is Map<*, *> && argument.values.all { it is Collection<*> }) {
+        "Parameter '$parameter' annotated with @PhpMultiValueMap must be a Map<*, Collection<*>>."
+      }
 
-              if (mapKeyString?.isNotBlank() == true && list is Collection<*>) {
-                list.forEachIndexed { index, value ->
-                  if (value != null) {
-                    val itemKeyName = "$paramName[$mapKeyString][$index]"
-                    requestValues.addRequestParameter(itemKeyName, value.toString())
-                  }
-                }
+      annotation.parameterName.ifBlank { parameter.parameterName }?.let { parameterName ->
+        argument
+          .mapNotNull { (key, value) ->
+            key?.toString()?.takeIf { it.isNotBlank() }?.let { name ->
+              (value as? Collection<*>)?.let { values ->
+                name to values.filterNotNull()
               }
             }
+          }.forEach { (key, values) ->
+            values.forEachIndexed { index, value ->
+              requestValues.addRequestParameter("$parameterName[$key][$index]", value.toString())
+            }
           }
-        }
 
         true
-      } ?: false
+      }
+    } ?: false
 }

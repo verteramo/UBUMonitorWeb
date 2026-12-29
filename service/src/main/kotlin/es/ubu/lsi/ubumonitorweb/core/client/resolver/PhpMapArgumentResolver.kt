@@ -28,38 +28,36 @@ class PhpMapArgumentResolver : HttpServiceArgumentResolver {
    * @param parameter metadata for the intercepted method parameter.
    * @param requestValues mutable builder for the outgoing HTTP request.
    * @return `true` if the parameter was annotated with [PhpMap] and processed, `false` otherwise.
-   * @throws IllegalArgumentException if the annotated argument is neither a [Map] nor a [Collection].
+   * @throws IllegalArgumentException if the annotated argument is neither a [Map] nor a [Collection] of [Pair] instances.
    */
   override fun resolve(
     argument: Any?,
     parameter: MethodParameter,
     requestValues: HttpRequestValues.Builder,
   ): Boolean =
-    parameter
-      .getParameterAnnotation(PhpMap::class.java)
-      ?.also {
-        require(argument is Map<*, *> || argument is Collection<*>) {
-          "Parameter '$parameter' annotated with @PhpMap must be a map or a collection of pairs."
-        }
-      }?.run { name.ifBlank { parameter.parameterName }?.let { Triple(it, keyName, valueName) } }
-      ?.let { (paramName, keyName, valueName) ->
-        when (argument) {
-          is Map<*, *> -> argument.toList()
-          is Collection<*> -> argument.filterIsInstance<Pair<*, *>>()
-          else -> emptyList()
-        }.forEachIndexed { index, (key, value) ->
-          val itemKey = key?.toString()
-          val itemValue = value?.toString()
+    parameter.getParameterAnnotation(PhpMap::class.java)?.let { annotation ->
+      require(argument is Map<*, *> || (argument is Collection<*> && argument.all { it is Pair<*, *> })) {
+        "Parameter '$parameter' annotated with @PhpMap must be a Map<*, *> or a Collection<Pair<*, *>>."
+      }
 
-          if (!itemKey.isNullOrBlank() && !itemValue.isNullOrBlank()) {
-            val itemKeyName = "$paramName[$index][$keyName]"
-            val itemValueName = "$paramName[$index][$valueName]"
-
-            requestValues.addRequestParameter(itemKeyName, itemKey)
-            requestValues.addRequestParameter(itemValueName, itemValue)
+      annotation.parameterName.ifBlank { parameter.parameterName }?.let { parameterName ->
+        buildList {
+          when (argument) {
+            is Map<*, *> -> addAll(argument.toList())
+            is Collection<*> -> addAll(argument.filterIsInstance<Pair<*, *>>())
           }
+        }.mapNotNull { (key, value) ->
+          key?.toString()?.takeIf { it.isNotBlank() }?.let { keyString ->
+            value?.toString()?.takeIf { it.isNotBlank() }?.let { valueString ->
+              keyString to valueString
+            }
+          }
+        }.forEachIndexed { index, (key, value) ->
+          requestValues.addRequestParameter("$parameterName[$index][${annotation.keyName}]", key)
+          requestValues.addRequestParameter("$parameterName[$index][${annotation.valueName}]", value)
         }
 
         true
-      } ?: false
+      }
+    } ?: false
 }

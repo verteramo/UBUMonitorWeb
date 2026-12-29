@@ -35,26 +35,17 @@ class PhpCollectionArgumentResolver : HttpServiceArgumentResolver {
     parameter: MethodParameter,
     requestValues: HttpRequestValues.Builder,
   ): Boolean =
-    parameter
-      .getParameterAnnotation(PhpCollection::class.java)
-      ?.also {
-        require(argument is Collection<*>) {
-          "Parameter '$parameter' annotated with @PhpCollection must be a Collection."
-        }
-      }?.run { name.ifBlank { parameter.parameterName } }
-      ?.let { paramName ->
-        when (argument) {
-          is Collection<*> -> {
-            argument.forEachIndexed { index, value ->
-              val stringValue = value?.toString()
+    parameter.getParameterAnnotation(PhpCollection::class.java)?.let { annotation ->
+      require(argument is Collection<*>) {
+        "Parameter '$parameter' annotated with @PhpCollection must be a Collection<*>."
+      }
 
-              if (!stringValue.isNullOrBlank()) {
-                requestValues.addRequestParameter("$paramName[$index]", stringValue)
-              }
-            }
-          }
+      annotation.parameterName.ifBlank { parameter.parameterName }?.let { parameterName ->
+        argument.forEachIndexed { index, value ->
+          value?.toString()?.let { requestValues.addRequestParameter("$parameterName[$index]", it) }
         }
 
         true
-      } ?: false
+      }
+    } ?: false
 }

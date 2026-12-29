@@ -22,7 +22,7 @@ import kotlin.reflect.KClass
  * Extracts non-null method parameters that are neither [RequestHeader] nor [CookieValue].
  *
  * ```kotlin
- * @ClientProfile("ajax-client")
+ * @ClientProfile("public-ajax-client")
  * interface MyAjaxClient {
  *   @PostExchange
  *   fun myMethod(param1: Int, param2: String = "some value"): Any
