@@ -4,29 +4,29 @@
 hide stereotype
 skinparam linetype polyline
 
-package "Client Layer" as ClientLayer <<Client>> {
-  actor "User" as User
-  component "<b>WebView\nBrowser\nTauri/Electron" as WebView
+package "Capa de Cliente" as ClientLayer <<Client>> {
+  actor "Usuario" as User
+  component "<b>WebView\nNavegador\nTauri/Electron" as WebView
 
-  WebView <-right-> User: Interaction
+  WebView <-right-> User: Interacción
 }
 
-rectangle "Application" as ApplicationLayer {
+rectangle "Aplicación" as ApplicationLayer {
 
-  package "Presentation Layer: Angular" as PresentationLayer <<Presentation>> {
-    component "<b>Components\nUI Views" as PresentationViews
-    component "<b>Stores\nLogic & State" as PresentationLogic
-    component "<b>Services\nHTTP Clients" as PresentationClients
+  package "Capa de Presentación: Angular" as PresentationLayer <<Presentation>> {
+    component "<b>Componentes\nVistas UI" as PresentationViews
+    component "<b>Stores\nLógica y Estado" as PresentationLogic
+    component "<b>Servicios\nClientes HTTP" as PresentationClients
 
     PresentationViews <-right-> PresentationLogic
     PresentationLogic <-right-> PresentationClients
   }
 
-  package "Business Layer: Spring Boot" as BusinessLayer <<Business>> {
-    component "<b>Controllers\nEndpoints" as BusinessControllers
-    component "<b>Services\nLogic" as BusinessServices
-    component "<b>Repositories" as BusinessRepositories
-    component "<b>REST Clients" as BusinessClients
+  package "Capa de Negocio: Spring Boot" as BusinessLayer <<Business>> {
+    component "<b>Controladores\nEndpoints" as BusinessControllers
+    component "<b>Servicios\nLógica" as BusinessServices
+    component "<b>Repositorios" as BusinessRepositories
+    component "<b>Clientes REST" as BusinessClients
     component "<b>Scrapers" as BusinessScrapers
 
     BusinessServices <-right-> BusinessControllers
@@ -38,13 +38,13 @@ rectangle "Application" as ApplicationLayer {
     BusinessClients -[hidden]right-> BusinessScrapers
   }
 
-  package "Data Layer: Persistence" as DataLayer <<Data>> {
-    database "<b>H2 Database" as Database
-    folder "<b>File System" as FileSystem
+  package "Capa de Datos: Persistencia" as DataLayer <<Data>> {
+    database "<b>Base de datos\n<center>Nitrite" as Database
+    folder "<b>Sistema de archivos" as FileSystem
   }
 }
 
-package "External Services" as ExternalServicesLayer <<External>> {
+package "Servicios Externos" as ExternalServicesLayer <<External>> {
   cloud "Moodle" as Moodle <<Moodle>> {
     component "<b>Frontend" as MoodleFE
     component "<b>WebService" as MoodleWS
@@ -55,8 +55,8 @@ package "External Services" as ExternalServicesLayer <<External>> {
 
 WebView <.down.> PresentationViews
 PresentationClients <.down.> BusinessControllers : JSON
-BusinessRepositories <.down.> FileSystem : IO
-BusinessRepositories <.down.> Database : JDBC
+BusinessRepositories <.down.> FileSystem : E/S
+BusinessRepositories <.down.> Database : MVStore
 BusinessClients <.right.> MoodleWS : JSON/XML\nPNG/JPG
 BusinessScrapers <.right.> MoodleFE : HTML/CSV
 

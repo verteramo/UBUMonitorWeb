@@ -1,0 +1,30 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam roundcorner 8
+
+rectangle "Cliente Angular\n(PWA / Tauri)" as Client #F4F4F4
+
+package "Adaptadores de Entrada" #E8F4FD {
+  component "Filtros Spring Security\n(SecurityFilterChain)" as Security
+  component "Controladores REST\n(Auth, Course, Snapshot, Resource)" as Controllers
+}
+
+hexagon "**Núcleo de la Aplicación**\n\n**Dominio (domain.*)**\nUser · Keyring · CourseDataset · LogEntry\n\n**Servicios (feature.*)**\nAuth · Site · Session · Secret\nCourse · Snapshot · Report · Resource\n\n**Transversales (core.*)**\nCache (Caffeine) · Crypto (AES-GCM)\nVirtualThreads · Logging / DataMasker" as Core #FDF6E3
+
+package "Adaptadores de Salida" #E8F8F5 {
+  component "Clientes HTTP (@ClientProfile)\nClientProcessor · PropertyProviders\nResolvers (@Php*, @AjaxRequestCollection)\nInterceptores (Network, MoodleError, Logging)" as HttpAdapters
+  component "Persistencia (persistence.*)\nDocumentRepository\n(User, Site, CourseDocument)" as Repos
+}
+
+cloud "Moodle\n(WS / AJAX / HTML)" as Moodle #F4F4F4
+database "Nitrite DB\n(Embebida)" as Nitrite #F4F4F4
+
+Client --> Security : HTTP / JSON
+Security --> Controllers
+Controllers --> Core
+Core --> HttpAdapters
+Core --> Repos
+HttpAdapters --> Moodle : HTTP / HTTPS
+Repos --> Nitrite
+@enduml
