@@ -20,7 +20,7 @@ import es.ubu.lsi.ubumonitorweb.moodle.client.webservice.CoreUserClient
 import es.ubu.lsi.ubumonitorweb.moodle.client.webservice.CoreWebserviceClient
 import es.ubu.lsi.ubumonitorweb.moodle.client.webservice.TokenClient
 import es.ubu.lsi.ubumonitorweb.moodle.dto.MoodleToken
-import es.ubu.lsi.ubumonitorweb.persistence.SiteDocument
+import es.ubu.lsi.ubumonitorweb.persistence.VaultDocument
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -102,7 +102,7 @@ class AuthService(
     val picture = resourceResolver.resolvePrivate(moodleSiteInfo.userpictureurl)
 
     val user = moodleSiteInfo.toUser(uid, moodleUser, picture, siteTimezone, requiresPassphrase = secret == null)
-    userService.setVault(user, SiteDocument.Vault(cookie, privateToken), moodleToken.token)
+    userService.setVault(user, VaultDocument.Vault(cookie, privateToken), moodleToken.token)
 
     return Pair(user, Keyring(moodleToken.token, sesskey, secret))
   }

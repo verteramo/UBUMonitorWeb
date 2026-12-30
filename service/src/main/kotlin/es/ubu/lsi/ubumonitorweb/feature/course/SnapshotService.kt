@@ -13,7 +13,8 @@ import es.ubu.lsi.ubumonitorweb.core.logging.Loggable
 import es.ubu.lsi.ubumonitorweb.core.persistence.DocumentRepository
 import es.ubu.lsi.ubumonitorweb.domain.CourseDataset
 import es.ubu.lsi.ubumonitorweb.domain.Snapshot
-import es.ubu.lsi.ubumonitorweb.persistence.CourseDocument
+import es.ubu.lsi.ubumonitorweb.feature.auth.AuthMappingExtensions.computeSiteId
+import es.ubu.lsi.ubumonitorweb.persistence.SnapshotDocument
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -28,12 +29,13 @@ import java.time.Instant
  * @property courseCache cache component used to read active datasets before saving a snapshot.
  * @property mapper YAML mapper used to serialize and deserialize course dataset snapshots.
  * @property cipherStrategy symmetric cipher strategy used to encrypt and decrypt persisted snapshots.
- * @property courses storage-agnostic repository for [CourseDocument] records.
+ * @property snapshots storage-agnostic repository for [SnapshotDocument] records.
  *
  * @see SnapshotController
  * @see CourseService
- * @see CourseDocument
+ * @see SnapshotDocument
  * @see DocumentRepository
+ * @see es.ubu.lsi.ubumonitorweb.feature.auth.AuthMappingExtensions.computeSiteId
  */
 @Service
 @Loggable
@@ -41,24 +43,12 @@ class SnapshotService(
   private val courseCache: CourseCache,
   private val mapper: YAMLMapper,
   private val cipherStrategy: CipherStrategy,
-  private val courses: DocumentRepository<CourseDocument>,
+  private val snapshots: DocumentRepository<SnapshotDocument>,
 ) {
-  /**
-   * Computes the deterministic 64-character SHA-256 site identifier for [uid] and [siteUrl].
-   *
-   * @param uid canonical SHA-256 user identifier.
-   * @param siteUrl base URL of the active Moodle site.
-   * @return hexadecimal SHA-256 site identifier.
-   */
-  private fun computeSiteId(
-    uid: String,
-    siteUrl: String,
-  ): String = "$uid|${siteUrl.trimEnd('/')}".sha256().hexString
-
   /**
    * Computes the deterministic 64-character SHA-256 snapshot identifier.
    *
-   * @param siteId deterministic site identifier.
+   * @param siteId deterministic site identifier computed from `(siteUrl, uid)`.
    * @param courseId Moodle course identifier.
    * @param name normalized snapshot name.
    * @return hexadecimal SHA-256 snapshot identifier.
@@ -81,8 +71,8 @@ class SnapshotService(
     uid: String,
     siteUrl: String,
   ): Map<Int, List<Snapshot>> =
-    courses
-      .findBy("siteId", computeSiteId(uid, siteUrl))
+    snapshots
+      .findBy("siteId", computeSiteId(siteUrl = siteUrl, uid = uid))
       .groupBy(
         keySelector = { it.courseId },
         valueTransform = {
@@ -121,14 +111,14 @@ class SnapshotService(
         "Course dataset not found in cache",
       )
 
-    val siteId = computeSiteId(uid, siteUrl)
+    val siteId = computeSiteId(siteUrl = siteUrl, uid = uid)
     val normalizedName = name.trim()
     val timestamp = Instant.now().epochSecond
     val documentId = computeSnapshotId(siteId, courseId, normalizedName)
     val encrypted = cipherStrategy.encrypt(mapper.writeValueAsBytes(dataset), secret.sha256())
 
-    courses.save(
-      CourseDocument(
+    snapshots.save(
+      SnapshotDocument(
         id = documentId,
         siteId = siteId,
         courseId = courseId,
@@ -150,7 +140,7 @@ class SnapshotService(
    * Loads and decrypts a previously persisted snapshot identified by [name] for [courseId].
    *
    * Resolves the decryption key strictly from how the snapshot was originally encrypted
-   * ([CourseDocument.requiresPassphrase]): if it was encrypted with a passphrase, [passphrase]
+   * ([SnapshotDocument.requiresPassphrase]): if it was encrypted with a passphrase, [passphrase]
    * must be provided; otherwise [remoteSecret] is used.
    *
    * @param uid canonical SHA-256 user identifier.
@@ -171,10 +161,10 @@ class SnapshotService(
     remoteSecret: String?,
     passphrase: String?,
   ): CourseDataset {
-    val siteId = computeSiteId(uid, siteUrl)
+    val siteId = computeSiteId(siteUrl = siteUrl, uid = uid)
     val documentId = computeSnapshotId(siteId, courseId, name.trim())
     val document =
-      courses.findById(documentId) ?: throw ResponseStatusException(
+      snapshots.findById(documentId) ?: throw ResponseStatusException(
         HttpStatus.NOT_FOUND,
         "Snapshot not found",
       )
@@ -220,7 +210,7 @@ class SnapshotService(
     oldName: String,
     newName: String,
   ): Snapshot {
-    val siteId = computeSiteId(uid, siteUrl)
+    val siteId = computeSiteId(siteUrl = siteUrl, uid = uid)
     val normalizedOld = oldName.trim()
     val normalizedNew = newName.trim()
 
@@ -230,7 +220,7 @@ class SnapshotService(
 
     val oldId = computeSnapshotId(siteId, courseId, normalizedOld)
     val existing =
-      courses.findById(oldId) ?: throw ResponseStatusException(
+      snapshots.findById(oldId) ?: throw ResponseStatusException(
         HttpStatus.NOT_FOUND,
         "Snapshot not found",
       )
@@ -244,12 +234,12 @@ class SnapshotService(
     }
 
     val newId = computeSnapshotId(siteId, courseId, normalizedNew)
-    if (courses.findById(newId) != null) {
+    if (snapshots.findById(newId) != null) {
       throw ResponseStatusException(HttpStatus.CONFLICT, "A snapshot with that name already exists")
     }
 
-    courses.save(
-      CourseDocument(
+    snapshots.save(
+      SnapshotDocument(
         id = newId,
         siteId = existing.siteId,
         courseId = existing.courseId,
@@ -259,7 +249,7 @@ class SnapshotService(
         payload = existing.payload,
       ),
     )
-    courses.deleteById(oldId)
+    snapshots.deleteById(oldId)
 
     return Snapshot(
       name = normalizedNew,
@@ -282,8 +272,8 @@ class SnapshotService(
     courseId: Int,
     name: String,
   ) {
-    val siteId = computeSiteId(uid, siteUrl)
+    val siteId = computeSiteId(siteUrl = siteUrl, uid = uid)
     val documentId = computeSnapshotId(siteId, courseId, name.trim())
-    courses.deleteById(documentId)
+    snapshots.deleteById(documentId)
   }
 }

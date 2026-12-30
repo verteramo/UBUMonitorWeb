@@ -36,7 +36,19 @@ object AuthMappingExtensions {
     email: String?,
     siteUrl: String,
     userId: Int,
-  ): String = (email ?: "${siteUrl.trimEnd('/')}|$userId").sha256().hexString
+  ): String = (email ?: "$siteUrl|$userId").sha256().hexString
+
+  /**
+   * Computes the deterministic 64-character SHA-256 site identifier for [siteUrl] and [uid].
+   *
+   * @param siteUrl base URL of the Moodle site.
+   * @param uid hex-encoded SHA-256 canonical user identifier.
+   * @return deterministic SHA-256 hex digest identifying the site-scoped record.
+   */
+  fun computeSiteId(
+    siteUrl: String,
+    uid: String,
+  ): String = "$siteUrl|$uid".sha256().hexString
 
   /**
    * Maps this site info payload alongside [uid], an optional [moodleUser] profile,

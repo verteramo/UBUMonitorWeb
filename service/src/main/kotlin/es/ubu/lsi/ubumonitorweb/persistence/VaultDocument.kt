@@ -14,23 +14,23 @@ import org.dizitart.no2.repository.annotations.Index
 /**
  * Nitrite document for persisting site-scoped encrypted session vaults per user.
  *
- * @property id deterministic 64-character SHA-256 hex digest of `"$userId|$normalizedSiteUrl"`.
+ * @property id deterministic 64-character SHA-256 hex digest of `"$siteUrl|$uid"`.
  * @property userId canonical SHA-256 identifier of the owning [UserDocument].
- * @property vault encrypted binary blob storing the serialized [Vault].
+ * @property payload encrypted binary blob storing the serialized [Vault].
  *
  * @see UserDocument
- * @see CourseDocument
+ * @see SnapshotDocument
  */
 @Entity(
-  value = "sites",
+  value = "vaults",
   indices = [
     Index(fields = ["userId"], type = IndexType.NON_UNIQUE),
   ],
 )
-class SiteDocument(
+class VaultDocument(
   @Id var id: String = "",
   var userId: String = "",
-  var vault: ByteArray? = null,
+  var payload: ByteArray? = null,
 ) {
   /**
    * Data class for encapsulating sensitive session artifacts persisted in encrypted form.

@@ -7,7 +7,7 @@
 package es.ubu.lsi.ubumonitorweb.feature.auth
 
 import es.ubu.lsi.ubumonitorweb.core.logging.Loggable
-import es.ubu.lsi.ubumonitorweb.persistence.SiteDocument
+import es.ubu.lsi.ubumonitorweb.persistence.VaultDocument
 import org.apache.hc.client5.http.cookie.Cookie
 import org.apache.hc.client5.http.cookie.CookieStore
 import org.apache.hc.client5.http.impl.cookie.BasicClientCookie
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service
  *
  * @param cookieStore Apache HttpClient cookie store shared across outgoing Moodle requests.
  *
- * @see SiteDocument.Vault.Cookie
+ * @see VaultDocument.Vault.Cookie
  * @see AuthService
  */
 @Service
@@ -31,7 +31,7 @@ class CookieService(
    *
    * @param cookies serializable vault cookies to load into the HTTP client store.
    */
-  fun addCookie(vararg cookies: SiteDocument.Vault.Cookie) {
+  fun addCookie(vararg cookies: VaultDocument.Vault.Cookie) {
     cookieStore.clear()
     cookies.forEach { cookie ->
       cookieStore.addCookie(
@@ -57,11 +57,11 @@ class CookieService(
    * Retrieves the first cookie from the store whose name starts with [namePrefix].
    *
    * @param namePrefix prefix of the target cookie name (e.g., `"MoodleSession"`).
-   * @return matching cookie mapped to [SiteDocument.Vault.Cookie], or `null` if not found.
+   * @return matching cookie mapped to [VaultDocument.Vault.Cookie], or `null` if not found.
    */
-  fun getCookie(namePrefix: String): SiteDocument.Vault.Cookie? =
+  fun getCookie(namePrefix: String): VaultDocument.Vault.Cookie? =
     cookieStore.cookies.firstOrNull { it.name.startsWith(namePrefix) }?.let {
-      SiteDocument.Vault.Cookie(
+      VaultDocument.Vault.Cookie(
         name = it.name,
         path = it.path,
         value = it.value,

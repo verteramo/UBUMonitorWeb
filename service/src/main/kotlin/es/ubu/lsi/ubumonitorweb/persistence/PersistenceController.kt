@@ -18,19 +18,19 @@ import java.util.Base64
  * Development-only controller for inspecting persisted repositories as JSON.
  *
  * @property users storage-agnostic repository for [UserDocument] records.
- * @property sites storage-agnostic repository for [SiteDocument] records.
- * @property courses storage-agnostic repository for [CourseDocument] records.
+ * @property vaults storage-agnostic repository for [VaultDocument] records.
+ * @property snapshots storage-agnostic repository for [SnapshotDocument] records.
  */
 @Profile("dev")
 @RestController
 @RequestMapping("/persistence")
 class PersistenceController(
   private val users: DocumentRepository<UserDocument>,
-  private val sites: DocumentRepository<SiteDocument>,
-  private val courses: DocumentRepository<CourseDocument>,
+  private val vaults: DocumentRepository<VaultDocument>,
+  private val snapshots: DocumentRepository<SnapshotDocument>,
 ) {
   /**
-   * Returns all documents across `users`, `sites`, and `courses` repositories.
+   * Returns all documents across `users`, `vaults`, and `snapshots` repositories.
    *
    * @param full when `true`, returns raw Base64 binary fields instead of summarized previews.
    * @param sizes when `true`, appends binary payload sizes and Base64 character lengths.
@@ -40,29 +40,29 @@ class PersistenceController(
     @RequestParam(defaultValue = "false") full: Boolean,
     @RequestParam(defaultValue = "false") sizes: Boolean,
   ): Map<String, Any> {
-    val allSites = sites.findAll()
-    val allCourses = courses.findAll()
+    val allVaults = vaults.findAll()
+    val allSnapshots = snapshots.findAll()
 
     val result =
       mutableMapOf<String, Any>(
         "users" to users.findAll(),
-        "sites" to if (full) allSites else allSites.map { it.toSummary() },
-        "courses" to if (full) allCourses else allCourses.map { it.toSummary() },
+        "vaults" to if (full) allVaults else allVaults.map { it.toSummary() },
+        "snapshots" to if (full) allSnapshots else allSnapshots.map { it.toSummary() },
       )
 
     if (sizes) {
       result["sizes"] =
         mapOf(
-          "sites" to
-            allSites.map {
+          "vaults" to
+            allVaults.map {
               mapOf(
                 "id" to it.id,
-                "vaultBytes" to (it.vault?.size ?: 0),
-                "base64CharsEquivalent" to (it.vault?.let { b -> ((b.size + 2) / 3) * 4 } ?: 0),
+                "payloadBytes" to (it.payload?.size ?: 0),
+                "base64CharsEquivalent" to (it.payload?.let { b -> ((b.size + 2) / 3) * 4 } ?: 0),
               )
             },
-          "courses" to
-            allCourses.map {
+          "snapshots" to
+            allSnapshots.map {
               mapOf(
                 "id" to it.id,
                 "name" to it.name,
@@ -76,20 +76,21 @@ class PersistenceController(
     return result
   }
 
-  private fun SiteDocument.toSummary(): Map<String, Any?> =
+  private fun VaultDocument.toSummary(): Map<String, Any?> =
     mapOf(
       "id" to id,
       "userId" to userId,
-      "vault" to vault.summarize(),
+      "payload" to payload.summarize(),
     )
 
-  private fun CourseDocument.toSummary(): Map<String, Any?> =
+  private fun SnapshotDocument.toSummary(): Map<String, Any?> =
     mapOf(
       "id" to id,
       "siteId" to siteId,
       "courseId" to courseId,
       "name" to name,
       "timestamp" to timestamp,
+      "requiresPassphrase" to requiresPassphrase,
       "payload" to payload.summarize(),
     )
 

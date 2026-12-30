@@ -16,7 +16,7 @@ import org.dizitart.no2.repository.annotations.Id
  * (derived from normalized email, or `siteUrl|userId` as fallback when email is unavailable).
  * @property storage embedded global user key-value storage map.
  *
- * @see SiteDocument
+ * @see VaultDocument
  */
 @Entity("users")
 class UserDocument(

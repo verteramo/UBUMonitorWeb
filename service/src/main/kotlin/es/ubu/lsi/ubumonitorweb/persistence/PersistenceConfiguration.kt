@@ -31,19 +31,20 @@ class PersistenceConfiguration(
   fun userRepository(): DocumentRepository<UserDocument> = NitriteDocumentRepository(nitrite, UserDocument::class.java)
 
   /**
-   * Exposes a [DocumentRepository] for [SiteDocument] entities.
+   * Exposes a [DocumentRepository] for [VaultDocument] entities.
    *
    * @return repository for managing site-scoped encrypted session vaults.
    */
   @Bean
-  fun siteRepository(): DocumentRepository<SiteDocument> = NitriteDocumentRepository(nitrite, SiteDocument::class.java)
+  fun siteRepository(): DocumentRepository<VaultDocument> =
+    NitriteDocumentRepository(nitrite, VaultDocument::class.java)
 
   /**
-   * Exposes a [DocumentRepository] for [CourseDocument] entities.
+   * Exposes a [DocumentRepository] for [SnapshotDocument] entities.
    *
    * @return repository for managing encrypted course dataset snapshots.
    */
   @Bean
-  fun courseRepository(): DocumentRepository<CourseDocument> =
-    NitriteDocumentRepository(nitrite, CourseDocument::class.java)
+  fun courseRepository(): DocumentRepository<SnapshotDocument> =
+    NitriteDocumentRepository(nitrite, SnapshotDocument::class.java)
 }

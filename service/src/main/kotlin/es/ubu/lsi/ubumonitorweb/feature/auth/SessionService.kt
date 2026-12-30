@@ -14,7 +14,7 @@ import es.ubu.lsi.ubumonitorweb.core.text.ScrapingExtensions.sesskey
 import es.ubu.lsi.ubumonitorweb.core.text.ScrapingExtensions.siteTimezone
 import es.ubu.lsi.ubumonitorweb.moodle.client.web.LoginClient
 import es.ubu.lsi.ubumonitorweb.moodle.client.webservice.ToolMobileClient
-import es.ubu.lsi.ubumonitorweb.persistence.SiteDocument
+import es.ubu.lsi.ubumonitorweb.persistence.VaultDocument
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Service
@@ -47,7 +47,7 @@ class SessionService(
   private fun LoginClient.fetchProfile(): ResponseEntity<String>? =
     getUserEditPage().takeIf { it.select("body#page-user-edit").isNotEmpty() }
 
-  private fun testlogin(cookie: SiteDocument.Vault.Cookie): ResponseEntity<String>? =
+  private fun testlogin(cookie: VaultDocument.Vault.Cookie): ResponseEntity<String>? =
     cookieService.run {
       clearStore()
       addCookie(cookie)
@@ -79,8 +79,8 @@ class SessionService(
     token: String,
     privateToken: String,
     userId: Int,
-    cachedCookie: SiteDocument.Vault.Cookie?,
-  ): Triple<SiteDocument.Vault.Cookie, String, String?> {
+    cachedCookie: VaultDocument.Vault.Cookie?,
+  ): Triple<VaultDocument.Vault.Cookie, String, String?> {
     val profile =
       cachedCookie?.let(::testlogin) ?: autologin(token, privateToken, userId)
         ?: conflict(Message.ERROR_AUTH_LOGIN_FAILED)
