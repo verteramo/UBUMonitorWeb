@@ -1,5 +1,5 @@
 package.name = 'ubumonitorweb'
-package.version = '0.0.6'
+package.version = '0.0.7'
 package.description = 'UBUMonitorWeb desktop client for Moodle log and course analytics'
 package.authors = ['Marcelo Verteramo Pérsico']
 package.license = 'MIT'
